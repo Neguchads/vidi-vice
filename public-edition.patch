@@ -1,0 +1,1053 @@
+diff --git a/README.md b/README.md
+index 3ca8780..6226300 100644
+--- a/README.md
++++ b/README.md
+@@ -1,37 +1,101 @@
+-# Prone firing (WorldSmith fork)
++# WorldSmith, public edition (prone by Zyder)
+ 
+-This is a source snapshot of a local fork of WorldSmith, commit `aa357cb`, branch `tmp/combined`. It is the tree as it stood on 9 Dec 2026. There is no git history in this folder, and no compiled DLL.
++A modified edition of the WorldSmith trainer, dated 9 Dec 2026. It is forked from worldsmithh's tree at commit `ef4f3ca` (7 Dec 2026), five commits after release `v2026.12.06`, with additions by Zyder. It replaces an existing WorldSmith install. It is not worldsmithh's current release. `UPSTREAM-README.md` is that upstream readme, unchanged. `LICENSE` and `NOTICE.md` are unchanged.
+ 
+-The project’s own readme is `UPSTREAM-README.md`, unchanged. `LICENSE` and `NOTICE.md` are unchanged.
++Game build 1.0.2.1 only. `core/src/build.rs` lists that build and no other. If the bytes of the item check are not the ones this was written for, "Weapons while prone" turns itself off and changes nothing.
+ 
+-## What it does
++## What the public build adds
+ 
+-On foot, the title already has a prone stance and only asks for standing or crouching. This fork asks for prone (keyboard F3, or a controller chord, including the DualSense mute or PS button).
++Beyond upstream WorldSmith:
+ 
+-A second switch, “Weapons while prone”, keeps the title from standing the player up for holding a gun, and lets a prone ped use the item in hand the way a first-person ped already can. Reload while lying down and not aiming is steered through the aim first, because an un-aimed reload was playing the standing animation.
++- Prone. Keyboard F3. On a controller the default chord is Cross (A) + L3. The prone page can switch that to other chords, including the DualSense mute button or the PS button. From standing, the way down asks for a crouch first. A settings line `prone_straight=1` still asks for prone straight from standing; there is no menu row for it, and a new settings file does not set it.
++- "Weapons while prone", labelled experimental. While prone, this stops the game standing the player up for holding a gun, and lets a prone ped use the item in hand.
++- Enemy map blips.
++- Infinite reserve ammo: every ammo type is refilled.
++- A second focus meter ("Infinite general focus") and focus slow motion.
++- A walk cap while first person is on, and the pace limit a focus can leave behind is cleared when that focus ends. The first-person controller shortcut in this tree defaults to D-pad down (Menu > Keys can change it). The Share button is not taken; it stays the game's own camera-distance switch. The keyboard shortcut for first person defaults to F5.
++- F1 toggles noclip. F2 toggles the free camera, and F2 again parks it so the character can move. Noclip, fly and the free camera take pad movement as well as the keys, and the speed row has eight steps.
++- Pop-up messages, on the Menu page, can be turned off.
++- On the Menu page, one row reads: "Modified edition (9 Dec 2026): prone by Zyder. WorldSmith by worldsmithh." The original author's credit is that row, the banner art, and `NOTICE.md`. It is not shortened.
+ 
+-## What it runs on
++The old "Retired: no focus tint" switch is not on a menu page. A saved bit for it is still accepted and forced off.
+ 
+-Title build 1.0.2.1 only. It is a DLL menu loaded by the larp layer (the upstream readme also names other launchers). The addresses and the two code checks are for that build. If the bytes are not the ones this was written for, the weapon switch turns itself off and changes nothing.
++`clothes-off` files are upstream WorldSmith. They are written only when that clothes action is used.
++
++## Not in the public build
++
++These are still in this source, behind build options, and they are not compiled into the public DLLs. No key or controller chord reaches them, because the code is absent:
++
++- Scene watch, which writes `scene-watch.txt` continuously.
++- The scene test rows, and `scene-record.txt`, `scene-store.txt`, `scenes-picks.tsv`.
++- The dive test row.
++- The smoke recorder and its attempt to change a used-up smoke (`smoke-record.txt`, `smoke-test.txt`).
++- Skills & gym, the page that edits the save.
++- The focus probe, the diagnostics capture key (F4), and the unused dive scan.
++- The prone probe's log notes (`prone: probe:` lines, and the reads and game tests that existed to fill them). The crouch hook the probe uses while prone is on stays, because firing while prone depends on it. While prone is on, the feature's own log lines in `worldsmith.log` are still written, as they are in the full fork.
++
++`skills` is the one-line decision for Skills & gym. `experiments` is the recorders and the unfinished tests. Either can be built without the other.
+ 
+ ## How to build
+ 
+-From this folder, with a Rust toolchain that accepts edition 2024:
++From this folder. Public build, the one in the download:
+ 
+ ```
+-cargo build --release
++cargo build --release --locked
+ ```
+ 
+-That produces `target\release\worldsmith_core.dll` (the menu) and `target\release\worldsmith.dll` (the loader). The loader looks for `worldsmith\worldsmith_core.dll` beside itself. Install steps for the loader are in `UPSTREAM-README.md`.
++That produces `target\release\worldsmith.dll` (the loader) and `target\release\worldsmith_core.dll` (the menu). The loader looks for `worldsmith\worldsmith_core.dll` beside itself.
+ 
+-`cargo check --offline --locked` was run on this snapshot and finished with no errors. The `target` directory from that check was removed.
++The owner's full configuration, from this same tree:
+ 
+-## Licence and credits
++```
++cargo build --release --locked --workspace --features experiments,skills
++```
+ 
+-GPL-3.0-or-later. See `LICENSE`.
++Skills & gym alone, with the recorders still compiled out:
++
++```
++cargo build --release --locked --workspace --features skills
++```
+ 
+-`NOTICE.md` is part of the work and must stay. It requires a visible credit to **worldsmith by worldsmithh**, and to **Cavs** where the banner and menu art are used. Some native hashes and argument layouts named in that notice were checked against other projects; those credits stay in `NOTICE.md`.
++Do not use the upstream `Install.cmd` or `tools\package.py` release path for this edition. The installer copies only the loader and would leave the core behind. This edition is the two DLLs, not one embedded DLL.
++
++## How to install and remove
++
++Leave the game closed. Replace the existing `worldsmith.dll` with this one, and put the `worldsmith` folder (it holds `worldsmith_core.dll`) beside that DLL.
++
++Settings, saved positions and `worldsmith.log` live in the folder the launcher names. The loader reads that path from `WORLDSMITH_DATA_DIR`. For this kind of install that folder is named `trainer` and sits next to the launcher, not in a fixed folder under AppData. The loader uses `%LOCALAPPDATA%\worldsmith` only when the launcher has not named a folder. A file named `worldsmith.dev` beside the loader makes the loader use the loader's own folder instead.
++
++To remove the trainer, delete `worldsmith.dll` and the `worldsmith` folder beside it. To remove settings as well, delete the `trainer` folder.
++
++## Keys
++
++| Key | |
++|---|---|
++| F8, or hold RB and press D-pad left | open or close the menu |
++| F3, or Cross (A) + L3 | prone, with the default controller chord |
++| F1 | noclip |
++| F2 | free camera; F2 again parks it |
++| F6 | act on a prompt, as in upstream WorldSmith |
+ 
+ ## Status
+ 
+-Prone firing was confirmed in play on 8 Dec 2026 with a pistol and a rifle. Movement while aiming does not work. The menu itself labels “Weapons while prone” experimental. The 9 Dec change that goes down via a crouch first is in this snapshot and was not confirmed in play.
++On 9 Dec 2026 the owner installed this edition's two DLLs in a test copy of their game setup and played.
++
++The menu showed none of the switched-off rows: no dive test, no scene test rows, and no Skills & gym page. The owner said so.
++
++From the trainer's log: prone was taken three times from the controller with a pistol in hand, going down via a crouch first. The player crawled. "Weapons while prone" was on and both of its code changes applied each time. Standing up again worked.
++
++The recorder files were not written during the session, and the log has no `prone: probe:` lines.
++
++Not done in this edition: no shot was fired while prone (the log counts zero shots), and a rifle was not tried.
++
++Earlier, on 8 Dec 2026, firing while prone was confirmed in play with a pistol and a rifle, but that was in the owner's full fork, not this edition. The firing code is the same in both.
++
++Movement while aiming does not work. "Weapons while prone" is labelled experimental in the menu. The other kept switches (noclip, free camera, enemy blips, infinite ammo, focus, and so on) were not separately confirmed in this edition.
++
++## Licence and credits
++
++GPL-3.0-or-later. See `LICENSE`.
++
++`NOTICE.md` is part of the work and must stay. It requires a visible credit to **worldsmith by worldsmithh**, and to **Cavs** where the banner and menu art are used. The prone changes, and the other additions in this edition, are by Zyder.
+diff --git a/core/Cargo.toml b/core/Cargo.toml
+index fb54dc7..9db3b58 100644
+--- a/core/Cargo.toml
++++ b/core/Cargo.toml
+@@ -10,6 +10,12 @@ crate-type = ["cdylib"]
+ 
+ [features]
+ embed = []
++# Recorders and unfinished tests: scene watch, the scene test, the dive test,
++# the smoke recorder, the focus probe, and the diagnostics capture key.
++# Off in the public build. The prone crouch hook stays either way.
++experiments = []
++# Skill ranks and gym levels. They write the save. Off in the public build.
++skills = []
+ 
+ [dependencies]
+ windows-sys.workspace = true
+diff --git a/core/build.rs b/core/build.rs
+index 2c8b172..dcdfdda 100644
+--- a/core/build.rs
++++ b/core/build.rs
+@@ -4,6 +4,47 @@ use std::collections::BTreeMap;
+ use std::fmt::Write as _;
+ use std::path::PathBuf;
+ 
++/// Strings for features that are not in the public build. They stay in the
++/// translation files so the full configuration still checks out, and they are
++/// left out of the binary unless that configuration is turned on.
++fn held_back(key: &str, experiments: bool, skills: bool) -> bool {
++    if !experiments
++        && matches!(
++            key,
++            "Dive (test)"
++                | "gets up"
++                | "prone state set and held at landing"
++                | "prone state set at landing"
++                | "prone, asked at landing"
++                | "Test: Enter dives straight ahead with the game's get-out-of-the-way move; Left / Right: how it ends (he gets up, or stays down in prone, in one of three ways); what the game does goes to the log"
++        )
++    {
++        return true;
++    }
++    if !skills
++        && (key == "Skills & gym"
++            || key.starts_with("Apply gym")
++            || key.starts_with("Apply skill")
++            || key.starts_with("Every skill rank")
++            || key.starts_with("Gym ")
++            || key.starts_with("Left / Right: 0 to 100")
++            || key.starts_with("Left / Right: 1 to 5")
++            || key.starts_with("Loads the character's skill")
++            || key.starts_with("Max everything")
++            || key.starts_with("Max focus rank")
++            || key.starts_with("Max health rank")
++            || key.starts_with("Max melee")
++            || key.starts_with("Max stamina rank")
++            || key.starts_with("Read current levels")
++            || key.starts_with("Skill ranks and gym")
++            || key.starts_with("Writes the four skill")
++            || key.starts_with("Writes the gym"))
++    {
++        return true;
++    }
++    false
++}
++
+ fn main() {
+     println!("cargo:rerun-if-env-changed=WORLDSMITH_TRANSLATIONS");
+     let dir = std::env::var_os("WORLDSMITH_TRANSLATIONS").map(PathBuf::from).unwrap_or_else(|| {
+@@ -41,9 +82,11 @@ fn main() {
+         }
+         let Some(table) = doc.get("strings").and_then(|v| v.as_table()) else { fail("needs a [strings] table".into()) };
+         let mut strings = BTreeMap::new();
++        let experiments = std::env::var_os("CARGO_FEATURE_EXPERIMENTS").is_some();
++        let skills = std::env::var_os("CARGO_FEATURE_SKILLS").is_some();
+         for (k, v) in table {
+             let Some(v) = v.as_str() else { fail(format!("{k:?}: the translation must be text in quotes")) };
+-            if !v.trim().is_empty() {
++            if !v.trim().is_empty() && !held_back(k, experiments, skills) {
+                 strings.insert(k.as_str(), v);
+             }
+         }
+diff --git a/core/src/capturekey.rs b/core/src/capturekey.rs
+index 11dda2a..07e4abb 100644
+--- a/core/src/capturekey.rs
++++ b/core/src/capturekey.rs
+@@ -4,13 +4,17 @@
+ //! whole frame (its picture, draws and render targets) when a file named `now` appears in that folder. F4 writes
+ //! that file. Without the folder in the environment (every normal install) the key does nothing.
+ 
++#[cfg(any(feature = "experiments", test))]
+ use std::path::{Path, PathBuf};
++#[cfg(any(feature = "experiments", test))]
+ use std::sync::OnceLock;
+ use std::sync::atomic::{AtomicBool, Ordering};
+ 
+ /// F4: free in the trainer and in Larp (its own capture key, F7, is also its first-person switch; F2 is the free camera's).
++#[cfg(any(feature = "experiments", test))]
+ pub(crate) const KEY: u16 = 0x73;
+ 
++#[cfg(any(feature = "experiments", test))]
+ fn folder() -> Option<&'static PathBuf> {
+     static FOLDER: OnceLock<Option<PathBuf>> = OnceLock::new();
+     FOLDER
+@@ -29,18 +33,22 @@ pub(crate) fn starts(held: &AtomicBool, down: bool) -> bool {
+     !held.swap(down, Ordering::Relaxed) && down
+ }
+ 
++#[cfg(any(feature = "experiments", test))]
+ fn ask(folder: &Path) -> std::io::Result<()> {
+     std::fs::write(folder.join("now"), b"")
+ }
+ 
+ /// Called from the worker loop (every 50 ms).
+ pub fn poll() {
+-    static HELD: AtomicBool = AtomicBool::new(false);
+-    let Some(folder) = folder() else { return };
+-    if starts(&HELD, crate::pressed(KEY)) {
+-        match ask(folder) {
+-            Ok(()) => crate::note!("capture: frame asked for"),
+-            Err(why) => crate::note!("capture: could not ask for a frame: {why}"),
++    #[cfg(feature = "experiments")]
++    {
++        static HELD: AtomicBool = AtomicBool::new(false);
++        let Some(folder) = folder() else { return };
++        if starts(&HELD, crate::pressed(KEY)) {
++            match ask(folder) {
++                Ok(()) => crate::note!("capture: frame asked for"),
++                Err(why) => crate::note!("capture: could not ask for a frame: {why}"),
++            }
+         }
+     }
+ }
+diff --git a/core/src/focus.rs b/core/src/focus.rs
+index 1c35dbd..763791d 100644
+--- a/core/src/focus.rs
++++ b/core/src/focus.rs
+@@ -140,25 +140,31 @@ fn read_slots(g: &crate::locate::Game) -> Option<[Mem; 2]> {
+ 
+ /// Investigation aid, off unless a file named `worldsmith.focus` sits beside the log: writes which 4-byte words of
+ /// each ability object changed since the last look, to find what limits an ability that has no meter of its own.
++#[cfg(any(feature = "experiments", test))]
+ fn probing() -> bool {
+     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+     *ON.get_or_init(|| crate::log::beside("worldsmith.focus").is_some_and(|p| p.exists()))
+ }
+ 
++#[cfg(any(feature = "experiments", test))]
+ const PROBE_BYTES: usize = 0x140;
++#[cfg(any(feature = "experiments", test))]
+ const PROBE_LINES: usize = 24;
+ 
+ /// The words that differ between two reads of an object, as (offset, before, after).
++#[cfg(any(feature = "experiments", test))]
+ fn changed_words(before: &[u8], after: &[u8]) -> Vec<(usize, u32, u32)> {
+     let word = |b: &[u8], i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+     (0..before.len().min(after.len()) / 4).map(|w| (w * 4, word(before, w * 4), word(after, w * 4))).filter(|&(_, a, b)| a != b).collect()
+ }
+ 
++#[cfg(any(feature = "experiments", test))]
+ fn show_word(v: u32) -> String {
+     let x = f32::from_bits(v);
+     if x.is_finite() && x != 0.0 && (1e-4..1e6).contains(&x.abs()) { format!("{v:#010x} ({x:.3})") } else { format!("{v:#010x}") }
+ }
+ 
++#[cfg(any(feature = "experiments", test))]
+ fn probe(m: [Mem; 2]) {
+     static LAST: std::sync::Mutex<[(u64, Vec<u8>); 2]> = std::sync::Mutex::new([(0, Vec::new()), (0, Vec::new())]);
+     let mut last = LAST.lock().unwrap();
+@@ -227,6 +233,7 @@ pub fn watch(ped: [u64; 2], in_vehicle: bool, slow: bool, game: Option<crate::lo
+     SEEN.store(pack(slots(m), in_vehicle), Ordering::Relaxed);
+     if changed || (slow && live.iter().any(|l| l.1)) {
+         crate::note!("{}", describe(slots(m), m, in_vehicle));
++        #[cfg(feature = "experiments")]
+         if probing() {
+             probe(m);
+         }
+diff --git a/core/src/lib.rs b/core/src/lib.rs
+index 826373a..0094c54 100644
+--- a/core/src/lib.rs
++++ b/core/src/lib.rs
+@@ -27,7 +27,9 @@ mod game;
+ mod garage;
+ mod gamethread;
+ mod hotkey;
++#[cfg(feature = "experiments")]
+ mod scene;
++#[cfg(feature = "experiments")]
+ mod scenewatch;
+ mod scriptthread;
+ mod settings;
+@@ -43,8 +45,11 @@ mod natives;
+ mod outfit;
+ mod pace;
+ mod pad;
++#[cfg(feature = "skills")]
+ mod progress;
++#[cfg(feature = "experiments")]
+ mod dive;
++#[cfg(feature = "experiments")]
+ mod dive_scan;
+ mod prone;
+ mod prone_probe;
+@@ -54,6 +59,7 @@ mod player;
+ mod positions;
+ mod props;
+ mod shot;
++#[cfg(feature = "experiments")]
+ mod smoke;
+ mod spawn;
+ mod swap;
+@@ -115,6 +121,7 @@ pub extern "C" fn ws_stop() {
+     wallet::restore();
+     toggles::shutdown();
+     prone::shutdown();
++    #[cfg(feature = "experiments")]
+     dive::shutdown();
+     blips::shutdown();
+     toggles::vignette_off();
+@@ -176,6 +183,7 @@ fn run() {
+             player::tick(&g);
+             settings::save();
+         });
++        #[cfg(feature = "experiments")]
+         guard("scene watch", || scenewatch::tick(g.base, scene::own_number(), |key| scene::known(g.base, key)));
+         let now_fp = guard("first person hotkey", hotkey::down);
+         if now_fp && !fp {
+@@ -184,6 +192,7 @@ fn run() {
+         fp = now_fp;
+         guard("prone hotkey", prone::poll);
+         guard("noclip and free camera keys", toggles::keys);
++        #[cfg(feature = "experiments")]
+         guard("capture key", capturekey::poll);
+         let dev = log::dev();
+         let (n5, n11) = (dev && pressed(VK_F5), dev && pressed(VK_F11));
+diff --git a/core/src/menu.rs b/core/src/menu.rs
+index d19e0b3..d9124c4 100644
+--- a/core/src/menu.rs
++++ b/core/src/menu.rs
+@@ -239,19 +239,49 @@ const TOP: usize = 12;
+ const PROGRESS_ROWS: [usize; 11] = [200, 210, 201, 202, 203, 204, 205, 206, 207, 208, 209];
+ /// Prone on / off, weapons while prone, the controller button, the dive test. Not toggles: prone is never restored
+ /// from the settings.
++#[cfg(feature = "experiments")]
+ const PRONE_ROWS: [usize; 4] = [220, 221, 222, 223];
++#[cfg(not(feature = "experiments"))]
++const PRONE_ROWS: [usize; 3] = [220, 221, 222];
+ /// The scene test's rows. In the prone section until they have a place of their own, and not among the prone rows:
+-/// the lines of a test are not translated.
++/// the lines of a test are not translated. Absent from the public build.
++#[cfg(feature = "experiments")]
+ const SCENE_ROWS: [usize; 4] = [224, 225, 226, 227];
++#[cfg(not(feature = "experiments"))]
++const SCENE_ROWS: [usize; 0] = [];
++#[cfg(feature = "experiments")]
+ const PRONE_SECTION: [usize; 8] = [220, 221, 222, 223, 224, 225, 226, 227];
++#[cfg(not(feature = "experiments"))]
++const PRONE_SECTION: [usize; 3] = [220, 221, 222];
+ /// Pop-up messages on / off, in the Menu section. Past every possible toggle row, like the prone rows.
+ const POPUPS_ROW: usize = 228;
+ 
++#[cfg(feature = "skills")]
++const CHARACTER_ABOUT: &str = "Switch character, play as someone else, your clothes, body, skills and gym";
++#[cfg(not(feature = "skills"))]
++const CHARACTER_ABOUT: &str = "Switch character, play as someone else, your clothes, body";
++#[cfg(feature = "skills")]
++const CHARACTER_ROWS: &[usize] = &[76, 77, SUB + 18, SUB + 19, SUB + 20, SUB + 25];
++#[cfg(not(feature = "skills"))]
++const CHARACTER_ROWS: &[usize] = &[76, 77, SUB + 18, SUB + 19, SUB + 20];
++#[cfg(feature = "skills")]
++const SKILLS_TITLE: &str = "Skills & gym";
++#[cfg(not(feature = "skills"))]
++const SKILLS_TITLE: &str = "";
++#[cfg(feature = "skills")]
++const SKILLS_ABOUT: &str = "Skill ranks and gym levels of Jason or Lucia (changes the save; backed up first)";
++#[cfg(not(feature = "skills"))]
++const SKILLS_ABOUT: &str = "";
++#[cfg(feature = "skills")]
++const SKILLS_ROWS: &[usize] = &PROGRESS_ROWS;
++#[cfg(not(feature = "skills"))]
++const SKILLS_ROWS: &[usize] = &[];
++
+ const SECTIONS: [(&str, &str, &[usize]); 27] = [
+     ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 12, 28, TOGGLE + 3, TOGGLE + 48, TOGGLE + 45, TOGGLE + 32, TOGGLE + 38, TOGGLE + 1, SUB + 26, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16]),
+     ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 13, TOGGLE + 24]),
+     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 14, SUB + 15, SUB + 16, SUB + 17, 2, 10, 3, 40, 4, 11]),
+-    ("Character & body", "Switch character, play as someone else, your clothes, body, skills and gym", &[76, 77, SUB + 18, SUB + 19, SUB + 20, SUB + 25]),
++    ("Character & body", CHARACTER_ABOUT, CHARACTER_ROWS),
+     ("People", "Spawn people and enemies, copy someone, saved people, bodyguards, nearby", &[64, 45, 46, 44, 88, 89, 63, 47, 66, 48, 61, 54]),
+     ("World", "ESP, enemy map blips, weather, time, slow motion, traffic and people, riot, anyone can die, spawn props", &[55, 56, TOGGLE + 47, 41, TOGGLE + 22, 31, TOGGLE + 15, TOGGLE + 14, SUB + 21, SUB + 22, TOGGLE + 40, TOGGLE + 41]),
+     ("Police", "Wanted level, heat, suspect stars", &[23, 24, 87, 25, TOGGLE + 9, TOGGLE + 17, 52, TOGGLE + 26]),
+@@ -259,7 +289,7 @@ const SECTIONS: [(&str, &str, &[usize]); 27] = [
+     ("Money & Jason & Lucia", "Money; relationship status; Jason's and Lucia's criminal profile", &[SUB + 23, 50, 65, 79]),
+     ("Story", "Skip checkpoint, auto-skip on fail, skip cutscenes", &[62, TOGGLE + 28, TOGGLE + 27]),
+     ("Camera & GUI", "First person, free camera, hide HUD, see-through me, no black bars, vignette off or a colour", &[TOGGLE + 29, TOGGLE + 35, TOGGLE + 36, TOGGLE + 33, TOGGLE + 42, TOGGLE + 43]),
+-    ("Menu", "Menu position, language, keys, reset everything, unload worldsmith", &[42, POPUPS_ROW, 98, SUB + 24, 80, 91]),
++    ("Menu", "Menu position, language, keys, reset everything, unload worldsmith", &[42, POPUPS_ROW, 98, SUB + 24, 80, 91, 229]),
+     ("Damage proofs", "Bullets, fire, blasts, staggers, falls", &[TOGGLE + 19, TOGGLE + 20, TOGGLE + 4, TOGGLE + 18, TOGGLE + 2]),
+     ("Bullets", "Fire bullets, explosive bullets", &[TOGGLE + 37, TOGGLE + 10]),
+     ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72]),
+@@ -273,7 +303,7 @@ const SECTIONS: [(&str, &str, &[usize]); 27] = [
+     ("Spawn", "Props and buildings", &[0, 1]),
+     ("Money", "Cash, bank, wallet & bank status, no wallet limit, empty the bank", &[85, 13, TOGGLE + 30, 35, 86]),
+     ("Keys", "Rebind the menu keys", &[92, 93, 99]),
+-    ("Skills & gym", "Skill ranks and gym levels of Jason or Lucia (changes the save; backed up first)", &PROGRESS_ROWS),
++    (SKILLS_TITLE, SKILLS_ABOUT, SKILLS_ROWS),
+     ("Prone", "Lie down and crawl, weapons while prone, the controller button", &PRONE_SECTION),
+ ];
+ 
+@@ -583,20 +613,32 @@ fn row_label(m: &Menu, r: &Row) -> String {
+             t @ (105 | 106) => crate::toggles::level_label(t - 105),
+             143 => crate::toggles::vignette_label(),
+             145 => crate::toggles::focus_slow_label(),
++            #[cfg(feature = "skills")]
+             200 => tr("Read current levels").into(),
++            #[cfg(feature = "skills")]
+             205 => tr("Apply skill ranks (changes the save)").into(),
++            #[cfg(feature = "skills")]
+             209 => tr("Apply gym levels (changes the save)").into(),
++            #[cfg(feature = "skills")]
+             210 => tr("Max everything (changes the save)").into(),
++            #[cfg(feature = "skills")]
+             k @ 201..=204 => crate::progress::label(k - 201),
++            #[cfg(feature = "skills")]
+             k @ 206..=208 => crate::progress::label(k - 202),
+             220 => format!("{}: {}", tr("Prone"), if crate::prone::is_on() { "on" } else { "off" }),
+             221 => format!("{}: {}", tr("Weapons while prone (experimental)"), if crate::prone::weapons() { "on" } else { "off" }),
+             222 => format!("{}: {}", tr("Prone on controller"), crate::prone::pad_label(crate::prone::pad_choice())),
++            #[cfg(feature = "experiments")]
+             223 => format!("{}: {}", tr("Dive (test)"), crate::dive::landing_label(crate::dive::landing_choice())),
++            #[cfg(feature = "experiments")]
+             224 => crate::scene::label(),
++            #[cfg(feature = "experiments")]
+             225 => crate::scene::join_label(),
++            #[cfg(feature = "experiments")]
+             226 => crate::scene::role_label(),
++            #[cfg(feature = "experiments")]
+             227 => crate::scene::stop_label(),
++            229 => "Modified edition (9 Dec 2026): prone by Zyder. WorldSmith by worldsmithh.".into(),
+             POPUPS_ROW => format!("{}: {}", tr("Pop-up messages"), if popups() { "on" } else { "off" }),
+             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
+             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
+@@ -728,6 +770,9 @@ fn bring_nearest_vehicle(g: &Game, ped: u64, p: [f32; 3], f: [f32; 2]) -> String
+ }
+ 
+ pub(crate) fn run_action(g: &Game, i: usize) -> String {
++    if i == 229 {
++        return "Modified edition (9 Dec 2026): prone by Zyder. WorldSmith by worldsmithh.".into();
++    }
+     if i == 98 {
+         return crate::lang::step(true);
+     }
+@@ -736,19 +781,30 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
+         t @ (105 | 106) => crate::toggles::cycle_level(t - 105),
+         143 => crate::toggles::step_vignette(true),
+         145 => crate::toggles::step_focus_slow(true),
++        #[cfg(feature = "skills")]
+         200 => crate::progress::read_current(g),
++        #[cfg(feature = "skills")]
+         205 => crate::progress::apply_ranks(),
++        #[cfg(feature = "skills")]
+         209 => crate::progress::apply_gym(g),
++        #[cfg(feature = "skills")]
+         210 => crate::progress::max_all(g),
++        #[cfg(feature = "skills")]
+         k @ 201..=204 => crate::progress::step(k - 201, true),
++        #[cfg(feature = "skills")]
+         k @ 206..=208 => crate::progress::step(k - 202, true),
+         220 => format!("{} {}", tr("Prone"), if crate::prone::toggle() { tr("on") } else { tr("off") }),
+         221 => format!("{} {}", tr("Weapons while prone (experimental)"), if crate::prone::toggle_weapons() { tr("on") } else { tr("off") }),
+         222 => format!("{}: {}", tr("Prone on controller"), crate::prone::step_pad(true)),
++        #[cfg(feature = "experiments")]
+         223 => crate::dive::try_it(g),
++        #[cfg(feature = "experiments")]
+         224 => crate::scene::play(g),
++        #[cfg(feature = "experiments")]
+         225 => crate::scene::step_join(true),
++        #[cfg(feature = "experiments")]
+         226 => crate::scene::step_role(true),
++        #[cfg(feature = "experiments")]
+         227 => crate::scene::stop(),
+         POPUPS_ROW => format!("{} {}", tr("Pop-up messages"), if !NO_POPUPS.fetch_xor(true, Ordering::Relaxed) { tr("off") } else { tr("on") }),
+         t if t == TOGGLE + crate::toggles::JETPACK && !crate::toggles::is_on(crate::toggles::JETPACK) && crate::toggles::in_vehicle() => "get out of the car first".into(),
+@@ -1061,12 +1117,18 @@ fn slider(i: usize) -> Option<(Option<usize>, usize)> {
+         t @ (105 | 106) => at(toggles::LEVEL[t - 105].load(Ordering::Relaxed) as usize, toggles::LEVELS.len()),
+         143 => at(toggles::VIGNETTE.load(Ordering::Relaxed) as usize, toggles::VIGNETTES.len()),
+         145 => at(toggles::FOCUS_SLOW.load(Ordering::Relaxed) as usize, toggles::FOCUS_SLOWS.len()),
++        #[cfg(feature = "skills")]
+         k @ 201..=204 => Some(crate::progress::slider(k - 201)),
++        #[cfg(feature = "skills")]
+         k @ 206..=208 => Some(crate::progress::slider(k - 202)),
+         222 => at(crate::prone::pad_choice(), crate::prone::PADS.len()),
++        #[cfg(feature = "experiments")]
+         223 => at(crate::dive::landing_choice(), 4),
++        #[cfg(feature = "experiments")]
+         224 => at(crate::scene::choice(), crate::scene::count()),
++        #[cfg(feature = "experiments")]
+         225 => at(crate::scene::join(), crate::scene::JOINS.len()),
++        #[cfg(feature = "experiments")]
+         226 => at(crate::scene::role(), crate::scene::ROLES.len()),
+         41 => at(toggles::WEATHER.load(Ordering::Relaxed) as usize, toggles::WEATHERS.len()),
+         55 => at(esp::MODE.load(Ordering::Relaxed), esp::MODES.len()),
+@@ -1093,12 +1155,18 @@ fn slide_back(g: &Game, i: usize) -> String {
+         t @ (105 | 106) => toggles::prev_level(t - 105),
+         143 => toggles::step_vignette(false),
+         145 => toggles::step_focus_slow(false),
++        #[cfg(feature = "skills")]
+         k @ 201..=204 => crate::progress::step(k - 201, false),
++        #[cfg(feature = "skills")]
+         k @ 206..=208 => crate::progress::step(k - 202, false),
+         222 => format!("{}: {}", tr("Prone on controller"), crate::prone::step_pad(false)),
++        #[cfg(feature = "experiments")]
+         223 => crate::dive::step_landing(false),
++        #[cfg(feature = "experiments")]
+         224 => crate::scene::step(false),
++        #[cfg(feature = "experiments")]
+         225 => crate::scene::step_join(false),
++        #[cfg(feature = "experiments")]
+         226 => crate::scene::step_role(false),
+         41 => toggles::prev_weather(),
+         55 => esp::prev(),
+@@ -1614,7 +1682,9 @@ fn activate(g: &Game, m: &mut Menu, row: Row, right: bool) -> Option<Box<dyn FnO
+             }));
+         }
+         Row::Action(47) if right => job = Some(Box::new(crate::people::cycle_squad)),
++        #[cfg(feature = "experiments")]
+         Row::Action(223) if right => job = Some(Box::new(|| crate::dive::step_landing(true))),
++        #[cfg(feature = "experiments")]
+         Row::Action(224) if right => job = Some(Box::new(|| crate::scene::step(true))),
+         Row::Action(i) => {
+             let g = *g;
+@@ -1657,20 +1727,76 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
+         Row::Action(i) => match *i {
+             143 => "Left / Right: the game's own, off, or a black, red, pink, cyan or orange edge (saved)",
+             145 => "Left / Right: how far time slows while Focus is active (saved); it can only slow more than the game does",
+-            200 => "Loads the character's skill ranks and gym levels into the rows below",
+-            201..=204 => "Left / Right: 0 to 100; Apply skill ranks writes it",
+-            205 => "Writes the four skill ranks for the character you play (saves are backed up first)",
+-            206..=208 => "Left / Right: 1 to 5; Apply gym levels writes it",
+-            209 => "Writes the gym levels for the character you play (saves are backed up first)",
+-            210 => "Every skill rank to 100 and every gym level to 5, then writes them (saves are backed up first)",
++            200 => {
++                #[cfg(feature = "skills")]
++                { "Loads the character's skill ranks and gym levels into the rows below" }
++                #[cfg(not(feature = "skills"))]
++                { "" }
++            }
++            201..=204 => {
++                #[cfg(feature = "skills")]
++                { "Left / Right: 0 to 100; Apply skill ranks writes it" }
++                #[cfg(not(feature = "skills"))]
++                { "" }
++            }
++            205 => {
++                #[cfg(feature = "skills")]
++                { "Writes the four skill ranks for the character you play (saves are backed up first)" }
++                #[cfg(not(feature = "skills"))]
++                { "" }
++            }
++            206..=208 => {
++                #[cfg(feature = "skills")]
++                { "Left / Right: 1 to 5; Apply gym levels writes it" }
++                #[cfg(not(feature = "skills"))]
++                { "" }
++            }
++            209 => {
++                #[cfg(feature = "skills")]
++                { "Writes the gym levels for the character you play (saves are backed up first)" }
++                #[cfg(not(feature = "skills"))]
++                { "" }
++            }
++            210 => {
++                #[cfg(feature = "skills")]
++                { "Every skill rank to 100 and every gym level to 5, then writes them (saves are backed up first)" }
++                #[cfg(not(feature = "skills"))]
++                { "" }
++            }
+             220 => "The game's own prone stance: lie down, crawl with the stick, get up again; also F3 or the controller button below",
+             221 => "Experimental: the game stands you up when you hold a gun lying down; this stops that while prone, so aiming and firing can be tried (saved)",
+             222 => "Left / Right: the buttons that flip prone on the controller (saved); each still does its own thing in the game",
+-            223 => "Test: Enter dives straight ahead with the game's get-out-of-the-way move; Left / Right: how it ends (he gets up, or stays down in prone, in one of three ways); what the game does goes to the log",
+-            224 => "Test: Enter plays this scene on you and the people standing within 6 m; Left / Right: another scene. Stand next to someone first. What happens goes to scene-record.txt",
+-            225 => "Test: how your character is put into the scene. Try 'role only' first; if only the other person moves, try the next",
+-            226 => "Test: which of the scene's people you are",
+-            227 => "Test: Enter ends the scene that is running (it also ends by itself a few seconds after its length)",
++            223 => {
++                #[cfg(feature = "experiments")]
++                { "Test: Enter dives straight ahead with the game's get-out-of-the-way move; Left / Right: how it ends (he gets up, or stays down in prone, in one of three ways); what the game does goes to the log" }
++                #[cfg(not(feature = "experiments"))]
++                { "" }
++            }
++            224 => {
++                #[cfg(feature = "experiments")]
++                { "Test: Enter plays this scene on you and the people standing within 6 m; Left / Right: another scene. Stand next to someone first. What happens goes to scene-record.txt" }
++                #[cfg(not(feature = "experiments"))]
++                { "" }
++            }
++            225 => {
++                #[cfg(feature = "experiments")]
++                { "Test: how your character is put into the scene. Try 'role only' first; if only the other person moves, try the next" }
++                #[cfg(not(feature = "experiments"))]
++                { "" }
++            }
++            226 => {
++                #[cfg(feature = "experiments")]
++                { "Test: which of the scene's people you are" }
++                #[cfg(not(feature = "experiments"))]
++                { "" }
++            }
++            227 => {
++                #[cfg(feature = "experiments")]
++                { "Test: Enter ends the scene that is running (it also ends by itself a few seconds after its length)" }
++                #[cfg(not(feature = "experiments"))]
++                { "" }
++            }
++            229 => "Modified edition (9 Dec 2026): prone by Zyder. WorldSmith by worldsmithh.",
+             POPUPS_ROW => "The lines that pop up while the menu is closed, for what a key did or what a key can do here: off hides every one of them (saved)",
+             27 => "Spare ammo never runs out; you still reload",
+             t @ TOGGLE.. => ["The clip never runs dry", "Never fall over", "Falls do not hurt", "Focus meter always full", "Explosions do not hurt you", "People walking around: Left / Right", "Moving cars: Left / Right; parked cars stay", "Nitrous never runs out", "Retired", "The police leave you alone", "Bullets explode", "The car you drive takes no damage", "Repairs the car you drive every second", "Keeps the car you drive spotless", "Everything moves in slow motion", "The clock stops", "Health comes back quickly", "Nobody reacts to you", "Hits, bumps and blasts do not knock you over", "Bullets do not hurt you", "Fire does not hurt you", "The tank of the car you drive stays full", "Clear sky, held", "Fly through anything: WASD or left stick, Space or A up, Ctrl or X down, Shift or L3 faster", "Weapons out where the game holsters them", "Retired: Reputation > Relationship status", "Keeps the suspect stars you have now", "Holds skip while a cutscene plays", "Presses Skip on the mission failed screen (offered from the third fail)", "First-person camera, on foot and in cars", "Cash on hand has no $20,000 cap", "Your speed in km/h and mph while you drive (menu closed)", "Sprint up to half again as fast", "You turn half see-through", "Drivers around you drive fast and hard", "Fly the camera: mouse or right stick turns, WASD or left stick, Space or A up, Ctrl or X down, Shift or L3 faster", "No HUD on screen", "Bullets set people on fire (the game's own cheat)", "Your punches and kicks send people flying", "Real flight: WASD or left stick along the camera, Space or A up, Ctrl or X down, Shift or L3 faster; no key hovers", "People within 40 m arm up and fight each other; off calms them", "Story characters around you can be killed (missions may break); off protects them again", "", "", "Every ammo type refilled to the maximum every second", "", "", "Red blips on the minimap and map for people fighting you, within 200 m; gone when they die or calm down", "Driving focus never runs out: its timer is held while you use it"].get(t - TOGGLE).copied().unwrap_or(""),
+@@ -2658,7 +2784,14 @@ mod tests {
+         assert!([85, 86, 87, 88, 89, 92, 93, 99, TOGGLE + 40, TOGGLE + 41].iter().all(|i| all.contains(i)));
+         assert!(old.iter().all(|i| all.contains(i)), "{:?}", old.iter().filter(|i| !all.contains(i)).collect::<Vec<_>>());
+         assert!((0..TOP).all(|k| parent(k).is_none()));
+-        assert!((TOP..SECTIONS.len()).all(|k| all.iter().filter(|&&i| i == SUB + k).count() == 1 && chain(k)[0] < TOP));
++        assert!((TOP..SECTIONS.len()).all(|k| {
++            // Skills & gym is not linked into the menu unless that feature is on.
++            #[cfg(not(feature = "skills"))]
++            if k == 25 {
++                return true;
++            }
++            all.iter().filter(|&&i| i == SUB + k).count() == 1 && chain(k)[0] < TOP
++        }));
+         assert_eq!(chain(15), [2, 15]);
+         assert_eq!(SECTIONS[15].0, "Vehicle tuning");
+         assert_eq!((SECTIONS[MONEY].0, SECTIONS[24].0, parent(24)), ("Money", "Keys", Some(11)));
+@@ -2672,6 +2805,9 @@ mod tests {
+         }
+         assert_eq!(slider(222), Some((Some(crate::prone::pad_choice()), crate::prone::PADS.len())));
+         assert!(POPUPS_ROW >= TOGGLE + 64 && !PRONE_SECTION.contains(&POPUPS_ROW) && !PROGRESS_ROWS.contains(&POPUPS_ROW) && all.iter().filter(|&&i| i == POPUPS_ROW).count() == 1);
++        assert_eq!(all.iter().filter(|&&i| i == 229).count(), 1);
++        assert_eq!(row_label(&MENU.lock().unwrap(), &Row::Action(229)), "Modified edition (9 Dec 2026): prone by Zyder. WorldSmith by worldsmithh.");
++        assert!(help_en(&MENU.lock().unwrap(), &Row::Action(229)).contains("worldsmithh") && help_en(&MENU.lock().unwrap(), &Row::Action(229)).contains("Zyder"));
+         assert_eq!((SECTIONS[2].0, SECTIONS[6].0), ("Vehicles", "Police"));
+         assert!([43, 105, 106, 143, 41, 55, 56, 46, 66, 83, 84, 52, 31, 12, 64].iter().all(|i| all.contains(i) || *i == 42));
+         assert_eq!((step1(0, 4, true), step1(0, 4, false), step1(4, 4, true), step1(1, 4, false), step1(3, 4, false)), (1, 4, 1, 4, 2));
+@@ -2730,7 +2866,11 @@ mod tests {
+         v.extend(SECTIONS.iter().flat_map(|s| [s.0, s.1]));
+         v.extend(ROOT.iter().copied().filter(|r| !["Jason", "Lucia"].contains(r)));
+         v.extend(toggles::NAMES);
++        #[cfg(feature = "skills")]
+         v.extend(crate::progress::RANK_NAMES.iter().chain(&crate::progress::GYM_NAMES));
++        // The public build shortens this line. Both configurations keep it in the translation files.
++        #[cfg(feature = "skills")]
++        v.extend(["Switch character, play as someone else, your clothes, body"]);
+         v.extend(VEHICLE_CLASSES.iter().map(|c| c.1).chain(["Other", "D-pad down"]));
+         v.extend(VAR_GROUPS.iter().chain(&CORNERS).chain(&jiggle::NAMES).chain(&jiggle::PART).chain(&people::NEAR_ACTIONS));
+         v.extend(TIMES.iter().map(|t| t.1).chain(DIRTS.iter().map(|d| d.0)).chain(FLY_KEYS.iter().map(|f| f.1)));
+@@ -2745,6 +2885,40 @@ mod tests {
+             v.push(help_en(&m, &Row::Action(32)));
+             TRACKED.store(false, Ordering::Relaxed);
+         }
++        // The public build does not compile these rows, but the translation files still
++        // carry them so the full configuration checks out.
++        #[cfg(not(feature = "experiments"))]
++        v.extend([
++            "Dive (test)",
++            "gets up",
++            "prone state set and held at landing",
++            "prone state set at landing",
++            "prone, asked at landing",
++            "Test: Enter dives straight ahead with the game's get-out-of-the-way move; Left / Right: how it ends (he gets up, or stays down in prone, in one of three ways); what the game does goes to the log",
++        ]);
++        #[cfg(not(feature = "skills"))]
++        v.extend([
++            "Switch character, play as someone else, your clothes, body, skills and gym",
++            "Skills & gym",
++            "Skill ranks and gym levels of Jason or Lucia (changes the save; backed up first)",
++            "Apply gym levels (changes the save)",
++            "Apply skill ranks (changes the save)",
++            "Every skill rank to 100 and every gym level to 5, then writes them (saves are backed up first)",
++            "Gym cardio level",
++            "Gym focus level",
++            "Gym muscle level",
++            "Left / Right: 0 to 100; Apply skill ranks writes it",
++            "Left / Right: 1 to 5; Apply gym levels writes it",
++            "Loads the character's skill ranks and gym levels into the rows below",
++            "Max everything (changes the save)",
++            "Max focus rank",
++            "Max health rank",
++            "Max melee stamina rank",
++            "Max stamina rank",
++            "Read current levels",
++            "Writes the four skill ranks for the character you play (saves are backed up first)",
++            "Writes the gym levels for the character you play (saves are backed up first)",
++        ]);
+         let retired = |s: &str| s.is_empty() || s.starts_with("Retired") || s.starts_with("(retired");
+         let mut keys: std::collections::BTreeSet<String> = v.into_iter().filter(|s| !retired(s)).map(String::from).collect();
+         for e in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap() {
+diff --git a/core/src/prone.rs b/core/src/prone.rs
+index 4cdff64..b2c5d3d 100644
+--- a/core/src/prone.rs
++++ b/core/src/prone.rs
+@@ -134,6 +134,7 @@ const ASK_AGAIN_AFTER: Duration = Duration::from_millis(150);
+ const CROUCH_WITHIN: Duration = Duration::from_millis(900);
+ const MOST_ASKS: u8 = 4;
+ /// How often the game's own prone test is asked while the probe watches.
++#[cfg(feature = "experiments")]
+ const TEST_EVERY: Duration = Duration::from_millis(100);
+ /// The aim given ahead of a reload is given back if no reload begins within the first, and never kept longer than
+ /// the second, whatever the game reports.
+@@ -147,6 +148,7 @@ const CAUGHT_WAIT: Duration = Duration::from_millis(900);
+ /// A long gun fired while lying and not aiming: how long the aim is kept after the trigger is let go, so that it
+ /// stays between single shots.
+ const TRIGGER_AIM_LINGERS: Duration = Duration::from_millis(700);
++#[cfg(feature = "experiments")]
+ const CALLS_EVERY: Duration = Duration::from_millis(250);
+ const RETRY_AFTER: Duration = Duration::from_millis(1500);
+ /// Asked for prone straight from standing, the game is given this long to go down by itself (it has its own ways
+@@ -257,59 +259,89 @@ fn place(ped: [u64; 2]) -> Option<[f32; 3]> {
+ static STATE: Mutex<State> = Mutex::new(State { phase: Phase::Up, from: 0, tally: Tally::new(), watch: Watch::new(), reload_aim: ReloadAim::new(), trigger_aim: TriggerAim::new(), kind: (0, false), stick_was: false, entry: None });
+ 
+ /// What the probe saw last, so that the log gets what changed and not every frame.
++/// The notes are a development recorder. The crouch hook does not use these fields.
+ struct Watch {
++    #[cfg(feature = "experiments")]
+     reads: Option<crate::prone_probe::Reads>,
++    #[cfg(feature = "experiments")]
+     asked: Option<crate::prone_probe::Asked>,
++    #[cfg(feature = "experiments")]
+     tested: Option<Instant>,
++    #[cfg(feature = "experiments")]
+     drained: Option<Instant>,
++    #[cfg(feature = "experiments")]
+     told: Vec<String>,
+     hold_failed: bool,
+     /// The count of kept-out crouches when this prone began, and the last count written down.
++    #[cfg(feature = "experiments")]
+     kept_out: Option<(u32, u32)>,
+ }
+ 
+ impl Watch {
+     const fn new() -> Self {
+-        Watch { reads: None, asked: None, tested: None, drained: None, told: Vec::new(), hold_failed: false, kept_out: None }
++        Watch {
++            #[cfg(feature = "experiments")]
++            reads: None,
++            #[cfg(feature = "experiments")]
++            asked: None,
++            #[cfg(feature = "experiments")]
++            tested: None,
++            #[cfg(feature = "experiments")]
++            drained: None,
++            #[cfg(feature = "experiments")]
++            told: Vec::new(),
++            hold_failed: false,
++            #[cfg(feature = "experiments")]
++            kept_out: None,
++        }
+     }
+ 
+     /// `last`: prone is over, everything is written down once more whether it changed or not.
++    /// Public build: the probe's log notes are not compiled, and nothing here is asked of the game.
+     fn step(&mut self, now: Instant, last: bool) {
+-        use crate::prone_probe as probe;
+-        if !probe::watching() {
++        #[cfg(not(feature = "experiments"))]
++        {
++            let _ = (self, now, last);
+             return;
+         }
+-        let kept = probe::kept_out_so_far();
+-        let (began, said) = *self.kept_out.get_or_insert((kept, kept));
+-        if kept != said && (said == began || last) {
+-            crate::note!("prone: kept out the game's crouch {} time(s) this time down{}", kept.wrapping_sub(began), if said == began { " (the first; the rest is counted at the end)" } else { "" });
+-            self.kept_out = Some((began, kept));
+-        }
+-        if last || self.drained.is_none_or(|t| now - t >= CALLS_EVERY) {
+-            self.drained = Some(now);
+-            for (what, times) in probe::calls() {
+-                let new = !self.told.contains(&what);
+-                if new && self.told.len() < 64 {
+-                    self.told.push(what.clone());
+-                }
+-                if new || last {
+-                    crate::note!("prone: probe: {what}, {times} time(s){}", if new { "" } else { " in the last moments" });
++        #[cfg(feature = "experiments")]
++        {
++            use crate::prone_probe as probe;
++            if !probe::watching() {
++                return;
++            }
++            let kept = probe::kept_out_so_far();
++            let (began, said) = *self.kept_out.get_or_insert((kept, kept));
++            if kept != said && (said == began || last) {
++                crate::note!("prone: kept out the game's crouch {} time(s) this time down{}", kept.wrapping_sub(began), if said == began { " (the first; the rest is counted at the end)" } else { "" });
++                self.kept_out = Some((began, kept));
++            }
++            if last || self.drained.is_none_or(|t| now - t >= CALLS_EVERY) {
++                self.drained = Some(now);
++                for (what, times) in probe::calls() {
++                    let new = !self.told.contains(&what);
++                    if new && self.told.len() < 64 {
++                        self.told.push(what.clone());
++                    }
++                    if new || last {
++                        crate::note!("prone: probe: {what}, {times} time(s){}", if new { "" } else { " in the last moments" });
++                    }
+                 }
+             }
+-        }
+-        let reads = probe::reads();
+-        let changed = reads != self.reads;
+-        self.reads = reads;
+-        if let Some(r) = reads.filter(|_| changed || last) {
+-            crate::note!("prone: probe: {r}");
+-        }
+-        if changed || last || self.tested.is_none_or(|t| now - t >= TEST_EVERY) {
+-            self.tested = Some(now);
+-            let asked = probe::asked();
+-            let changed = asked != self.asked;
+-            self.asked = asked;
+-            if let Some(a) = asked.filter(|_| changed || last) {
+-                crate::note!("prone: probe: {a}");
++            let reads = probe::reads();
++            let changed = reads != self.reads;
++            self.reads = reads;
++            if let Some(r) = reads.filter(|_| changed || last) {
++                crate::note!("prone: probe: {r}");
++            }
++            if changed || last || self.tested.is_none_or(|t| now - t >= TEST_EVERY) {
++                self.tested = Some(now);
++                let asked = probe::asked();
++                let changed = asked != self.asked;
++                self.asked = asked;
++                if let Some(a) = asked.filter(|_| changed || last) {
++                    crate::note!("prone: probe: {a}");
++                }
+             }
+         }
+     }
+@@ -858,6 +890,7 @@ fn end(s: &mut State, toast: &'static str) {
+ 
+ /// Every frame, on the game's script thread.
+ pub fn frame() {
++    #[cfg(feature = "experiments")]
+     crate::dive::frame();
+     let want = WANT.load(Ordering::Relaxed);
+     let Ok(mut s) = STATE.try_lock() else { return };
+diff --git a/core/src/prone_probe.rs b/core/src/prone_probe.rs
+index 66b91e7..3a5bf0e 100644
+--- a/core/src/prone_probe.rs
++++ b/core/src/prone_probe.rs
+@@ -15,6 +15,13 @@
+ 
+ use crate::mem::read;
+ use std::sync::Mutex;
++
++macro_rules! probe_note {
++    ($($t:tt)*) => {{
++        #[cfg(feature = "experiments")]
++        crate::note!($($t)*);
++    }};
++}
+ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+ use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+ 
+@@ -158,7 +165,7 @@ pub fn arm() {
+     if known && hook_in(base) {
+         CHORD_SITE.store(base + CROUCH_BUTTON_RETURN, Ordering::Relaxed);
+     }
+-    crate::note!("prone: probe: the crouch button's own request {} kept out while the prone buttons are pressed", if CHORD_SITE.load(Ordering::Relaxed) != 0 { "is" } else { "cannot be" });
++    probe_note!("prone: probe: the crouch button's own request {} kept out while the prone buttons are pressed", if CHORD_SITE.load(Ordering::Relaxed) != 0 { "is" } else { "cannot be" });
+ }
+ 
+ /// The hook on the game's set-stance function, put in if it is not there yet.
+@@ -170,11 +177,11 @@ fn hook_in(base: u64) -> bool {
+         let site = base + SET_STANCE;
+         if !crate::vmhook::patch(site, u64::from_le_bytes(SET_STANCE_ENTRY), trampoline, 3) {
+             UNUSABLE.store(true, Ordering::Relaxed);
+-            crate::note!("prone: probe: the game's set-stance function is not the code this was written for; nothing is recorded");
++            probe_note!("prone: probe: the game's set-stance function is not the code this was written for; nothing is recorded");
+             return false;
+         }
+         HOOKED_AT.store(site, Ordering::SeqCst);
+-        crate::note!("prone: probe: recording stance requests (game+{SET_STANCE:#x})");
++        probe_note!("prone: probe: recording stance requests (game+{SET_STANCE:#x})");
+     }
+     true
+ }
+@@ -259,7 +266,7 @@ pub fn motion_of_ped(ped: u64) -> Result<(u64, u32), String> {
+     let known = (last != 0).then(|| read::<u64>(last + 8)).flatten().map(|p| p & !0xF).filter(|&p| crate::mem::ptr_ok(p)).and_then(|p| read::<u32>(p + PED_ENTITY_ID)).filter(|&i| motion_of(base, i) == Some(last));
+     match known {
+         Some(i) => {
+-            crate::note!("prone: probe: no motion for entity id {id:#x} of ped {ped:#x}; the motion of the last prone request is used (entity id {i:#x})");
++            probe_note!("prone: probe: no motion for entity id {id:#x} of ped {ped:#x}; the motion of the last prone request is used (entity id {i:#x})");
+             Ok((last, i))
+         }
+         None => Err(format!("no motion was found for entity id {id:#x} (go prone once and try again)")),
+@@ -297,7 +304,7 @@ pub fn start(handle: [u64; 2]) {
+     MOTION.store(found.unwrap_or(0), Ordering::Relaxed);
+     CLAIM.store(if found.is_some() { 0 } else { unsafe { GetCurrentThreadId() } }, Ordering::Relaxed);
+     WATCH.store(true, Ordering::Relaxed);
+-    crate::note!("prone: probe: watching the player's motion ({})", if found.is_some() { "found by lookup" } else { "taken from the request that follows" });
++    probe_note!("prone: probe: watching the player's motion ({})", if found.is_some() { "found by lookup" } else { "taken from the request that follows" });
+ }
+ 
+ pub fn stop() {
+@@ -328,11 +335,13 @@ pub fn watching() -> bool {
+     WATCH.load(Ordering::Relaxed)
+ }
+ 
++#[cfg(feature = "experiments")]
+ fn stance_name(s: u32) -> &'static str {
+     crate::prone::STANCES.get(s as usize).copied().unwrap_or("?")
+ }
+ 
+ /// The stance requests seen since the last call (what, how many times), in the order they were first seen.
++#[cfg(feature = "experiments")]
+ pub fn calls() -> Vec<(String, u32)> {
+     let base = crate::scriptthread::game_base();
+     let seen = CALLS.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default();
+@@ -346,6 +355,7 @@ pub fn wanted(handle: [u64; 2]) -> Option<u32> {
+ }
+ 
+ /// What the motion and the ped's other parts hold right now, of the things the game's prone test looks at.
++#[cfg(feature = "experiments")]
+ #[derive(Clone, Copy, PartialEq, Debug)]
+ pub struct Reads {
+     stance: u32,
+@@ -360,6 +370,7 @@ pub struct Reads {
+     task: u8,
+ }
+ 
++#[cfg(feature = "experiments")]
+ impl std::fmt::Display for Reads {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+         write!(
+@@ -383,6 +394,7 @@ impl std::fmt::Display for Reads {
+ }
+ 
+ /// Whether the task list (its first 90h bytes) holds the task: 0 no, 1 listed, 2 listed and active.
++#[cfg(any(feature = "experiments", test))]
+ fn task_in(list: &[u8; 0x90], task: u32) -> u8 {
+     let u32_at = |o: usize| u32::from_le_bytes(list[o..o + 4].try_into().unwrap());
+     let bits = u64::from_le_bytes(list[0x70..0x78].try_into().unwrap());
+@@ -399,6 +411,7 @@ fn task_in(list: &[u8; 0x90], task: u32) -> u8 {
+ }
+ 
+ /// Plain memory reads, nothing of the game is run.
++#[cfg(feature = "experiments")]
+ pub fn reads() -> Option<Reads> {
+     let base = crate::scriptthread::game_base();
+     let (m, ped, id) = watched(base)?;
+@@ -422,6 +435,7 @@ pub fn reads() -> Option<Reads> {
+ }
+ 
+ /// What the game's own tests answer right now.
++#[cfg(feature = "experiments")]
+ #[derive(Clone, Copy, PartialEq, Debug)]
+ pub struct Asked {
+     may: bool,
+@@ -430,6 +444,7 @@ pub struct Asked {
+     items: bool,
+ }
+ 
++#[cfg(feature = "experiments")]
+ impl std::fmt::Display for Asked {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+         let say = |b: bool| if b { "yes" } else { "NO" };
+@@ -439,6 +454,7 @@ impl std::fmt::Display for Asked {
+ 
+ /// Asks the game's own tests. Only on the game's script thread, and nothing unless every piece of code involved is
+ /// what this was written for and the motion still belongs to its ped.
++#[cfg(feature = "experiments")]
+ pub fn asked() -> Option<Asked> {
+     let base = crate::scriptthread::game_base();
+     let (m, ped, _) = watched(base)?;
+@@ -461,12 +477,14 @@ pub fn shutdown() {
+         return;
+     }
+     let back = read::<u8>(site) == Some(0xe9) && unsafe { crate::vmhook::store_code(site, u64::from_le_bytes(SET_STANCE_ENTRY)) };
++    #[cfg(not(feature = "experiments"))]
++    let _ = back;
+     std::thread::sleep(std::time::Duration::from_millis(200));
+     let t = std::time::Instant::now();
+     while IN_HOOK.load(Ordering::SeqCst) != 0 && t.elapsed() < std::time::Duration::from_secs(3) {
+         std::thread::sleep(std::time::Duration::from_millis(5));
+     }
+-    crate::note!("prone: probe removed (the game's code put back: {back})");
++    probe_note!("prone: probe removed (the game's code put back: {back})");
+ }
+ 
+ #[cfg(test)]
+diff --git a/core/src/scene.rs b/core/src/scene.rs
+index 9e5d099..a88a725 100644
+--- a/core/src/scene.rs
++++ b/core/src/scene.rs
+@@ -527,6 +527,7 @@ pub fn play(g: &Game) -> String {
+         return format!("Scene test: {} needs {need} other {} within {NEAR:.0} m of you; {} there", pick.id, if need == 1 { "person" } else { "people" }, near.len());
+     }
+     // Not a change to the save, but a first run of untried calls: the saves are copied first, once a session.
++    #[cfg(feature = "skills")]
+     if let Err(e) = crate::progress::backup() {
+         record(&format!("the saves were not copied before this try: {e}"));
+     }
+diff --git a/core/src/scriptthread.rs b/core/src/scriptthread.rs
+index 4e5d468..0c95adf 100644
+--- a/core/src/scriptthread.rs
++++ b/core/src/scriptthread.rs
+@@ -103,7 +103,9 @@ extern "system" fn on_tick() {
+                 }
+                 crate::toggles::tick();
+                 crate::prone::frame();
++                #[cfg(feature = "experiments")]
+                 crate::guard("smoke recorder", crate::smoke::frame);
++                #[cfg(feature = "experiments")]
+                 crate::guard("scene test", crate::scene::frame);
+                 crate::padmenu::frame();                crate::character::tick();
+             }
+diff --git a/translations/en.toml b/translations/en.toml
+index 1e7dad2..61396e0 100644
+--- a/translations/en.toml
++++ b/translations/en.toml
+@@ -414,6 +414,7 @@ language = "English"
+ "Super strength" = "Super strength"
+ "Suspect stars" = "Suspect stars"
+ "Switch Jason / Lucia" = "Switch Jason / Lucia"
++"Switch character, play as someone else, your clothes, body" = "Switch character, play as someone else, your clothes, body"
+ "Switch character, play as someone else, your clothes, body, skills and gym" = "Switch character, play as someone else, your clothes, body, skills and gym"
+ "Take clothes off" = "Take clothes off"
+ "Take off / put back; outfit next, remove piece, put piece back" = "Take off / put back; outfit next, remove piece, put piece back"

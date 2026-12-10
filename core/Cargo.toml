@@ -1,0 +1,24 @@
+[package]
+name = "worldsmith-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+embed = []
+# Recorders and unfinished tests: scene watch, the scene test, the dive test,
+# the smoke recorder, the focus probe, and the diagnostics capture key.
+# Off in the public build. The prone crouch hook stays either way.
+experiments = []
+# Skill ranks and gym levels. They write the save. Off in the public build.
+skills = []
+
+[dependencies]
+windows-sys.workspace = true
+
+[build-dependencies]
+toml = "0.9"
