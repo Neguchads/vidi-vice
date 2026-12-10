@@ -1,4 +1,4 @@
-# WorldSmith, public edition (prone by Zyder)
+# WorldSmith, public edition: prone and firing while prone (by Zyder)
 
 This is a modified edition of WorldSmith that adds prone and firing while prone, for game build 1.0.2.1. It replaces an existing WorldSmith install and is not worldsmithh's current release.
 
@@ -75,7 +75,7 @@ Do not use the upstream `Install.cmd` or `tools\package.py` release path for thi
 
 ## Ready-made DLLs
 
-The ready-made DLLs are on the Releases page of this repository: <https://github.com/Zyder99/worldsmith-prone>
+The ready-made DLLs are on the Releases page of this repository: <https://github.com/Zyder99/worldsmith-prone-firing/releases>
 
 ## Licence
 
