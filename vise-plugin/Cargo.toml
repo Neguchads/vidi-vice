@@ -1,0 +1,40 @@
+[package]
+name = "prone-firing"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+authors = ["Zyder"]
+
+[features]
+# Present so the carried-over switches compile. Off in this build, as in the public trainer.
+experiments = []
+
+[lib]
+name = "prone_firing"
+crate-type = ["cdylib"]
+
+[dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_UI_Input",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+panic = "unwind"
+debug = false
+strip = "symbols"
+
+# Built on its own, not as part of the trainer's workspace in the folder above.
+[workspace]

@@ -1,0 +1,60 @@
+use std::sync::atomic::AtomicBool;
+
+pub const NOCLIP: usize = 23;
+pub const JETPACK: usize = 39;
+pub const NAMES: [&str; 49] = [
+    "No reload",
+    "No ragdoll",
+    "No fall damage",
+    "Infinite focus",
+    "Explosion-proof",
+    "People",
+    "Traffic",
+    "Unlimited nitrous",
+    "Retired: more power",
+    "Police ignore me",
+    "Explosive ammo",
+    "Invincible vehicle",
+    "Auto-repair vehicle",
+    "Always clean vehicle",
+    "Slow motion",
+    "Freeze time of day",
+    "Fast health regen",
+    "Everyone ignores me",
+    "Stagger-proof",
+    "Bulletproof",
+    "Fireproof",
+    "Infinite fuel",
+    "No rain",
+    "Noclip",
+    "Weapons anywhere",
+    "Lock relationship (max)",
+    "Lock suspect stars",
+    "Skip cutscenes",
+    "Auto-skip checkpoint on fail",
+    "First person",
+    "No wallet limit",
+    "Speedometer",
+    "Fast run",
+    "See-through me",
+    "Aggressive traffic",
+    "Free camera",
+    "Hide HUD",
+    "Fire ammo",
+    "Super strength",
+    "Fly (jetpack)",
+    "Riot",
+    "Anyone can die",
+    "No black bars",
+    "Vignette",
+    "Infinite reserve ammo",
+    "Focus slow motion",
+    "Retired: no focus tint",
+    "Enemy map blips",
+    "Infinite general focus",
+];
+pub static FIRST_PERSON_ON: AtomicBool = AtomicBool::new(false);
+
+pub fn is_on(_which: usize) -> bool {
+    false
+}

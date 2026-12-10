@@ -2,6 +2,19 @@
 
 This is a modified edition of WorldSmith that adds prone and firing while prone, for game build 1.0.2.1. It replaces an existing WorldSmith install and is not worldsmithh's current release.
 
+## Also as a VISE plugin
+
+The same prone and firing while prone is available as one small plugin for VISE, with no WorldSmith menu: `prone-firing.asi`, "Prone with Firing Enabled", version 0.1.0 (10 Dec 2026).
+
+- Download `prone-firing-vise-0.1.0.zip` from the Releases page: <https://github.com/Zyder99/worldsmith-prone-firing/releases>
+- Copy `prone-firing.asi` into the `plugins` folder that sits next to `vise_core.dll`.
+- Press F3 to lie down, or hold Cross (A) and press L3. Firing while prone is on from the start.
+- The key and the controller button are changed in `prone-firing.ini`, which appears in the `plugins` folder after the first run. `README.txt` in the zip has the list.
+- Tested with game build 1.0.2.1 and VISE 0.3.2 only.
+- Do not run the plugin and this WorldSmith edition together. Both change the same spots in the game; the second one to load leaves the game alone and says so in its log.
+
+Its source is in the `vise-plugin` folder, with its own readme and build steps.
+
 ## Whose work this is
 
 WorldSmith is by worldsmithh (<https://github.com/worldsmithh/WorldSmithTrainerVI>). This edition is forked from that tree at commit `ef4f3ca` (7 Dec 2026), five commits after release `v2026.12.06`. Banner, logo and menu art are by Cavs. The prone work, and the other additions in this edition, are by Zyder.
