@@ -354,6 +354,207 @@ pub fn wanted(handle: [u64; 2]) -> Option<u32> {
     read::<u32>(handle.iter().find_map(|&cell| motion_of(base, cell as u32))? + 0x18)
 }
 
+/// Wanted stance and movement-state hash from the motion the last stance request named.
+/// Looking them up from a script handle's cells has never found a motion (see `motion_of_ped`).
+/// Returns nothing when that request has not been seen yet, or the pointer no longer belongs to its ped.
+pub fn motion_reads() -> Option<(u32, u32)> {
+    let base = crate::scriptthread::game_base();
+    if base == 0 {
+        return None;
+    }
+    let m = MOTION.load(Ordering::Relaxed);
+    if m == 0 || !crate::mem::ptr_ok(m) {
+        return None;
+    }
+    let ped = read::<u64>(m + 8).filter(|&p| crate::mem::ptr_ok(p & !0xF))? & !0xF;
+    let id = read::<u32>(ped + PED_ENTITY_ID)?;
+    if motion_of(base, id) != Some(m) {
+        return None;
+    }
+    Some((read::<u32>(m + 0x18)?, read::<u32>(m + 0x16F0)?))
+}
+
+/// The tasks the player's ped is running, as the game lists them: one word each, the task's number in the high
+/// half, then its group and its state. For the log, to find what is different after a shot has been fired.
+/// Plain memory reads from the motion the last stance request named; nothing is called.
+pub fn task_words() -> Option<Vec<u32>> {
+    let base = crate::scriptthread::game_base();
+    let m = MOTION.load(Ordering::Relaxed);
+    if base == 0 || m == 0 || !crate::mem::ptr_ok(m) {
+        return None;
+    }
+    let ped = read::<u64>(m + 8).filter(|&p| crate::mem::ptr_ok(p & !0xF))? & !0xF;
+    let id = read::<u32>(ped + PED_ENTITY_ID)?;
+    if motion_of(base, id) != Some(m) {
+        return None;
+    }
+    let list = read::<[u8; 0x90]>(part(base, id, TASKS_SLOT)? + 0x120)?;
+    Some(task_list(&list))
+}
+
+fn task_list(list: &[u8; 0x90]) -> Vec<u32> {
+    let u32_at = |o: usize| u32::from_le_bytes(list[o..o + 4].try_into().unwrap());
+    let count = (u32_at(0x68) as i32).clamp(0, 26) as usize;
+    (0..count).map(|i| u32_at(i * 4)).collect()
+}
+
+/// The game keeps a ped's movement in named sets, its "motion types". This is the function that finds one by the
+/// hash of its name (game+0x424830): a table of groups of sixteen, each group sixteen marker bytes and then
+/// sixteen entries of a name hash and an index; the ped's kind maps that index to a place in the list of the
+/// types themselves. A type holds the stances it has movement for: a pointer at +0x70 and how many at +0xF7
+/// (none listed means standing only). Read from memory; nothing here is called.
+const TYPE_LOOKUP: u64 = 0x0042_4830;
+const TYPE_LOOKUP_CODE: [u8; 24] = [0x56, 0x57, 0x44, 0x8B, 0x15, 0x2F, 0x5A, 0xBE, 0x07, 0x45, 0x85, 0xD2, 0x0F, 0x84, 0xA6, 0x00, 0x00, 0x00, 0x89, 0xD0, 0x4C, 0x8B, 0x05, 0x25];
+const TYPE_LIST: u64 = 0x0800_A260;
+const TYPE_GROUPS: u64 = 0x0800_A268;
+const TYPE_TABLE: u64 = 0x0800_A270;
+const TYPE_GROUP_SIZE: usize = 0x90;
+const MOST_TYPE_GROUPS: u32 = 0x4000;
+/// The part of the motion that holds its set, and in it the ped's kind, whose +0x50 is the index map.
+const LOCO: u64 = 0x1FD0;
+const LOCO_KIND: u64 = 0x158;
+/// As far into the motion as the game's own stance request reads (its last field is at +0x67C0).
+const MOTION_SPAN: usize = 0x67C8;
+
+/// One motion type: the hash of its name, where it is, and the stances it lists. No place: not one of this ped's.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MotionType {
+    pub hash: u32,
+    pub at: Option<u64>,
+    pub stances: Vec<u32>,
+}
+
+/// The filled entries of one group: name hash and index. A marker byte with its top bit set is an empty or a
+/// removed entry.
+fn type_group(group: &[u8]) -> Vec<(u32, u16)> {
+    (0..16)
+        .filter(|&i| group[i] & 0x80 == 0)
+        .map(|i| {
+            let e = 0x10 + i * 8;
+            (u32::from_le_bytes(group[e..e + 4].try_into().unwrap()), u16::from_le_bytes(group[e + 4..e + 6].try_into().unwrap()))
+        })
+        .collect()
+}
+
+/// The player's motion, where it is still the motion of its ped.
+fn own_motion(base: u64) -> Option<u64> {
+    let m = MOTION.load(Ordering::Relaxed);
+    if base == 0 || m == 0 || !crate::mem::ptr_ok(m) {
+        return None;
+    }
+    let ped = read::<u64>(m + 8).filter(|&p| crate::mem::ptr_ok(p & !0xF))? & !0xF;
+    (motion_of(base, read::<u32>(ped + PED_ENTITY_ID)?) == Some(m)).then_some(m)
+}
+
+/// Every motion type the game has, with what the player's kind of ped has for it; or what stood in the way.
+/// Nothing is read unless the game's lookup is the code this was written for.
+pub fn motion_types() -> Result<Vec<MotionType>, String> {
+    let base = crate::scriptthread::game_base();
+    let m = own_motion(base).ok_or("the player's motion is not known")?;
+    if !code_is(base + TYPE_LOOKUP, &TYPE_LOOKUP_CODE) {
+        return Err(format!("the lookup is not the code this was written for: {:02x?}", read::<[u8; 24]>(base + TYPE_LOOKUP)));
+    }
+    let (groups, table, list) = (read::<u32>(base + TYPE_GROUPS), read::<u64>(base + TYPE_TABLE), read::<u64>(base + TYPE_LIST));
+    let kind = read::<u64>(m + LOCO + LOCO_KIND);
+    let map = kind.filter(|&p| crate::mem::ptr_ok(p)).and_then(|kind| read::<u64>(kind + 0x50));
+    let said = format!("groups {groups:x?}, table {table:x?}, list {list:x?}, kind {kind:x?}, map {map:x?}");
+    let groups = groups.filter(|&n| n != 0 && n <= MOST_TYPE_GROUPS).ok_or_else(|| format!("the number of groups is not usable ({said})"))?;
+    let table = table.filter(|&p| crate::mem::ptr_ok(p)).ok_or_else(|| format!("the table is not at a usable place ({said})"))?;
+    let list = list.filter(|&p| crate::mem::ptr_ok(p));
+    let map = map.filter(|&p| crate::mem::ptr_ok(p));
+    let bytes = crate::mem::read_bytes(table, groups as usize * TYPE_GROUP_SIZE).ok_or_else(|| format!("the table could not be read ({said})"))?;
+    let mut out = Vec::new();
+    for (hash, index) in bytes.chunks_exact(TYPE_GROUP_SIZE).flat_map(type_group) {
+        let at = map
+            .zip(list)
+            .and_then(|(map, list)| {
+                let place = read::<u16>(map + u64::from(index) * 2).filter(|&p| p != 0xFFFF)?;
+                read::<u64>(list + u64::from(place) * 8)
+            })
+            .filter(|&p| crate::mem::ptr_ok(p));
+        let stances = at
+            .and_then(|t| {
+                let n = u64::from(read::<u8>(t + 0xF7)?.min(8));
+                let p = read::<u64>(t + 0x70).filter(|&p| n == 0 || crate::mem::ptr_ok(p))?;
+                (0..n).map(|i| read::<u32>(p + i * 4)).collect::<Option<Vec<u32>>>()
+            })
+            .unwrap_or_default();
+        out.push(MotionType { hash, at, stances });
+    }
+    if out.is_empty() {
+        return Err(format!("no entry in the table is filled ({said})"));
+    }
+    Ok(out)
+}
+
+/// What the player's motion holds right now, of the things the game's stance request reads and writes: the
+/// stance it is in (+0x14), the one wanted (+0x18), the byte at +0x41 that "at once" sets, who asked (+0x54),
+/// its flags (+0x174), and the word the two calls that ask for a motion type set to nought (+0x1FD0+0x4290).
+pub fn motion_words() -> Option<[u32; 6]> {
+    let m = own_motion(crate::scriptthread::game_base())?;
+    Some([read::<u32>(m + 0x14)?, read::<u32>(m + 0x18)?, u32::from(read::<u8>(m + 0x41)?), read::<u32>(m + 0x54)?, read::<u32>(m + 0x174)?, read::<u32>(m + LOCO + 0x4290)?])
+}
+
+/// Where in these bytes a motion type is named: by the hash of its name (every fourth byte) or by its place in
+/// memory (every eighth). Offset, the hash of the type, and whether it was a place.
+fn type_marks(bytes: &[u8], types: &[MotionType]) -> Vec<(u32, u32, bool)> {
+    let mut out = Vec::new();
+    for o in (0..bytes.len().saturating_sub(3)).step_by(4) {
+        let word = u32::from_le_bytes(bytes[o..o + 4].try_into().unwrap());
+        if word != 0 && types.iter().any(|t| t.hash == word) {
+            out.push((o as u32, word, false));
+        }
+        if o % 8 == 0 && o + 8 <= bytes.len() {
+            let place = u64::from_le_bytes(bytes[o..o + 8].try_into().unwrap());
+            if let Some(t) = types.iter().find(|t| place != 0 && t.at == Some(place)) {
+                out.push((o as u32, t.hash, true));
+            }
+        }
+    }
+    out
+}
+
+/// Every place in the player's motion that names a motion type right now, for telling the set it is in before
+/// a shot from the one after. Read a page at a time, as far as it can be read.
+pub fn motion_type_marks(types: &[MotionType]) -> Option<Vec<(u32, u32, bool)>> {
+    let m = own_motion(crate::scriptthread::game_base())?;
+    let mut bytes = Vec::with_capacity(MOTION_SPAN);
+    while bytes.len() < MOTION_SPAN {
+        let Some(page) = crate::mem::read_bytes(m + bytes.len() as u64, 0x1000.min(MOTION_SPAN - bytes.len())) else { break };
+        bytes.extend(page);
+    }
+    Some(type_marks(&bytes, types))
+}
+
+/// The part of a ped that holds its action mode (the game finds it in slot 0x20): which of sixteen reasons are
+/// flagged (+0x70), until when each holds (+0x74, sixteen clock times: 0 off, all ones for good), and the game's
+/// clock (game+0xABBEF40). Written as the flags and, for each reason that holds, how many ms it has left.
+pub fn action_mode() -> Option<String> {
+    let base = crate::scriptthread::game_base();
+    let m = own_motion(base)?;
+    let ped = read::<u64>(m + 8)? & !0xF;
+    let part = part(base, read::<u32>(ped + PED_ENTITY_ID)?, 0x20)?;
+    let clock = read::<u32>(base + 0x0ABB_EF40)?;
+    let flags = read::<u16>(part + 0x70)?;
+    let ends = read::<[u32; 16]>(part + 0x74)?;
+    // +0xC8: the latest of those times, which the game's own "is in action mode" test compares with the clock.
+    let last = read::<u32>(part + 0xC8)?;
+    Some(action_mode_line(flags, &ends, last, clock))
+}
+
+fn action_mode_line(flags: u16, ends: &[u32; 16], last: u32, clock: u32) -> String {
+    let left = |end: u32| if end == u32::MAX { "ever".to_string() } else { (i64::from(end) - i64::from(clock)).to_string() };
+    let held = ends.iter().enumerate().filter(|&(_, &end)| end != 0).map(|(i, &end)| format!("{i}:{}", left(end))).collect::<Vec<_>>();
+    format!("{flags:x}/{}/{}", if held.is_empty() { "-".into() } else { held.join(",") }, if last == 0 { "-".into() } else { left(last) })
+}
+
+/// The movement state the player's motion is in, by the game's hash for it. The offset is the one the
+/// dive test reads. Works whether or not anything is watched. Nothing is called.
+pub fn motion_state(handle: [u64; 2]) -> Option<u32> {
+    let base = crate::scriptthread::game_base();
+    read::<u32>(handle.iter().find_map(|&cell| motion_of(base, cell as u32))? + 0x16F0)
+}
+
 /// What the motion and the ped's other parts hold right now, of the things the game's prone test looks at.
 #[cfg(feature = "experiments")]
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -579,6 +780,51 @@ mod tests {
         assert_eq!(u32::from(MOTION_LOOKUP_CODE[0x24]), MOTION_SLOT, "add ecx, slot");
         let at = |o: usize| u64::from(u32::from_le_bytes(MOTION_LOOKUP_CODE[o..o + 4].try_into().unwrap()));
         assert_eq!((at(0x43), at(0x3C)), (u64::from(MOTION_SLOT) * 0x10, u64::from(MOTION_SLOT) * 0x10 + 8), "storage and element size sit at slot * 10h");
+    }
+
+    #[test]
+    fn the_task_words_are_the_listed_ones_and_a_nonsense_count_reads_none() {
+        let mut l = [0u8; 0x90];
+        assert!(task_list(&l).is_empty());
+        l[0..4].copy_from_slice(&0x01BD_3500u32.to_le_bytes());
+        l[4..8].copy_from_slice(&0x0042_1200u32.to_le_bytes());
+        l[0x68] = 2;
+        assert_eq!(task_list(&l), [0x01BD_3500, 0x0042_1200]);
+        l[0x68..0x6C].copy_from_slice(&(-1i32).to_le_bytes());
+        assert!(task_list(&l).is_empty());
+        l[0x68..0x6C].copy_from_slice(&1000i32.to_le_bytes());
+        assert_eq!(task_list(&l).len(), 26, "never past the list");
+    }
+
+    #[test]
+    fn motion_types_are_read_from_filled_entries_and_found_by_hash_or_by_place() {
+        let mut g = [0u8; TYPE_GROUP_SIZE];
+        g[..16].fill(0x80);
+        assert!(type_group(&g).is_empty(), "every entry empty");
+        g[3] = 0x02;
+        g[0x10 + 3 * 8..0x10 + 3 * 8 + 4].copy_from_slice(&0x4F48_5502u32.to_le_bytes());
+        g[0x10 + 3 * 8 + 4..0x10 + 3 * 8 + 6].copy_from_slice(&7u16.to_le_bytes());
+        g[5] = 0xFE;
+        g[0x10 + 5 * 8..0x10 + 5 * 8 + 4].copy_from_slice(&0x1111_1111u32.to_le_bytes());
+        assert_eq!(type_group(&g), [(0x4F48_5502, 7)], "a removed entry is not a type");
+        assert_eq!(crate::garage::joaat("normal"), 0x4F48_5502);
+
+        let types = [MotionType { hash: 0x4F48_5502, at: Some(0x1_2345_6780), stances: vec![0, 1, 2] }, MotionType { hash: 0x5777_9727, at: None, stances: vec![] }];
+        let mut bytes = [0u8; 0x40];
+        bytes[0x0C..0x10].copy_from_slice(&0x5777_9727u32.to_le_bytes());
+        bytes[0x20..0x28].copy_from_slice(&0x1_2345_6780u64.to_le_bytes());
+        bytes[0x31..0x35].copy_from_slice(&0x4F48_5502u32.to_le_bytes());
+        assert_eq!(type_marks(&bytes, &types), [(0x0C, 0x5777_9727, false), (0x20, 0x4F48_5502, true)], "whole words only, and nothing for zeroes");
+    }
+
+    #[test]
+    fn the_action_mode_line_names_the_reasons_that_hold_and_what_is_left_of_them() {
+        let mut ends = [0u32; 16];
+        assert_eq!(action_mode_line(0, &ends, 0, 5_000), "0/-/-");
+        ends[2] = 25_000;
+        ends[9] = u32::MAX;
+        ends[4] = 4_000;
+        assert_eq!(action_mode_line(0x204, &ends, 25_000, 5_000), "204/2:20000,4:-1000,9:ever/20000");
     }
 
     #[test]

@@ -52,6 +52,7 @@ mod dive;
 #[cfg(feature = "experiments")]
 mod dive_scan;
 mod prone;
+mod prone_lab;
 mod prone_probe;
 mod padmenu;
 mod people;

@@ -240,9 +240,9 @@ const PROGRESS_ROWS: [usize; 11] = [200, 210, 201, 202, 203, 204, 205, 206, 207,
 /// Prone on / off, weapons while prone, the controller button, the dive test. Not toggles: prone is never restored
 /// from the settings.
 #[cfg(feature = "experiments")]
-const PRONE_ROWS: [usize; 4] = [220, 221, 222, 223];
+const PRONE_ROWS: [usize; 7] = [220, 221, 222, 230, 231, 232, 223];
 #[cfg(not(feature = "experiments"))]
-const PRONE_ROWS: [usize; 3] = [220, 221, 222];
+const PRONE_ROWS: [usize; 6] = [220, 221, 222, 230, 231, 232];
 /// The scene test's rows. In the prone section until they have a place of their own, and not among the prone rows:
 /// the lines of a test are not translated. Absent from the public build.
 #[cfg(feature = "experiments")]
@@ -250,9 +250,9 @@ const SCENE_ROWS: [usize; 4] = [224, 225, 226, 227];
 #[cfg(not(feature = "experiments"))]
 const SCENE_ROWS: [usize; 0] = [];
 #[cfg(feature = "experiments")]
-const PRONE_SECTION: [usize; 8] = [220, 221, 222, 223, 224, 225, 226, 227];
+const PRONE_SECTION: [usize; 11] = [220, 221, 222, 230, 231, 232, 223, 224, 225, 226, 227];
 #[cfg(not(feature = "experiments"))]
-const PRONE_SECTION: [usize; 3] = [220, 221, 222];
+const PRONE_SECTION: [usize; 6] = [220, 221, 222, 230, 231, 232];
 /// Pop-up messages on / off, in the Menu section. Past every possible toggle row, like the prone rows.
 const POPUPS_ROW: usize = 228;
 
@@ -304,7 +304,7 @@ const SECTIONS: [(&str, &str, &[usize]); 27] = [
     ("Money", "Cash, bank, wallet & bank status, no wallet limit, empty the bank", &[85, 13, TOGGLE + 30, 35, 86]),
     ("Keys", "Rebind the menu keys", &[92, 93, 99]),
     (SKILLS_TITLE, SKILLS_ABOUT, SKILLS_ROWS),
-    ("Prone", "Lie down and crawl, weapons while prone, the controller button", &PRONE_SECTION),
+    ("Prone", "Lie down and crawl, weapons while prone, the controller button, the way down", &PRONE_SECTION),
 ];
 
 fn parent(k: usize) -> Option<usize> {
@@ -628,6 +628,9 @@ fn row_label(m: &Menu, r: &Row) -> String {
             220 => format!("{}: {}", tr("Prone"), if crate::prone::is_on() { "on" } else { "off" }),
             221 => format!("{}: {}", tr("Weapons while prone (experimental)"), if crate::prone::weapons() { "on" } else { "off" }),
             222 => format!("{}: {}", tr("Prone on controller"), crate::prone::pad_label(crate::prone::pad_choice())),
+            230 => format!("{}: {}", tr("Prone: way down"), crate::prone::way_label()),
+            231 => format!("{}: {}", tr("Prone: way up"), crate::prone::up_label()),
+            232 => format!("{}: {}", tr("Hold fire while moving"), if crate::prone::hold_fire() { "on" } else { "off" }),
             #[cfg(feature = "experiments")]
             223 => format!("{}: {}", tr("Dive (test)"), crate::dive::landing_label(crate::dive::landing_choice())),
             #[cfg(feature = "experiments")]
@@ -796,6 +799,9 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
         220 => format!("{} {}", tr("Prone"), if crate::prone::toggle() { tr("on") } else { tr("off") }),
         221 => format!("{} {}", tr("Weapons while prone (experimental)"), if crate::prone::toggle_weapons() { tr("on") } else { tr("off") }),
         222 => format!("{}: {}", tr("Prone on controller"), crate::prone::step_pad(true)),
+        230 => format!("{}: {}", tr("Prone: way down"), crate::prone::step_way(true)),
+        231 => format!("{}: {}", tr("Prone: way up"), crate::prone::step_up(true)),
+        232 => format!("{}: {}", tr("Hold fire while moving"), if crate::prone::toggle_hold_fire() { "on" } else { "off" }),
         #[cfg(feature = "experiments")]
         223 => crate::dive::try_it(g),
         #[cfg(feature = "experiments")]
@@ -1122,6 +1128,8 @@ fn slider(i: usize) -> Option<(Option<usize>, usize)> {
         #[cfg(feature = "skills")]
         k @ 206..=208 => Some(crate::progress::slider(k - 202)),
         222 => at(crate::prone::pad_choice(), crate::prone::PADS.len()),
+        230 => at(crate::prone::way_index(), crate::prone::WAY_COUNT),
+        231 => at(crate::prone::up_index(), crate::prone::UP_COUNT),
         #[cfg(feature = "experiments")]
         223 => at(crate::dive::landing_choice(), 4),
         #[cfg(feature = "experiments")]
@@ -1160,6 +1168,9 @@ fn slide_back(g: &Game, i: usize) -> String {
         #[cfg(feature = "skills")]
         k @ 206..=208 => crate::progress::step(k - 202, false),
         222 => format!("{}: {}", tr("Prone on controller"), crate::prone::step_pad(false)),
+        230 => format!("{}: {}", tr("Prone: way down"), crate::prone::step_way(false)),
+        231 => format!("{}: {}", tr("Prone: way up"), crate::prone::step_up(false)),
+        232 => format!("{}: {}", tr("Hold fire while moving"), if crate::prone::toggle_hold_fire() { "on" } else { "off" }),
         #[cfg(feature = "experiments")]
         223 => crate::dive::step_landing(false),
         #[cfg(feature = "experiments")]
@@ -1766,6 +1777,9 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
             220 => "The game's own prone stance: lie down, crawl with the stick, get up again; also F3 or the controller button below",
             221 => "Experimental: the game stands you up when you hold a gun lying down; this stops that while prone, so aiming and firing can be tried (saved)",
             222 => "Left / Right: the buttons that flip prone on the controller (saved); each still does its own thing in the game",
+            230 => "Left / Right: how standing becomes prone (saved). Straight is the default. Crouch first is the released way.",
+            231 => "Left / Right: how getting up is asked for (saved). Move first presses the stick forward when you are still, then stands. As it is now does not.",
+            232 => "On by default. While you are lying down or getting up, the game does not see aim or fire. They come back as soon as the move has settled, so a trigger you are still holding fires then.",
             223 => {
                 #[cfg(feature = "experiments")]
                 { "Test: Enter dives straight ahead with the game's get-out-of-the-way move; Left / Right: how it ends (he gets up, or stays down in prone, in one of three ways); what the game does goes to the log" }

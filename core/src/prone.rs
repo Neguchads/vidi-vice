@@ -24,6 +24,36 @@ use std::time::{Duration, Instant};
 
 /// (ped, stance, instant): asks the ped's motion for a stance. Unnamed in the native lists; read from the game's code.
 const SET_STANCE: u64 = 0xD1E1_C64D_F6DE_A04F;
+/// (clip set hash): asks the game to stream a movement clip set. A different channel from an animation dictionary.
+const REQUEST_CLIP_SET: u64 = 0x857D_FED9_1089_EE4A;
+const HAS_CLIP_SET_LOADED: u64 = 0x25E3_3C4D_E0DC_2949;
+/// (ped) -> how the game is blending the ped's move, the number it uses to pick a walk or a run.
+const GET_PED_DESIRED_MOVE_BLEND_RATIO: u64 = 0x357A_EC12_7AE8_2B59;
+/// () -> the aim camera is up.
+const IS_AIM_CAM_ACTIVE: u64 = 0x46F6_1F88_9670_BA90;
+/// (ped, state hash, reset, update at once, camera first) -> whether the game took the movement state.
+const FORCE_PED_MOTION_STATE: u64 = 0xB0A8_F235_0D76_9A2F;
+/// (entity, dictionary, clip, flags) -> the entity is playing that clip. Bit 0 of the flags has to be set.
+const IS_ENTITY_PLAYING_ANIM: u64 = 0x593B_6EB7_211B_62A3;
+/// Lie-down dictionaries, then the short names, then the parent set. The log's `clips` letters are this order:
+/// y when that name is loaded as a clip set, n when it is not.
+const CLIP_SETS: [&str; 9] = [
+    "gameplay@locomotion@male_generic@normal@prone@transition@on_foot_to_prone",
+    "gameplay@locomotion@male_generic@normal@prone@transition@walk_to_prone_walk",
+    "gameplay@locomotion@male_generic@normal@prone@transition@run_to_prone_run",
+    "gameplay@locomotion@male_generic@normal@prone@transition@crouch_to_prone",
+    "on_foot_to_prone",
+    "walk_to_prone_walk",
+    "run_to_prone_run",
+    "crouch_to_prone",
+    "clip_male_generic",
+];
+const PLAYING: [(&str, &str); 4] = [
+    ("gameplay@locomotion@male_generic@normal@prone@transition@on_foot_to_prone", "idle_transition"),
+    ("gameplay@locomotion@male_generic@normal@prone@transition@crouch_to_prone", "idle_transition"),
+    ("gameplay@locomotion@male_generic@normal@prone@transition@walk_to_prone_walk", "transition_l"),
+    ("gameplay@locomotion@male_generic@normal@prone@transition@run_to_prone_run", "transition_l"),
+];
 /// (ped) -> the stance the ped is in now.
 const GET_STANCE: u64 = 0xC70D_6084_0447_3FE8;
 const STANDING: u64 = 0;
@@ -42,6 +72,15 @@ const IS_PED_ARMED: u64 = 0xF5C1_568E_3496_F097;
 const GET_HELD_WEAPON: u64 = 0xA8FE_D254_7BDA_3A0F;
 const IS_PLAYER_FREE_AIMING: u64 = 0xB41E_3162_6C90_6982;
 const IS_PED_SHOOTING: u64 = 0x32F8_0E5E_CB9E_97D7;
+/// For the log only (see `lab_state`). Both take the ped and answer yes or no.
+const IS_PED_WEAPON_READY_TO_SHOOT: u64 = 0x0D0D_98B6_47F3_5D6B;
+const IS_PED_CURRENT_WEAPON_HOLSTERED: u64 = 0x272E_FAD1_4226_3DCA;
+
+/// Names a motion type might have, for the log: the game holds the hashes only.
+const SET_NAMES: [&str; 40] = [
+    "normal", "combat", "ready", "cautious", "casual", "action", "stealth", "injured", "drunk", "default", "relaxed", "alert", "injured_prone", "downed", "cover", "searching", "sidling", "carry", "emotion", "robbery",
+    "handcuffed", "terrain", "evasion", "special", "prone", "crouch", "crouching", "standing", "aiming", "strafing", "strafe", "weapon", "armed", "unarmed", "onfoot", "on_foot", "generic", "player", "sprint", "swimming",
+];
 const IS_PED_RELOADING: u64 = 0x739B_A6AE_DB4E_FF39;
 /// (pad, action, value): the game reads this value for the action in its next frame, as if the button were held.
 const SET_CONTROL_VALUE_NEXT_FRAME: u64 = 0x045C_4FA1_175D_A798;
@@ -151,8 +190,7 @@ const TRIGGER_AIM_LINGERS: Duration = Duration::from_millis(700);
 #[cfg(feature = "experiments")]
 const CALLS_EVERY: Duration = Duration::from_millis(250);
 const RETRY_AFTER: Duration = Duration::from_millis(1500);
-/// Asked for prone straight from standing, the game is given this long to go down by itself (it has its own ways
-/// down from standing still, from a walk and from a run) before it is told to switch at once.
+/// Asked for prone straight from standing, how long the old builds waited before "at once". "At once" is not used on the way down now.
 const STRAIGHT_WAIT: Duration = Duration::from_millis(1400);
 /// The pace on the way down is taken over this long from the moment prone is asked for.
 const PACE_OVER: Duration = Duration::from_millis(100);
@@ -160,6 +198,8 @@ const GIVE_UP_AFTER: Duration = Duration::from_secs(3);
 const SAY_EVERY: Duration = Duration::from_secs(5);
 
 static WANT: AtomicBool = AtomicBool::new(false);
+/// Hide aim and fire during a lie-down and a get-up. On by default.
+static HOLD_FIRE: AtomicBool = AtomicBool::new(true);
 static WEAPONS: AtomicBool = AtomicBool::new(false);
 /// From standing, prone is asked for straight, with no crouch first (`prone_straight=1` in the settings file; no
 /// row in the menu: it is there to look into what the game's own way down from standing depends on).
@@ -198,6 +238,8 @@ enum Phase {
     Down { since: Instant, asked: Instant, asks: u8, retried: bool, straight: bool },
     Prone,
     Rising { since: Instant },
+    /// The count has left prone. Presses wait here until the settle time has passed.
+    Settle { since: Instant },
 }
 
 struct State {
@@ -213,6 +255,104 @@ struct State {
     stick_was: bool,
     /// The way down now under way, for the log.
     entry: Option<Entry>,
+    flags: Flags,
+    shots: Vec<Shot>,
+    /// When this way down began.
+    mark: Option<Instant>,
+    /// Milliseconds from `mark` until prone itself was asked for.
+    prone_at_ms: Option<u64>,
+    /// Milliseconds from `mark` until prone was asked for with the at-once argument.
+    instant_ms: Option<u64>,
+    prone_asks: u8,
+    lab_open: bool,
+    /// When the player was last fully up, for the next ask line.
+    last_up: Option<Instant>,
+    /// Last time a shot was seen, and last time the game reported aiming. Kept across getting up.
+    last_shot: Option<Instant>,
+    last_aim: Option<Instant>,
+    /// The stand that is under way.
+    up_mark: Option<Instant>,
+    up_asks: u8,
+    up_forced: bool,
+    up_stuck_said: bool,
+    up_samples: Vec<(u64, u8)>,
+    up_open: bool,
+    up_frames: u8,
+    up_sent: bool,
+    up_last: Option<Instant>,
+    /// 0 none, 1 the reload aim hold, 2 the long-gun trigger aim hold. Taken before those holds are let go.
+    aim_hold: u8,
+    /// A press that arrived during a move. `true` means lie down.
+    pending: Option<bool>,
+    pending_at: Option<Instant>,
+    /// When the move now under way started.
+    move_at: Option<Instant>,
+    /// When the count became prone, for the short settle before a stand is allowed.
+    lie_at: Option<Instant>,
+    /// The stick is being pressed forward for a get-up.
+    stick_on: bool,
+    stick_at: Option<Instant>,
+    stick_from: Option<[f32; 3]>,
+    stick_at_last: Option<[f32; 3]>,
+    /// The press settle after the count reached prone has been logged.
+    lie_press_done: bool,
+    /// Last trigger line, so the log gets changes only.
+    trigger_line: String,
+    /// Last count and wanted, so the log gets changes only.
+    read_line: String,
+    /// The "still down, not giving up" line has been written for this lie-down.
+    give_noted: bool,
+    /// The "press kept" line has been written for this lie-down.
+    press_noted: bool,
+    /// A shot has been seen since the game started, prone or not.
+    shot_seen: bool,
+    /// The game's motion types, read once; and why not, said once.
+    types: Vec<crate::prone_probe::MotionType>,
+    types_said: bool,
+    /// The second look at the motion has been written for this lie-down.
+    mid_noted: bool,
+}
+
+/// How the current way down asks. Lives beside the phase so the phase itself stays what the released code matches on.
+struct Flags {
+    direct: bool,
+    fallback: bool,
+    retries: bool,
+    burst: u8,
+    /// Milliseconds after the crouch ask at which prone is asked for anyway. `None` is the released wait.
+    prone_after_ms: Option<u64>,
+    prone_if_crouch: bool,
+    way: u8,
+    /// Straight was asked. If the game's count becomes crouching, ask for prone from that crouch.
+    yield_on_crouch: bool,
+    yielded: bool,
+    /// `straight`, `crouch` or `prone`, and why, for the ask line.
+    branch: &'static str,
+    why: &'static str,
+}
+
+impl Flags {
+    const fn released() -> Self {
+        Flags {
+            direct: false,
+            fallback: false,
+            retries: true,
+            burst: 0,
+            prone_after_ms: None,
+            prone_if_crouch: false,
+            way: 0,
+            yield_on_crouch: false,
+            yielded: false,
+            branch: "off",
+            why: "none",
+        }
+    }
+}
+
+/// One sample from the start of a way down, for the lab line.
+struct Shot {
+    ms: u64,
+    stance: u8,
 }
 
 /// One way down: when and where prone was asked for, how fast the player was moving then, and whether a crouch
@@ -256,7 +396,54 @@ fn place(ped: [u64; 2]) -> Option<[f32; 3]> {
     native(GET_ENTITY_COORDS, &[ped[0], ped[1], 0]).map(|r| crate::scriptthread::to_v3(&r))
 }
 
-static STATE: Mutex<State> = Mutex::new(State { phase: Phase::Up, from: 0, tally: Tally::new(), watch: Watch::new(), reload_aim: ReloadAim::new(), trigger_aim: TriggerAim::new(), kind: (0, false), stick_was: false, entry: None });
+static STATE: Mutex<State> = Mutex::new(State {
+    phase: Phase::Up,
+    from: 0,
+    tally: Tally::new(),
+    watch: Watch::new(),
+    reload_aim: ReloadAim::new(),
+    trigger_aim: TriggerAim::new(),
+    kind: (0, false),
+    stick_was: false,
+    entry: None,
+    flags: Flags::released(),
+    shots: Vec::new(),
+    mark: None,
+    prone_at_ms: None,
+    instant_ms: None,
+    prone_asks: 0,
+    lab_open: false,
+    last_up: None,
+    last_shot: None,
+    last_aim: None,
+    up_mark: None,
+    up_asks: 0,
+    up_forced: false,
+    up_stuck_said: false,
+    up_samples: Vec::new(),
+    up_open: false,
+    up_frames: 0,
+    up_sent: false,
+    up_last: None,
+    aim_hold: 0,
+    pending: None,
+    pending_at: None,
+    move_at: None,
+    lie_at: None,
+    stick_on: false,
+    stick_at: None,
+    stick_from: None,
+    stick_at_last: None,
+    lie_press_done: false,
+    trigger_line: String::new(),
+    read_line: String::new(),
+    give_noted: false,
+    press_noted: false,
+    shot_seen: false,
+    types: Vec::new(),
+    types_said: false,
+    mid_noted: false,
+});
 
 /// What the probe saw last, so that the log gets what changed and not every frame.
 /// The notes are a development recorder. The crouch hook does not use these fields.
@@ -873,7 +1060,173 @@ fn reload_aim_off(s: &mut State) {
     s.kind = (0, false);
 }
 
+fn travelled(s: &State) -> f32 {
+    s.stick_from.zip(s.stick_at_last).map(|(a, b)| over_ground(a, b)).unwrap_or(0.0)
+}
+
+fn stick_let_go(s: &mut State, why: &str) {
+    if !s.stick_on {
+        return;
+    }
+    s.stick_on = false;
+    let ms = s.stick_at.map(|t| t.elapsed().as_millis()).unwrap_or(0);
+    crate::note!("prone-lab: move-first off reason={why} ms={ms} travelled_m={:.1}", travelled(s));
+    s.stick_at = None;
+    s.stick_from = None;
+    s.stick_at_last = None;
+}
+
+fn hold_press(s: &mut State, now: Instant) {
+    let lying = matches!(s.phase, Phase::Down { .. });
+    let getting_up = matches!(s.phase, Phase::Rising { .. });
+    let settling = matches!(s.phase, Phase::Settle { .. }) || s.lie_at.is_some_and(|t| now.saturating_duration_since(t) < Duration::from_millis(crate::prone_lab::LIE_SETTLE_MS) && matches!(s.phase, Phase::Prone));
+    let Some(reason) = crate::prone_lab::hold_reason(lying, getting_up, settling) else { return };
+    let keep_prone = lying || (matches!(s.phase, Phase::Prone) && settling);
+    let want = WANT.load(Ordering::Relaxed);
+    if want == keep_prone {
+        return;
+    }
+    if s.pending != Some(want) {
+        s.pending = Some(want);
+        s.pending_at = Some(now);
+        let into = s.move_at.map(|t| now.saturating_duration_since(t).as_millis()).unwrap_or(0);
+        crate::note!("prone-lab: press held reason={reason} ms={into}");
+    }
+    WANT.store(keep_prone, Ordering::Relaxed);
+}
+
+fn wanted_now(ped: [u64; 2]) -> Option<u32> {
+    crate::prone_probe::motion_reads().map(|(w, _)| w).or_else(|| crate::prone_probe::wanted(ped))
+}
+
+fn body_is_down(stance: Option<u64>, ped: [u64; 2]) -> bool {
+    crate::prone_lab::body_down(stance == Some(PRONE), wanted_now(ped) == Some(PRONE as u32))
+}
+
+fn note_read(s: &mut State, ped: [u64; 2], stance: Option<u64>, now: Instant) {
+    let wanted = wanted_now(ped);
+    let line = format!("{}:{}", stance.unwrap_or(255), wanted.map(|n| n.to_string()).unwrap_or_else(|| "-".into()));
+    if line == s.read_line {
+        return;
+    }
+    s.read_line = line;
+    let ms = s.move_at.map(|t| now.saturating_duration_since(t).as_millis()).unwrap_or(0);
+    crate::note!(
+        "prone-lab: read ms={ms} count={} wanted={} is_prone=none",
+        stance_name(stance),
+        wanted.map(|n| stance_name(Some(u64::from(n)))).unwrap_or("unknown"),
+    );
+}
+
+/// A press stored while lying down. Returns true when a get-up has been started. `prone_asked` is when prone
+/// itself was asked for, and nothing while a crouch that comes first is still under way: the wait for a count
+/// that does not follow is from the prone ask.
+fn follow_lie_press(s: &mut State, ped: [u64; 2], stance: Option<u64>, prone_asked: Option<Instant>, now: Instant) -> bool {
+    if s.pending != Some(false) {
+        return false;
+    }
+    let into = prone_asked.map(|t| now.saturating_duration_since(t).as_millis() as u64).unwrap_or(0);
+    // The press is judged by when it came, and looked at again every frame until the lie-down ends.
+    let pressed = s.pending_at.zip(s.move_at).map(|(p, m)| p.saturating_duration_since(m).as_millis() as u64).unwrap_or(u64::MAX);
+    if pressed < crate::prone_lab::PRESS_DROP_MS {
+        s.pending = None;
+        s.pending_at = None;
+        crate::note!("prone-lab: press dropped reason=bounce ms={pressed}");
+        return false;
+    }
+    match crate::prone_lab::lie_press(into, wanted_now(ped) == Some(PRONE as u32)) {
+        "get_up" => {
+            s.pending = None;
+            s.pending_at = None;
+            crate::note!("prone-lab: press acted what=get_up reason=count_late ms={into} pressed_ms={pressed}");
+            lab_finish(s, ped, "late", stance);
+            WANT.store(false, Ordering::Relaxed);
+            begin_stand(s, ped, stance, now);
+            true
+        }
+        _ => {
+            if !s.press_noted {
+                s.press_noted = true;
+                crate::note!("prone-lab: press kept reason=lying_down ms={pressed} count={}", stance_name(stance));
+            }
+            false
+        }
+    }
+}
+
+fn release_pending(s: &mut State, getting_up: bool) -> Option<bool> {
+    let want = s.pending.take()?;
+    let at = s.pending_at.take();
+    let into = at.zip(s.move_at).map(|(p, m)| p.saturating_duration_since(m).as_millis() as u64).unwrap_or(0);
+    let word = crate::prone_lab::remembered(into, getting_up);
+    if word == "drop" {
+        let why = if getting_up { "too_soon" } else { "lying_down" };
+        crate::note!("prone-lab: press dropped reason={why} ms={into}");
+        None
+    } else {
+        crate::note!("prone-lab: press acted ms={into}");
+        Some(want)
+    }
+}
+
+fn control_felt(action: u64) -> bool {
+    native(GET_CONTROL_NORMAL, &[0, action]).map(|r| f32::from_bits(r[0] as u32)).is_some_and(|n| n.is_finite() && n >= TRIGGER_FELT)
+}
+
+fn in_fire_window(s: &State, now: Instant) -> bool {
+    if crate::menu::is_open() {
+        return false;
+    }
+    match s.phase {
+        Phase::Down { .. } | Phase::Rising { .. } | Phase::Settle { .. } => true,
+        Phase::Prone => s.lie_at.is_some_and(|t| now.saturating_duration_since(t).as_millis() as u64 <= crate::prone_lab::FIRE_HOLD_AFTER_MS),
+        Phase::Up => false,
+    }
+}
+
+fn note_triggers(s: &mut State, stance: Option<u64>, now: Instant) {
+    let window = in_fire_window(s, now);
+    let block = crate::prone_lab::block_triggers(HOLD_FIRE.load(Ordering::Relaxed), window);
+    let aim_held = control_felt(INPUT_AIM);
+    let fire_held = control_felt(INPUT_ATTACK);
+    if block {
+        native(DISABLE_CONTROL_ACTION, &[0, INPUT_AIM, 0]);
+        native(DISABLE_CONTROL_ACTION, &[0, INPUT_ATTACK, 0]);
+    }
+    let aim_seen = control_felt(INPUT_AIM);
+    let fire_seen = control_felt(INPUT_ATTACK);
+    let bit = |held: bool, seen: bool| format!("{}/{}/{}", if held { "held" } else { "up" }, if seen { "seen" } else { "unseen" }, if block { "blocked" } else { "open" });
+    let line = format!("aim={} fire={} stance={}", bit(aim_held, aim_seen), bit(fire_held, fire_seen), stance_name(stance));
+    let changed = line != s.trigger_line;
+    let leaving = !window && s.trigger_line.contains("blocked");
+    if changed && (window || leaving) {
+        let ms = s.move_at.map(|t| now.saturating_duration_since(t).as_millis()).unwrap_or(0);
+        crate::note!("prone-lab: triggers ms={ms} {line}");
+        s.trigger_line = if window { line } else { String::new() };
+    }
+}
+
+fn apply_stick(s: &mut State, ped: Option<[u64; 2]>) {
+    if !s.stick_on {
+        return;
+    }
+    if crate::menu::is_open() {
+        stick_let_go(s, "menu");
+        return;
+    }
+    let getting_up = matches!(s.phase, Phase::Rising { .. } | Phase::Settle { .. });
+    if !crate::prone_lab::stick_while_getting_up(getting_up) {
+        stick_let_go(s, "not_getting_up");
+        return;
+    }
+    if let Some(ped) = ped {
+        s.stick_at_last = place(ped);
+    }
+    native(SET_CONTROL_VALUE_NEXT_FRAME, &[0, crate::prone_lab::INPUT_MOVE_UD, u64::from(crate::prone_lab::MOVE_FORWARD.to_bits())]);
+}
+
 fn end(s: &mut State, toast: &'static str) {
+    stick_let_go(s, "ended");
     reload_aim_off(s);
     WANT.store(false, Ordering::Relaxed);
     gate(false);
@@ -883,6 +1236,16 @@ fn end(s: &mut State, toast: &'static str) {
     s.entry = None;
     s.tally = Tally::new();
     s.watch = Watch::new();
+    s.last_up = Some(Instant::now());
+    s.lab_open = false;
+    s.shots.clear();
+    s.mark = None;
+    s.up_open = false;
+    s.lie_at = None;
+    s.pending = None;
+    s.pending_at = None;
+    s.lie_press_done = false;
+    s.flags = Flags::released();
     if !toast.is_empty() {
         crate::menu::toast(toast.to_string());
     }
@@ -892,22 +1255,39 @@ fn end(s: &mut State, toast: &'static str) {
 pub fn frame() {
     #[cfg(feature = "experiments")]
     crate::dive::frame();
-    let want = WANT.load(Ordering::Relaxed);
     let Ok(mut s) = STATE.try_lock() else { return };
+    let now = Instant::now();
     if WEAPONS.load(Ordering::Relaxed) {
-        watch_reload_button(&mut s, Instant::now());
+        watch_reload_button(&mut s, now);
         watch_zoom(&mut s);
     }
     let (mask, twice, ..) = PADS[pad_choice()];
     if crouch_in_chord(mask, twice) {
         crate::prone_probe::arm();
     }
+    hold_press(&mut s, now);
+    let want = WANT.load(Ordering::Relaxed);
+    let ped = native(PLAYER_PED_ID, &[]).map(|p| [p[0], p[1]]);
+    // Every frame, prone or not: a straight lie-down soon after a shot asks for the everyday set first.
+    if let Some(ped) = ped
+        && ped[0] != 0
+        && yes(IS_PED_SHOOTING, &ped)
+    {
+        if !s.shot_seen {
+            crate::note!("prone-lab: first shot seen");
+        }
+        s.shot_seen = true;
+        s.last_shot = Some(now);
+    }
     if !want && s.phase == Phase::Up {
+        note_triggers(&mut s, None, now);
         return;
     }
-    let Some(ped) = native(PLAYER_PED_ID, &[]).map(|p| [p[0], p[1]]) else { return };
+    let Some(ped) = ped else { return };
+    apply_stick(&mut s, Some(ped));
     let stance = native(GET_STANCE, &ped).map(|r| r[0] & 0xffff_ffff);
-    let now = Instant::now();
+    note_triggers(&mut s, stance, now);
+    note_read(&mut s, ped, stance, now);
     let ask = |stance: u64, instant: u64| native(SET_STANCE, &[ped[0], ped[1], stance, instant]).is_some();
     let phase = s.phase;
     match phase {
@@ -929,26 +1309,74 @@ pub fn frame() {
             // standing, and the way up was as sudden. Asking the game to hold the clips of those ways in memory
             // changed nothing. From a crouch it lay down its own way every time (12 of 12 there, and every time
             // on the day a crouch came first). So from standing it is a crouch first and prone from there, unless
-            // the settings file asks for the straight way (see `STRAIGHT`).
-            let straight = stance == Some(STANDING) && STRAIGHT.load(Ordering::Relaxed);
-            let first = first_stance(stance, straight);
+            // the menu (or, with no menu line yet, prone_straight=1) chooses another way. See prone_lab.
+            // Down when the count is prone or the game still wants prone. A press then gets them up.
+            if !crate::prone_lab::press_starts_a_lie_down(stance == Some(PRONE)) || body_is_down(stance, ped) {
+                crate::note!("prone-lab: press acted what=get_up reason={}", if stance == Some(PRONE) { "count" } else { "wanted" });
+                WANT.store(false, Ordering::Relaxed);
+                return begin_stand(&mut s, ped, stance, now);
+            }
+            let standing = stance == Some(STANDING);
+            let way = crate::prone_lab::down_choice();
+            let (plan, branch, why) = crate::prone_lab::down_plan(way, standing);
+            let first = if plan.first_is_crouch { CROUCHING } else { PRONE };
+            let straight = branch == "straight";
+
+            s.flags = Flags {
+                direct: straight,
+                fallback: plan.fallback,
+                retries: plan.retries,
+                burst: 0,
+                prone_after_ms: None,
+                prone_if_crouch: false,
+                way: way as u8,
+                yield_on_crouch: straight,
+                yielded: false,
+                branch,
+                why,
+            };
+            s.pending = None;
+            s.pending_at = None;
+            s.move_at = Some(now);
+            s.lie_at = None;
+            s.give_noted = false;
+            s.press_noted = false;
+            s.read_line.clear();
+            open_lab(&mut s, now);
+            note_types(&mut s);
+            s.mid_noted = false;
             let sent = ask(first, 0);
+            if first == PRONE {
+                note_prone_sent(&mut s);
+            }
+            lab_shot(&mut s, ped, stance, now);
+            lab_ask(&mut s, ped, stance, first, sent);
             s.phase = Phase::Down { since: now, asked: now, asks: u8::from(first == PRONE), retried: false, straight };
             s.entry = Some(Entry { at: now, from: place(ped), pace: None, crouched: false });
             crate::note!("prone: as it is asked for: {}; the crouch button's own crouch kept out for the prone buttons {} time(s) so far", manner(ped), crate::prone_probe::chord_kept_out_so_far());
             crate::note!("prone: asked the game for {} from {} (call found: {sent}); {}; weapons while prone {}", stance_name(Some(first)), stance_name(stance), carrying(ped), if GATED.load(Ordering::Relaxed) { "on" } else { "off" });
         }
         Phase::Down { since, asked, asks: 0, retried, straight } if want => {
+            if follow_lie_press(&mut s, ped, stance, None, now) {
+                return;
+            }
             s.watch.step(now, false);
-            if stance == Some(CROUCHING) || asked.elapsed() > CROUCH_WITHIN {
+            lab_shot(&mut s, ped, stance, now);
+            let due = crate::prone_lab::crouch_phase_done(asked.elapsed().as_millis() as u64, stance == Some(CROUCHING), CROUCH_WITHIN.as_millis() as u64);
+            if due {
                 ask(PRONE, 0);
+                note_prone_sent(&mut s);
                 // The waits that follow count from here: the crouch has had its own time.
                 s.phase = Phase::Down { since: now, asked: now, asks: 1, retried, straight };
                 crate::note!("prone: {} after {} ms; asked for prone", stance_name(stance), since.elapsed().as_millis());
             }
         }
         Phase::Down { since, asked, asks, retried, straight } if want => {
+            if follow_lie_press(&mut s, ped, stance, Some(asked), now) {
+                return;
+            }
             s.watch.step(now, false);
+            lab_shot(&mut s, ped, stance, now);
             if let Some(e) = s.entry.as_mut().filter(|e| e.pace.is_none() && e.at.elapsed() >= PACE_OVER) {
                 e.pace = e.from.zip(place(ped)).map(|(a, b)| over_ground(a, b) / e.at.elapsed().as_secs_f32());
                 crate::note!("prone: pace as prone was asked for: {:.1} m/s", e.pace.unwrap_or(-1.0));
@@ -956,8 +1384,14 @@ pub fn frame() {
             if let Some(e) = s.entry.as_mut() {
                 e.crouched |= stance == Some(CROUCHING);
             }
+            if !s.mid_noted && asked.elapsed().as_millis() as u64 >= crate::prone_lab::MID_LOOK_MS {
+                s.mid_noted = true;
+                lab_state(&s, ped, "mid");
+            }
             if stance == Some(PRONE) {
+                lab_finish(&mut s, ped, "prone", stance);
                 s.phase = Phase::Prone;
+                s.lie_at = Some(now);
                 s.tally = Tally::new();
                 let from_standing = s.from == STANDING;
                 let way = s.entry.take().map_or(String::new(), |e| {
@@ -970,28 +1404,81 @@ pub fn frame() {
                     format!("; {road}, {} ms after the first asking, {:.1} m on, pace at the asking {:.1} m/s", e.at.elapsed().as_millis(), e.from.zip(place(ped)).map_or(-1.0, |(a, b)| over_ground(a, b)), e.pace.unwrap_or(-1.0))
                 });
                 crate::note!("prone: the game took it after {} ms{}{}; {}{way}", since.elapsed().as_millis(), if asks > 1 { format!(" (asked {asks} times)") } else { String::new() }, if retried { " (only when asked to switch at once)" } else { "" }, carrying(ped));
-            } else if !retried && straight_failed(straight, stance, since.elapsed()) {
-                ask(PRONE, 1);
-                s.phase = Phase::Down { since, asked: now, asks, retried: true, straight };
-                crate::note!("prone: still standing by the game's count {} ms after prone was asked for (the game wants {}); told to switch at once", since.elapsed().as_millis(), stance_name(crate::prone_probe::wanted(ped).map(u64::from)));
-            } else if !retried && since.elapsed() > RETRY_AFTER {
-                ask(PRONE, 1);
-                s.phase = Phase::Down { since, asked: now, asks, retried: true, straight };
-                crate::note!("prone: still {} after {} ms; asked again, to switch at once", stance_name(stance), since.elapsed().as_millis());
-            } else if since.elapsed() > GIVE_UP_AFTER {
-                crate::note!("prone: the game did not take it in {} ms (stance {}); {}; back to {}", since.elapsed().as_millis(), stance_name(stance), carrying(ped), stance_name(Some(s.from)));
-                ask(if s.from < PRONE { s.from } else { STANDING }, 0);
+            } else if crate::prone_lab::straight_should_yield(s.flags.yield_on_crouch && stance == Some(CROUCHING), s.flags.yielded) {
+                s.flags.yielded = true;
+                s.flags.branch = "crouch";
+                s.flags.why = "game_started_crouch";
+                let sent = ask(PRONE, 0);
+                note_prone_sent(&mut s);
+                // `asked` restarts here so the at-once wait is for this prone ask, not the straight one that the game turned into a crouch.
+                s.phase = Phase::Down { since, asked: now, asks: asks.saturating_add(1), retried, straight };
+                crate::note!("prone-lab: auto=crouch reason=game_started_crouch call={}", u8::from(sent));
+                crate::note!("prone: the game began a crouch after {} ms; asked for prone from it (not at once)", since.elapsed().as_millis());
+            } else if !retried
+                && crate::prone_lab::sync_count_now(
+                    asked.elapsed().as_millis() as u64,
+                    wanted_now(ped) == Some(PRONE as u32),
+                    false,
+                    crate::prone_lab::soon_after_a_shot(straight && s.from == STANDING, ago(s.last_shot, now)),
+                )
+            {
+                // The game wants prone and its count has not followed: the body is down and aim and fire are
+                // still held back. Telling it to switch at once brings the count into line.
+                let sent = ask(PRONE, 1);
+                note_instant(&mut s);
+                s.phase = Phase::Down { since, asked, asks, retried: true, straight };
+                crate::note!("prone-lab: count told at once ms={} call={} since_shot_ms={}", asked.elapsed().as_millis(), u8::from(sent), ago(s.last_shot, now));
+            } else if crate::prone_lab::give_up_now(since.elapsed().as_millis() as u64, body_is_down(stance, ped)) {
+                let before = wanted_now(ped);
+                lab_finish(&mut s, ped, "giveup", stance);
+                if stance != Some(STANDING) {
+                    ask(STANDING, 0);
+                }
+                let after = wanted_now(ped);
+                crate::note!(
+                    "prone-lab: give up ms={} count={} wanted_before={} wanted_after={}",
+                    since.elapsed().as_millis(),
+                    stance_name(stance),
+                    before.map(|n| stance_name(Some(u64::from(n)))).unwrap_or("unknown"),
+                    after.map(|n| stance_name(Some(u64::from(n)))).unwrap_or("unknown"),
+                );
+                if s.pending.take().is_some() {
+                    s.pending_at = None;
+                    crate::note!("prone-lab: press cleared reason=standing");
+                }
                 end(&mut s, tr("Prone: the game did not allow it here"));
-            } else if !retried && asks < MOST_ASKS && asked.elapsed() > ASK_AGAIN_AFTER {
+            } else if since.elapsed() > GIVE_UP_AFTER && !s.give_noted {
+                s.give_noted = true;
+                crate::note!("prone-lab: give up skipped reason=down ms={}", since.elapsed().as_millis());
+            } else if !retried && s.flags.retries && asks < MOST_ASKS && asked.elapsed() > ASK_AGAIN_AFTER {
                 // Something else asked for another stance meanwhile (the game's own crouch button, most of all).
                 if let Some(other) = crate::prone_probe::wanted(ped).filter(|&w| u64::from(w) != PRONE) {
                     ask(PRONE, 0);
+                    note_prone_sent(&mut s);
                     s.phase = Phase::Down { since, asked: now, asks: asks + 1, retried, straight };
                     crate::note!("prone: {} ms in, the game wants {} instead (stance {}); asked again", since.elapsed().as_millis(), stance_name(Some(u64::from(other))), stance_name(stance));
                 }
             }
         }
         Phase::Prone if want => {
+            if let Some(t) = s.lie_at {
+                let ms = now.saturating_duration_since(t).as_millis() as u64;
+                if !s.lie_press_done && ms >= crate::prone_lab::LIE_SETTLE_MS {
+                    s.lie_press_done = true;
+                    crate::note!("prone-lab: settle ended by timer ms={}", crate::prone_lab::LIE_SETTLE_MS);
+                    if crate::prone_lab::ending_press(s.pending == Some(false), false) == "get_up" {
+                        s.pending = None;
+                        s.pending_at = None;
+                        crate::note!("prone-lab: press acted what=get_up reason=lie_down_ended");
+                        begin_stand(&mut s, ped, stance, now);
+                        return;
+                    }
+                }
+                if ms > crate::prone_lab::FIRE_HOLD_AFTER_MS {
+                    s.lie_at = None;
+                    s.lie_press_done = false;
+                }
+            }
             let weapons = WEAPONS.load(Ordering::Relaxed);
             if stance == Some(PRONE) {
                 if weapons != GATED.load(Ordering::Relaxed) {
@@ -1012,6 +1499,12 @@ pub fn frame() {
                     crate::note!("prone: {}", if held { "held: the game's own crouch-from-prone (aim button, crouch button, moving fast) is not passed on; get up with the prone buttons" } else { "not held: the player's motion is not known yet or the game's code is not what this was written for" });
                 }
                 s.tally.step(ped, now);
+                if s.tally.now[3] {
+                    s.last_shot = Some(now);
+                }
+                if s.tally.now[1] {
+                    s.last_aim = Some(now);
+                }
                 if weapons && crate::prone_probe::holding() {
                     reload_aimed(&mut s, ped, now);
                     trigger_aimed(&mut s, now);
@@ -1023,30 +1516,471 @@ pub fn frame() {
             } else {
                 crate::note!("prone: the game ended it, stance now {}; {}; weapons while prone {}; {}", stance_name(stance), carrying(ped), if GATED.load(Ordering::Relaxed) { "on" } else { "off" }, s.tally.line(now));
                 s.watch.step(now, true);
-                end(&mut s, tr("Prone ended by the game"));
+                let left_standing = stance == Some(STANDING) && !body_is_down(stance, ped);
+                match crate::prone_lab::ending_press(s.pending == Some(false), left_standing) {
+                    "get_up" => {
+                        s.pending = None;
+                        s.pending_at = None;
+                        crate::note!("prone-lab: press acted what=get_up reason=game_ended");
+                        begin_stand(&mut s, ped, stance, now);
+                    }
+                    "clear" => {
+                        s.pending = None;
+                        s.pending_at = None;
+                        crate::note!("prone-lab: press cleared reason=standing");
+                        end(&mut s, tr("Prone ended by the game"));
+                    }
+                    _ => end(&mut s, tr("Prone ended by the game")),
+                }
+            }
+        }
+        Phase::Settle { since } => {
+            if blocked(ped).is_some() {
+                stick_let_go(&mut s, "blocked");
+                end(&mut s, "");
+                return;
+            }
+            if since.elapsed() >= Duration::from_millis(crate::prone_lab::UP_SETTLE_MS) {
+                crate::note!("prone-lab: settle ended by timer ms={}", crate::prone_lab::UP_SETTLE_MS);
+                stick_let_go(&mut s, "settled");
+                let again = release_pending(&mut s, true);
+                end(&mut s, "");
+                if again == Some(true) {
+                    WANT.store(true, Ordering::Relaxed);
+                }
             }
         }
         Phase::Down { .. } | Phase::Prone => {
-            s.watch.step(now, true);
-            reload_aim_off(&mut s);
-            crate::prone_probe::hold(false);
-            use_gate(false);
-            ask(STANDING, 0);
-            crate::note!("prone: asked the game to stand up from {}; {}", stance_name(stance), s.tally.line(now));
-            s.phase = Phase::Rising { since: now };
-        }
-        Phase::Rising { since } => {
-            if want {
-                s.phase = Phase::Up;
-            } else if stance != Some(PRONE) {
-                crate::note!("prone: up after {} ms, stance now {}", since.elapsed().as_millis(), stance_name(stance));
-                end(&mut s, "");
-            } else if since.elapsed() > GIVE_UP_AFTER {
-                ask(STANDING, 1);
-                crate::note!("prone: still prone {} ms after asking to stand; asked again, to switch at once", since.elapsed().as_millis());
-                end(&mut s, "");
+            if matches!(phase, Phase::Down { .. }) {
+                lab_finish(&mut s, ped, "cancelled", stance);
             }
+            s.watch.step(now, true);
+            begin_stand(&mut s, ped, stance, now);
         }
+        Phase::Rising { since } => step_rise(&mut s, ped, stance, since, want, now),
+    }
+}
+
+fn ago(t: Option<Instant>, now: Instant) -> i64 {
+    t.and_then(|t| now.checked_duration_since(t)).map(|d| d.as_millis() as i64).unwrap_or(-1)
+}
+
+fn open_lab(s: &mut State, now: Instant) {
+    s.mark = Some(now);
+    s.shots.clear();
+    s.prone_at_ms = None;
+    s.instant_ms = None;
+    s.prone_asks = 0;
+    s.lab_open = true;
+    let _ = now;
+}
+
+fn note_prone_sent(s: &mut State) {
+    if s.prone_at_ms.is_none() {
+        s.prone_at_ms = s.mark.map(|t| t.elapsed().as_millis() as u64);
+    }
+    s.prone_asks = s.prone_asks.saturating_add(1);
+}
+
+fn note_instant(s: &mut State) {
+    if s.instant_ms.is_none() {
+        s.instant_ms = s.mark.map(|t| t.elapsed().as_millis() as u64);
+    }
+}
+
+fn request_clip_sets() {
+    for name in CLIP_SETS {
+        native(REQUEST_CLIP_SET, &[u64::from(crate::garage::joaat(name))]);
+    }
+}
+
+fn clip_letters() -> String {
+    CLIP_SETS.iter().map(|name| if yes(HAS_CLIP_SET_LOADED, &[u64::from(crate::garage::joaat(name))]) { 'y' } else { 'n' }).collect()
+}
+
+fn force_motion(ped: [u64; 2], state: u32) -> bool {
+    native(FORCE_PED_MOTION_STATE, &[ped[0], ped[1], u64::from(state), 0, 0, 0]).is_some_and(|r| r[0] & 0xff != 0)
+}
+
+fn playing_lie_down(ped: [u64; 2]) -> bool {
+    PLAYING.iter().any(|(dict, clip)| yes(IS_ENTITY_PLAYING_ANIM, &[ped[0], ped[1], u64::from(crate::garage::joaat(dict)), u64::from(crate::garage::joaat(clip)), 3]))
+}
+
+fn weapon_tag(ped: [u64; 2]) -> (u32, &'static str) {
+    if !yes(IS_PED_ARMED, &[ped[0], ped[1], 7]) {
+        return (0, "unarmed");
+    }
+    let weapon = native(GET_HELD_WEAPON, &ped).map_or(0, |r| r[0] as u32);
+    if weapon == 0 {
+        return (0, "unarmed");
+    }
+    let is = |id| yes(id, &[u64::from(weapon)]);
+    let kind = if is(IS_WEAPON_PISTOL) {
+        "pistol"
+    } else if is(IS_WEAPON_REVOLVER) {
+        "revolver"
+    } else if is(IS_WEAPON_RIFLE) {
+        "rifle"
+    } else if is(IS_WEAPON_SNIPER) {
+        "sniper"
+    } else if is(IS_WEAPON_SHOTGUN) {
+        "shotgun"
+    } else if is(IS_WEAPON_A_GUN) {
+        "gun"
+    } else {
+        "other"
+    };
+    (weapon, kind)
+}
+
+fn blend_of(ped: [u64; 2]) -> f32 {
+    native(GET_PED_DESIRED_MOVE_BLEND_RATIO, &ped).map(|r| f32::from_bits(r[0] as u32)).filter(|n| n.is_finite()).unwrap_or(-1.0)
+}
+
+fn lab_shot(s: &mut State, _ped: [u64; 2], stance: Option<u64>, _now: Instant) {
+    let Some(t0) = s.mark else { return };
+    let ms = t0.elapsed().as_millis() as u64;
+    let st = stance.unwrap_or(255) as u8;
+    let prev = s.shots.last().map(|p| p.stance);
+    if prev == Some(st) && s.shots.last().is_some_and(|p| ms.saturating_sub(p.ms) < 100) {
+        return;
+    }
+    if s.shots.len() >= 64 {
+        if let Some(i) = s.shots.windows(2).position(|w| w[0].stance == w[1].stance) {
+            s.shots.remove(i);
+        } else if prev == Some(st) {
+            return;
+        }
+    }
+    if prev.is_some() && prev != Some(st) {
+        let wanted = crate::prone_probe::motion_reads().map(|(w, _)| stance_name(Some(u64::from(w)))).unwrap_or("unknown");
+        crate::note!("prone-lab: count={} wanted={wanted} ms={ms}", stance_name(stance));
+    }
+    s.shots.push(Shot { ms, stance: st });
+}
+
+fn motion_fields() -> String {
+    let Some((wanted, _)) = crate::prone_probe::motion_reads() else { return String::new() };
+    format!(" wanted={}", stance_name(Some(u64::from(wanted))))
+}
+
+/// The name of a motion type where it is one of the names tried, its hash where it is not.
+fn set_name(hash: u32) -> String {
+    SET_NAMES.iter().find(|n| crate::garage::joaat(n) == hash).map_or_else(|| format!("{hash:08x}"), |n| n.to_string())
+}
+
+/// The game's motion types, read once and written to the log: each with the stances it lists for the player's
+/// kind of ped (`s` standing only, `x` not one of this ped's).
+fn note_types(s: &mut State) {
+    if !s.types.is_empty() {
+        return;
+    }
+    let types = match crate::prone_probe::motion_types() {
+        Ok(types) if !types.is_empty() => types,
+        other => {
+            if !s.types_said {
+                s.types_said = true;
+                crate::note!("prone-lab: types lab=9 unread: {}", other.err().unwrap_or_else(|| "the table is empty".into()));
+            }
+            return;
+        }
+    };
+    let words = types
+        .iter()
+        .map(|t| {
+            let stances = match (t.at, t.stances.is_empty()) {
+                (None, _) => "x".to_string(),
+                (Some(_), true) => "s".to_string(),
+                (Some(_), false) => t.stances.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(""),
+            };
+            format!("{}={stances}", set_name(t.hash))
+        })
+        .collect::<Vec<_>>();
+    let own = types.iter().filter(|t| t.at.is_some()).count();
+    crate::note!("prone-lab: types lab=9 n={} of_this_ped={own} named={}", types.len(), types.iter().filter(|t| SET_NAMES.iter().any(|n| crate::garage::joaat(n) == t.hash)).count());
+    // Every type of this ped's, and of the others only those with a name that is known. At most 60 lines.
+    let shown = types.iter().zip(&words).filter(|(t, _)| t.at.is_some() || SET_NAMES.iter().any(|n| crate::garage::joaat(n) == t.hash)).map(|(_, w)| w.clone()).collect::<Vec<_>>();
+    for (i, line) in shown.chunks(12).take(60).enumerate() {
+        crate::note!("prone-lab: types {i}: {}", line.join(" "));
+    }
+    s.types = types;
+}
+
+/// What might be different after a shot has been fired, written at each ask and each end so that tries before
+/// and after a shot can be compared. Two questions put to the game; and read from memory: the ped's task list,
+/// its action mode (flags / reasons that hold with the ms left / the latest end), and every place in its motion
+/// that names a motion type (offset, then `:` for a name hash or `*` for the type's place, then the type).
+fn lab_state(s: &State, ped: [u64; 2], at: &str) {
+    let bit = |id: u64| native(id, &ped).map_or("-", |r| if r[0] & 0xff != 0 { "1" } else { "0" });
+    let tasks = match crate::prone_probe::task_words() {
+        Some(v) => v.iter().map(|w| format!("{w:x}")).collect::<Vec<_>>().join("."),
+        None => "unread".into(),
+    };
+    let mode = crate::prone_probe::action_mode().unwrap_or_else(|| "unread".into());
+    let sets = match crate::prone_probe::motion_type_marks(&s.types).filter(|_| !s.types.is_empty()) {
+        Some(v) if v.is_empty() => "none".to_string(),
+        Some(v) => {
+            let shown = v.iter().take(32).map(|&(o, h, place)| format!("{o:x}{}{}", if place { '*' } else { ':' }, set_name(h))).collect::<Vec<_>>().join(",");
+            if v.len() > 32 { format!("{shown},+{}", v.len() - 32) } else { shown }
+        }
+        None => "unread".into(),
+    };
+    let motion = crate::prone_probe::motion_words().map_or_else(|| "unread".to_string(), |w| w.iter().map(|n| format!("{n:x}")).collect::<Vec<_>>().join("."));
+    crate::note!(
+        "prone-lab: state lab=9 at={at} shot_seen={} since_shot_ms={} weapon_ready={} holstered={} tasks={tasks} mode={mode} motion={motion} sets={sets}",
+        u8::from(s.shot_seen),
+        ago(s.last_shot, Instant::now()),
+        bit(IS_PED_WEAPON_READY_TO_SHOOT),
+        bit(IS_PED_CURRENT_WEAPON_HOLSTERED),
+    );
+}
+
+fn lab_ask(s: &State, ped: [u64; 2], stance: Option<u64>, first: u64, sent: bool) {
+    lab_state(s, ped, "ask");
+    let way = usize::from(s.flags.way);
+    let (weapon, kind) = weapon_tag(ped);
+    let aiming = native(GET_PLAYER_INDEX, &[]).is_some_and(|r| yes(IS_PLAYER_FREE_AIMING, &[r[0]]));
+    let aimcam = yes(IS_AIM_CAM_ACTIVE, &[]);
+    let [mode, mode_2, strafing] = [IS_PED_USING_ACTION_MODE, IS_PED_USING_ACTION_MODE_2, IS_PED_STRAFING].map(|test| u8::from(yes(test, &ped)));
+    let since_up = ago(s.last_up, Instant::now());
+    crate::note!(
+        "prone-lab: ask way={way} id={} auto={} reason={} stance={} since_shot_ms={} since_up_ms={since_up} blend={:.2} weapon={weapon:#010x} kind={kind} aiming={} aimcam={} action={mode}/{mode_2} strafe={strafing} fp={}{} asked={} call={}",
+        crate::prone_lab::down_id(way),
+        s.flags.branch,
+        s.flags.why,
+        stance_name(stance),
+        ago(s.last_shot, Instant::now()),
+        blend_of(ped),
+        u8::from(aiming),
+        u8::from(aimcam),
+        u8::from(crate::toggles::FIRST_PERSON_ON.load(Ordering::Relaxed)),
+        motion_fields(),
+        stance_name(Some(first)),
+        u8::from(sent),
+    );
+}
+
+fn lab_finish(s: &mut State, ped: [u64; 2], reason: &str, stance: Option<u64>) {
+    if !s.lab_open {
+        return;
+    }
+    // The count on this frame is part of the try. A long try used to fill the sample list before the count moved, and the verdict then said none.
+    if let (Some(t0), Some(st)) = (s.mark, stance) {
+        let ms = t0.elapsed().as_millis() as u64;
+        let st = st as u8;
+        if s.shots.last().map(|sh| sh.stance) != Some(st) {
+            s.shots.push(Shot { ms, stance: st });
+        }
+    }
+    s.lab_open = false;
+    lab_state(s, ped, "end");
+    let asked = s.prone_at_ms.is_some();
+    let origin = s.prone_at_ms.unwrap_or(0);
+    let to_sample = |sh: &Shot, zero: u64| crate::prone_lab::Sample { ms: sh.ms.saturating_sub(zero), stance: sh.stance };
+    let (samples, instant) = if asked {
+        let samples = s.shots.iter().filter(|sh| sh.ms >= origin).map(|sh| to_sample(sh, origin)).collect::<Vec<_>>();
+        (samples, s.instant_ms.map(|t| t.saturating_sub(origin)))
+    } else {
+        (s.shots.iter().map(|sh| to_sample(sh, 0)).collect(), None)
+    };
+    let v = crate::prone_lab::judge(&samples, instant);
+    let pace = s.entry.and_then(|e| e.pace).unwrap_or(-1.0);
+    let (weapon, kind) = weapon_tag(ped);
+    let way = usize::from(s.flags.way);
+    let prone_ms = v.prone_ms.map(|n| n.to_string()).unwrap_or_else(|| "-".into());
+    let instant_at = s.instant_ms.map(|n| n.to_string()).unwrap_or_else(|| "-".into());
+    crate::note!(
+        "prone-lab: end way={way} id={} auto={} why={} reason={reason} verdict={} followed={} prone_ms={prone_ms} instant_ms={instant_at} crouched={} asks={} pace={pace:.1} weapon={weapon:#010x} kind={kind}",
+        crate::prone_lab::down_id(way),
+        s.flags.branch,
+        s.flags.why,
+        v.word,
+        u8::from(v.followed),
+        u8::from(v.saw_crouch),
+        s.prone_asks,
+    );
+}
+
+fn count_chain(samples: &[(u64, u8)]) -> String {
+    let mut out = String::new();
+    let mut prev = 255u8;
+    for (ms, stance) in samples {
+        if *stance == prev {
+            continue;
+        }
+        if !out.is_empty() {
+            out.push(',');
+        }
+        out.push_str(&format!("{ms}:{}", stance_name(Some(u64::from(*stance)))));
+        prev = *stance;
+    }
+    if let Some((ms, stance)) = samples.last()
+        && !out.ends_with(&format!("{ms}:{}", stance_name(Some(u64::from(*stance)))))
+    {
+        if !out.is_empty() {
+            out.push(',');
+        }
+        out.push_str(&format!("{ms}:{}", stance_name(Some(u64::from(*stance)))));
+    }
+    if out.is_empty() { "-".into() } else { out }
+}
+
+fn fire_held() -> bool {
+    native(GET_CONTROL_NORMAL, &[0, INPUT_ATTACK]).map(|r| f32::from_bits(r[0] as u32)).is_some_and(|n| n.is_finite() && n >= TRIGGER_FELT)
+}
+
+fn aim_hold_name(kind: u8) -> &'static str {
+    match kind {
+        1 => "reload",
+        2 => "trigger",
+        _ => "none",
+    }
+}
+
+fn lab_up_ask(s: &State, ped: [u64; 2], stance: Option<u64>, now: Instant) {
+    let way = crate::prone_lab::up_choice();
+    let (weapon, kind) = weapon_tag(ped);
+    let aiming = native(GET_PLAYER_INDEX, &[]).is_some_and(|r| yes(IS_PLAYER_FREE_AIMING, &[r[0]]));
+    let firing = yes(IS_PED_SHOOTING, &ped);
+    let reloading = yes(IS_PED_RELOADING, &ped);
+    crate::note!(
+        "prone-lab: up ask way={way} id={} stance={} weapon={weapon:#010x} kind={kind} aiming={} firing={} fire_held={} reloading={} since_shot_ms={} since_aim_ms={} aim_hold={} item_check={} use_check={}{}",
+        crate::prone_lab::up_id(way),
+        stance_name(stance),
+        u8::from(aiming),
+        u8::from(firing),
+        u8::from(fire_held()),
+        u8::from(reloading),
+        ago(s.last_shot, now),
+        ago(s.last_aim, now),
+        aim_hold_name(s.aim_hold),
+        u8::from(GATED.load(Ordering::Relaxed)),
+        u8::from(USE_OPEN.load(Ordering::Relaxed)),
+        motion_fields(),
+    );
+}
+
+fn lab_up_end(s: &State, ped: [u64; 2], stance: Option<u64>, stood: bool, now: Instant) {
+    let way = crate::prone_lab::up_choice();
+    let ms = s.up_mark.map(|t| t.elapsed().as_millis()).unwrap_or(0);
+    let word = crate::prone_lab::up_verdict(stood, s.up_forced);
+    let (weapon, kind) = weapon_tag(ped);
+    crate::note!(
+        "prone-lab: up end way={way} id={} verdict={word} ms={ms} asks={} stance={} count={} weapon={weapon:#010x} kind={kind}{}",
+        crate::prone_lab::up_id(way),
+        s.up_asks,
+        stance_name(stance),
+        count_chain(&s.up_samples),
+        motion_fields(),
+    );
+    let _ = now;
+}
+
+fn send_stand(s: &mut State, ped: [u64; 2], instant: u64, now: Instant) {
+    let sent = native(SET_STANCE, &[ped[0], ped[1], STANDING, instant]).is_some();
+    s.up_sent = true;
+    s.up_asks = s.up_asks.saturating_add(1);
+    s.up_last = Some(now);
+    if instant != 0 {
+        s.up_forced = true;
+    }
+    let how = if instant == 0 { "to stand" } else { "to stand at once" };
+    crate::note!("prone: asked the game {how} from {} (call found: {sent}); {}", stance_name(native(GET_STANCE, &ped).map(|r| r[0] & 0xffff_ffff)), s.tally.line(now));
+}
+
+fn begin_stand(s: &mut State, ped: [u64; 2], stance: Option<u64>, now: Instant) {
+    if s.up_open {
+        s.phase = Phase::Rising { since: s.up_mark.unwrap_or(now) };
+        return;
+    }
+    let plan = crate::prone_lab::up_plan(crate::prone_lab::up_choice());
+    s.aim_hold = if s.trigger_aim.on.is_some() { 2 } else if s.reload_aim.on.is_some() { 1 } else { 0 };
+    reload_aim_off(s);
+    crate::prone_probe::hold(false);
+    if !plan.keep_use_until_standing {
+        use_gate(false);
+    }
+    s.up_mark = Some(now);
+    s.up_asks = 0;
+    s.up_forced = false;
+    s.up_stuck_said = false;
+    s.up_samples.clear();
+    s.up_open = true;
+    s.up_frames = 0;
+    s.up_sent = false;
+    s.up_last = None;
+    s.up_samples.push((0, stance.unwrap_or(255) as u8));
+    s.pending = None;
+    s.pending_at = None;
+    s.move_at = Some(now);
+    s.lie_at = None;
+    s.phase = Phase::Rising { since: now };
+    lab_up_ask(s, ped, stance, now);
+    let blend = blend_of(ped);
+    if crate::prone_lab::moves_first(crate::prone_lab::up_choice()) && !crate::prone_lab::already_moving(blend) {
+        s.stick_on = true;
+        s.stick_at = Some(now);
+        s.stick_from = place(ped);
+        s.stick_at_last = s.stick_from;
+        let why = if blend.is_finite() { "still" } else { "unread" };
+        crate::note!("prone-lab: move-first on reason={why} pace={blend:.2} aim_hold={}", aim_hold_name(s.aim_hold));
+    } else if crate::prone_lab::stand_ask_ready(plan, 0, ago(s.last_shot, now)) {
+        if crate::prone_lab::moves_first(crate::prone_lab::up_choice()) {
+            crate::note!("prone-lab: move-first on reason=already_moving pace={blend:.2}");
+        }
+        send_stand(s, ped, 0, now);
+    }
+}
+
+fn step_rise(s: &mut State, ped: [u64; 2], stance: Option<u64>, since: Instant, _want: bool, now: Instant) {
+    if blocked(ped).is_some() {
+        stick_let_go(s, "blocked");
+        end(s, "");
+        return;
+    }
+    if yes(IS_PED_SHOOTING, &ped) {
+        s.last_shot = Some(now);
+    }
+    if native(GET_PLAYER_INDEX, &[]).is_some_and(|r| yes(IS_PLAYER_FREE_AIMING, &[r[0]])) {
+        s.last_aim = Some(now);
+    }
+    let ms = s.up_mark.map(|t| t.elapsed().as_millis() as u64).unwrap_or(0);
+    let st_now = stance.unwrap_or(255) as u8;
+    let push = match s.up_samples.last() {
+        None => true,
+        Some((prev_ms, prev_st)) => *prev_st != st_now || ms.saturating_sub(*prev_ms) >= 400,
+    };
+    if s.up_samples.len() < 240 && push {
+        s.up_samples.push((ms, st_now));
+    }
+    if s.stick_on && !s.up_sent {
+        let blend = blend_of(ped);
+        let waited = s.stick_at.map(|t| now.saturating_duration_since(t).as_millis() as u64).unwrap_or(0);
+        if crate::prone_lab::crawl_ready(blend, waited) {
+            crate::note!("prone-lab: move-first stand pace={blend:.2} waited_ms={waited}");
+            send_stand(s, ped, 0, now);
+        }
+    }
+    if stance != Some(PRONE) {
+        lab_up_end(s, ped, stance, true, now);
+        crate::note!("prone: up after {} ms, stance now {}", since.elapsed().as_millis(), stance_name(stance));
+        s.phase = Phase::Settle { since: now };
+        return;
+    }
+    let plan = crate::prone_lab::up_plan(crate::prone_lab::up_choice());
+    s.up_frames = s.up_frames.saturating_add(1);
+    if !s.up_sent && crate::prone_lab::stand_ask_ready(plan, s.up_frames, ago(s.last_shot, now)) {
+        send_stand(s, ped, 0, now);
+    } else if s.up_sent && !s.up_forced && plan.reask_ms > 0 && s.up_last.is_some_and(|t| t.elapsed() >= Duration::from_millis(plan.reask_ms)) {
+        send_stand(s, ped, 0, now);
+    }
+    if !s.up_forced && since.elapsed() >= Duration::from_millis(plan.force_after_ms) {
+        send_stand(s, ped, 1, now);
+        crate::note!("prone: still prone {} ms after asking to stand; asked again, to switch at once", since.elapsed().as_millis());
+    }
+    if s.up_forced && !s.up_stuck_said && since.elapsed() >= Duration::from_millis(plan.force_after_ms + 1500) {
+        s.up_stuck_said = true;
+        lab_up_end(s, ped, stance, false, now);
     }
 }
 
@@ -1067,6 +2001,16 @@ pub fn toggle() -> bool {
 
 pub fn weapons() -> bool {
     WEAPONS.load(Ordering::Relaxed)
+}
+
+pub fn hold_fire() -> bool {
+    HOLD_FIRE.load(Ordering::Relaxed)
+}
+
+pub fn toggle_hold_fire() -> bool {
+    let on = !HOLD_FIRE.fetch_xor(true, Ordering::Relaxed);
+    crate::note!("prone-lab: hold fire while moving {}", if on { "on" } else { "off" });
+    on
 }
 
 pub fn toggle_weapons() -> bool {
@@ -1186,10 +2130,26 @@ pub fn pad(buttons: u32) {
         return;
     }
     if mask & OWN != 0 {
-        // Nothing of the game's to wait for or to keep apart from: one press, one flip, as the button goes down.
-        static DOWN: AtomicBool = AtomicBool::new(false);
-        if crate::capturekey::starts(&DOWN, buttons & mask == mask) {
-            flip(!is_on(), "the controller");
+        // Mute and PS: one press as the button goes down. A bounce that returns inside BUTTON_REARM_MS does not count.
+        static EDGE: Mutex<(bool, Option<Instant>)> = Mutex::new((false, None));
+        let down = buttons & mask == mask;
+        let now = Instant::now();
+        let mut edge = EDGE.lock().unwrap();
+        let up_ms = edge.1.map(|t| now.saturating_duration_since(t).as_millis() as u64);
+        let fire = crate::prone_lab::button_rising(edge.0, down, edge.1.map(|_| up_ms.unwrap_or(0)));
+        if !down {
+            if edge.0 {
+                edge.1 = Some(now);
+            }
+            edge.0 = false;
+        } else if !edge.0 {
+            edge.0 = true;
+            if fire {
+                drop(edge);
+                flip(!is_on(), "the controller");
+            } else {
+                crate::note!("prone-lab: press dropped reason=button_rearm");
+            }
         }
         return;
     }
@@ -1227,8 +2187,49 @@ pub fn pad_label(k: usize) -> String {
     }
 }
 
+pub fn way_index() -> usize {
+    crate::prone_lab::down_choice()
+}
+
+pub fn way_label() -> String {
+    crate::prone_lab::down_name(crate::prone_lab::down_choice()).to_string()
+}
+
+pub fn step_way(fwd: bool) -> String {
+    let k = crate::prone_lab::step_down(fwd);
+    // The hidden flag stays off, so putting the released files back is crouch-first again.
+    STRAIGHT.store(false, Ordering::Relaxed);
+    crate::note!("prone-lab: way down now {k} {}", crate::prone_lab::down_id(k));
+    crate::prone_lab::down_name(k).to_string()
+}
+
+pub fn up_index() -> usize {
+    crate::prone_lab::up_choice()
+}
+
+pub fn up_label() -> String {
+    crate::prone_lab::up_name(crate::prone_lab::up_choice()).to_string()
+}
+
+pub fn step_up(fwd: bool) -> String {
+    let k = crate::prone_lab::step_up(fwd);
+    crate::note!("prone-lab: way up now {k} {}", crate::prone_lab::up_id(k));
+    crate::prone_lab::up_name(k).to_string()
+}
+
+pub const WAY_COUNT: usize = crate::prone_lab::DOWN_COUNT;
+pub const UP_COUNT: usize = crate::prone_lab::UP_COUNT;
+
 pub fn to_settings() -> String {
-    format!("key_prone={:x}\npad_prone={}\nprone_weapons={}\nprone_straight={}\n", KEY.load(Ordering::Relaxed), pad_choice(), u8::from(weapons()), u8::from(STRAIGHT.load(Ordering::Relaxed)))
+    format!(
+        "key_prone={:x}\npad_prone={}\nprone_weapons={}\nprone_straight=0\nprone_list=9\nprone9_down={}\nprone9_up={}\nhold_fire={}\n",
+        KEY.load(Ordering::Relaxed),
+        pad_choice(),
+        u8::from(weapons()),
+        crate::prone_lab::down_choice(),
+        crate::prone_lab::up_choice(),
+        u8::from(hold_fire())
+    )
 }
 
 pub fn from_settings(get: &dyn Fn(&str) -> Option<String>) {
@@ -1239,7 +2240,20 @@ pub fn from_settings(get: &dyn Fn(&str) -> Option<String>) {
         PAD.store(k, Ordering::Relaxed);
     }
     WEAPONS.store(get("prone_weapons").as_deref() == Some("1"), Ordering::Relaxed);
-    STRAIGHT.store(get("prone_straight").as_deref() == Some("1"), Ordering::Relaxed);
+    if let Some(v) = get("hold_fire") {
+        HOLD_FIRE.store(v == "1", Ordering::Relaxed);
+    }
+    // Labs 1 to 8 saved their ways under other names and with other lists. This build reads prone9_ only, so an
+    // older build's choice is never taken for one of this build's.
+    if get("prone_list").as_deref() == Some("9") {
+        if let Some(k) = get("prone9_down").and_then(|v| v.parse().ok()) {
+            crate::prone_lab::set_down(k);
+        }
+        if let Some(k) = get("prone9_up").and_then(|v| v.parse().ok()) {
+            crate::prone_lab::set_up(k);
+        }
+    }
+    STRAIGHT.store(false, Ordering::Relaxed);
 }
 
 /// Reset everything: up, the game's own item check and the way down; the key and the controller choice stay.
@@ -1247,6 +2261,9 @@ pub fn reset() {
     set(false, "reset");
     WEAPONS.store(false, Ordering::Relaxed);
     STRAIGHT.store(false, Ordering::Relaxed);
+    // What this build starts with. The way up the owner called good enough in lab 6 was "As it is now".
+    crate::prone_lab::set_down(crate::prone_lab::STRAIGHT);
+    crate::prone_lab::set_up(crate::prone_lab::UP_AS_NOW);
 }
 
 /// A leftover of an earlier copy of this DLL that never got to tidy up: the game's own check is put back.
@@ -1549,8 +2566,13 @@ mod tests {
         assert_eq!(g.step(false, false, false, true, false, at(150)), None, "let go: the game crouches now");
         assert_eq!(g.step(false, false, false, true, false, at(255)), None);
         assert_eq!(g.step(false, false, false, true, false, at(270)), Some(true), "a moment later prone is asked for");
-        assert_eq!(g.step(false, false, false, true, true, at(285)), None, "once");
-        assert_eq!(g.step(false, false, false, true, true, at(900)), None);
+        // L3 lets go while Cross stays down, then comes back. That must not fire a second time.
+        assert_eq!(g.step(false, false, true, true, true, at(400)), None, "L3 up, Cross held");
+        assert_eq!(g.step(false, true, true, true, true, at(450)), None, "L3 down again");
+        assert_eq!(g.step(false, true, true, true, true, at(500)), None);
+        assert_eq!(g.step(false, false, false, true, true, at(560)), None);
+        assert_eq!(g.step(false, false, false, true, true, at(680)), Some(false), "one flip when the chord is fully up");
+        assert_eq!(g.step(false, false, false, true, true, at(900)), None, "once");
 
         assert_eq!(g.step(false, true, true, true, true, at(1000)), None);
         assert_eq!(g.step(false, true, true, true, true, at(1050)), None);
@@ -1648,16 +2670,18 @@ mod tests {
         assert_eq!(OWN & (NOT_ALONE | 0x3_FFFF), 0, "no button of Larp's page or of XInput");
         assert!(crate::toggles::NAMES[FREE_CAMERA].to_lowercase().contains("camera"));
         assert_eq!((stance_name(Some(PRONE)), stance_name(Some(9)), stance_name(None)), ("prone", "unknown", "unknown"));
-        let saved = (KEY.load(Ordering::Relaxed), pad_choice(), weapons());
-        from_settings(&|k| Some(match k { "key_prone" => "71", "pad_prone" => "3", "prone_straight" => "0", _ => "1" }.to_string()));
-        assert_eq!(to_settings(), "key_prone=71\npad_prone=3\nprone_weapons=1\nprone_straight=0\n");
-        from_settings(&|k| Some(match k { "key_prone" => "zz", "pad_prone" => "99", _ => "0" }.to_string()));
-        assert_eq!(to_settings(), "key_prone=71\npad_prone=3\nprone_weapons=0\nprone_straight=0\n", "bad values change nothing");
-        // A settings file from before the way down could be chosen has no line for it: a crouch first.
-        from_settings(&|k| (k != "prone_straight").then(|| "1".to_string()));
-        assert!(to_settings().ends_with("prone_weapons=1\nprone_straight=0\n"));
+        let saved = (KEY.load(Ordering::Relaxed), pad_choice(), weapons(), crate::prone_lab::down_choice(), crate::prone_lab::up_choice());
+        from_settings(&|k| Some(match k { "key_prone" => "71", "pad_prone" => "3", "prone_straight" => "0", "prone_list" => "9", "prone9_down" => "0", "prone9_up" => "0", "hold_fire" => "1", "prone_down" => "1", "prone_up" => "1", _ => "1" }.to_string()));
+        assert_eq!(to_settings(), "key_prone=71\npad_prone=3\nprone_weapons=1\nprone_straight=0\nprone_list=9\nprone9_down=0\nprone9_up=0\nhold_fire=1\n");
+        from_settings(&|k| Some(match k { "key_prone" => "zz", "pad_prone" => "99", "prone_list" => "8", "prone6_down" => "1", "prone6_up" => "1", "prone_down" => "1", "prone_up" => "1", "prone8_down" => "1", "prone8_up" => "1", "prone9_down" => "1", "prone9_up" => "1", _ => "0" }.to_string()));
+        assert_eq!(to_settings(), "key_prone=71\npad_prone=3\nprone_weapons=0\nprone_straight=0\nprone_list=9\nprone9_down=0\nprone9_up=0\nhold_fire=0\n", "a file an older lab saved is not read for the ways");
+        from_settings(&|k| Some(match k { "prone_list" => "9", "prone9_down" => "1", "prone9_up" => "9", _ => "0" }.to_string()));
+        assert_eq!((crate::prone_lab::down_choice(), crate::prone_lab::up_choice()), (crate::prone_lab::CROUCH_FIRST, 0), "way up 9 is ignored");
+        assert!(to_settings().contains("prone_straight=0\n"), "saving leaves the hidden flag off, so the released files go back to a crouch first");
         KEY.store(saved.0, Ordering::Relaxed);
         PAD.store(saved.1, Ordering::Relaxed);
         WEAPONS.store(saved.2, Ordering::Relaxed);
+        crate::prone_lab::set_down(saved.3);
+        crate::prone_lab::set_up(saved.4);
     }
 }
