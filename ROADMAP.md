@@ -11,10 +11,12 @@ Master integration plan unifying **WorldSmith + Zyder Prone Edition**, **Chiev V
 - **Character Editor v1 (`core/src/character_editor.rs`)**: 36 body sliders (55 SixNG controls), 2 macro sliders, 4-matrix height scaling (`0.942`–`1.25`), 30-bone face sculpting via `vmhook`, compare toggle, bounded randomize, 5 persistent presets, and 4-language translations.
 - **Aggressive Autodrive & Police Evasion (`core/src/car.rs`)**: Solo, Ghost driver (invisible AI driver so you can shoot solo), and Partner driver modes; `To waypoint`, `Evade police`, and `Wander` modes; `Normal` / `Fast (skip lights)` / `Aggressive (cut traffic)` styles; `72`–`324 km/h` speed; anti-stuck reverse watchdog.
 - **Neguchads Landing Page & Governance**: Custom SVG hero & light/dark feature cards (`docs/assets/readme/`), `README.md`, `README.pt-BR.md`, `NOTICE.md` (§7(b)), `HANDOFF.md`, `NOTAS.md`, `docs/DECISIONS.md`, and [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md).
+- **Easy install and removal**: [docs/INSTALL.md](docs/INSTALL.md), `tools/install.cmd` and `tools/uninstall.cmd`; supports release (single DLL) and source-build layouts, custom launcher paths, and paths with spaces / exclamation marks.
 
 ## In Progress
 
-- **Live in-game QA on build `1.0.2.1`** for Character Editor v1 (PR #1).
+- **PR #2 review and merge**: includes the autopilot feature plus install guide/scripts; run local tests and CI, then address review findings.
+- **Live in-game QA on build `1.0.2.1`** for Character Editor v1 and Aggressive Autodrive; the automated tests do not verify runtime hooks or visuals.
 
 ## Planned (7-Phase Integration Roadmap)
 

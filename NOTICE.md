@@ -19,14 +19,14 @@ general focus). It takes from:
   and the method of refilling every ammo type to keep reserve ammo full; for skill ranks and gym
   levels, the stat ids, character scopes, native hashes of `STAT_ID_SET_INT`, `GET_ATTRIBUTE_RANK` and
   `_0xC9441974E6FA0BD7`, and the build 1.0.2.1 addresses and code checks of the game's stat functions
-  (from its `samples/trainer/trainer.hpp` and `src/games/gta6/vi_menyoo.h`); for the second focus
+  (from its sample trainer header and menu header); for the second focus
   meter, the native hash of `IS_SPECIAL_ABILITY_ENABLED`, where the amount sits in an ability's
   record, and the note that the game's scripts only ever pass ability slot 0 or 1 (from its native
   database, `nativedb/db`, CC BY 4.0); for the pace limit, the native hash of
   `SET_PED_MAX_MOVE_BLEND_RATIO` and how often the game's scripts call it and the unnamed
   `_0x213B0A1D34B279B2` that ends its hold (same database; what the second one does was read from the
   game's code here).
-- **gta6master** (MIT, credited by Chiev VI): the skill rank method (attributes).
+- **MIT-licensed skill-rank reference** (credited by Chiev VI): the skill rank method (attributes).
 - **Kerosene** (<https://github.com/ACDevkit/Kerosene>, MIT, Copyright (c) 2026 ACDevkit and the Kerosene contributors), with
   **openrage** (<https://github.com/ragetools/openrage>, MIT) behind it: how enemy map blips are made (a point blip of
   blip_style_heat_vehicle with the blip_npc icon, pinned to the ped with the hash 0x48C76438 the game's scripts pass,

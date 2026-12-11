@@ -1,8 +1,7 @@
 @echo off
-rem Vidi Vice / worldsmith uninstaller: removes worldsmith.dll and worldsmith\worldsmith_core.dll
-rem from every detected launcher folder or a custom Vodka/Larp folder.
+rem Vidi Vice / worldsmith uninstaller: removes only its DLLs from launcher mods folders.
 rem Usage: uninstall.cmd [optional path to launcher folder]
-setlocal enabledelayedexpansion
+setlocal DisableDelayedExpansion
 title Vidi Vice uninstaller
 echo.
 set "FOUND=0"
@@ -19,11 +18,12 @@ for /d %%F in ("%LOCALAPPDATA%\*victory") do call :mods "%%~fF"
 if exist "%LOCALAPPDATA%\victory-side\" for /d %%F in ("%LOCALAPPDATA%\victory-side\*") do call :mods "%%~fF\victory"
 call :mods "%LOCALAPPDATA%\larp"
 
+echo.
 set /p "CUSTOM=  Vodka / custom launcher folder to clean (or press Enter to skip): "
-if not "!CUSTOM!"=="" call :mods "!CUSTOM:"=!"
+if not "%CUSTOM%"=="" call :mods "%CUSTOM%"
 
 :done
-if "!FOUND!"=="0" echo   Vidi Vice / worldsmith is not installed in those folders.
+if "%FOUND%"=="0" echo   Vidi Vice / worldsmith is not installed in those folders.
 echo.
 echo   Settings, presets and log are kept in %LOCALAPPDATA%\worldsmith
 echo   ^(delete that folder if you want a full wipe^).
@@ -32,25 +32,29 @@ pause
 exit /b 0
 
 :mods
-set "H=%~1"
-if not exist "!H!\mods\worldsmith.dll" if not exist "!H!\mods\worldsmith\worldsmith_core.dll" exit /b 0
-if exist "!H!\mods\worldsmith.dll" (
-  del /f "!H!\mods\worldsmith.dll" >nul 2>nul
-  if exist "!H!\mods\worldsmith.dll" (
-    echo   [!] Could not remove !H!\mods\worldsmith.dll ^(game still running?^)
-  ) else (
-    echo   [OK] Removed !H!\mods\worldsmith.dll
-    set /a FOUND+=1
-  )
-)
-if exist "!H!\mods\worldsmith\worldsmith_core.dll" (
-  del /f "!H!\mods\worldsmith\worldsmith_core.dll" >nul 2>nul
-  if exist "!H!\mods\worldsmith\worldsmith_core.dll" (
-    echo   [!] Could not remove !H!\mods\worldsmith\worldsmith_core.dll ^(game still running?^)
-  ) else (
-    echo   [OK] Removed !H!\mods\worldsmith\worldsmith_core.dll
-    set /a FOUND+=1
-  )
-)
-rmdir "!H!\mods\worldsmith" >nul 2>nul
+if not exist "%~1\mods\worldsmith.dll" if not exist "%~1\mods\worldsmith\worldsmith_core.dll" exit /b 0
+if not exist "%~1\mods\worldsmith.dll" goto :remove_core
+
+del /f "%~1\mods\worldsmith.dll" >nul 2>nul
+if exist "%~1\mods\worldsmith.dll" goto :remove_dll_failed
+echo   [OK] Removed "%~1\mods\worldsmith.dll"
+set /a FOUND=%FOUND%+1
+goto :remove_core
+
+:remove_dll_failed
+echo   [!] Could not remove "%~1\mods\worldsmith.dll" (game running or access denied?)
+
+:remove_core
+if not exist "%~1\mods\worldsmith\worldsmith_core.dll" goto :remove_folder
+del /f "%~1\mods\worldsmith\worldsmith_core.dll" >nul 2>nul
+if exist "%~1\mods\worldsmith\worldsmith_core.dll" goto :remove_core_failed
+echo   [OK] Removed "%~1\mods\worldsmith\worldsmith_core.dll"
+set /a FOUND=%FOUND%+1
+goto :remove_folder
+
+:remove_core_failed
+echo   [!] Could not remove "%~1\mods\worldsmith\worldsmith_core.dll" (game running or access denied?)
+
+:remove_folder
+rmdir "%~1\mods\worldsmith" >nul 2>nul
 exit /b 0

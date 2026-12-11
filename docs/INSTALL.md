@@ -6,20 +6,34 @@ Quick guide for installing, testing, and cleanly removing **Vidi Vice** on **Vod
 
 ## 1. Easy Install (2 Options)
 
-### Option A — Automatic Script (`tools\install.cmd`)
+### Option A — Automatic Script
 
-Run from the repository or release folder:
-
+From this source repository, run `tools\install.cmd`:
 ```powershell
 tools\install.cmd "C:\Games\Vodka"
 ```
 
-*(If you double-click `tools\install.cmd` without arguments, it auto-detects Darner / VIctory / Larp and asks if you want to paste a custom Vodka folder.)*
+From the release ZIP, run `Install.cmd` in the extracted root:
 
-### Option B — Manual Copy (2 Files)
+```powershell
+.\Install.cmd "C:\Games\Vodka"
+```
+
+Double-click either script without arguments to auto-detect supported launchers and enter a custom folder. The release package contains one `worldsmith.dll` with the core embedded. A source build also produces `worldsmith_core.dll`; the installer copies it when present.
+
+### Option B — Manual Copy
 
 1. Close the game and launcher.
-2. Inside your launcher's `mods\` folder (`<launcher>\mods\`), place:
+2. Inside your launcher's `mods\` folder (`<launcher>\mods\`), place the release DLL or the source-build files:
+
+Release layout:
+
+```text
+<launcher>\mods\
+└── worldsmith.dll  (core embedded)
+```
+
+Source-build layout:
 
 ```text
 <launcher>\mods\
@@ -31,13 +45,13 @@ tools\install.cmd "C:\Games\Vodka"
 3. Start the game normally.
 
 > [!TIP]
-> **Vodka & Larp Hotkey Tip:** Vodka uses `F5`-`F10` (`F8` cycles vehicle camera auto-center, `F6` toggles cursor lock), so `F8` may never reach the menu. Open it once with the controller (`D-pad down` by default, changeable in **Menu -> Keys**), then rebind **Open the menu** to `F4` and **Act on a prompt** to `F2`. The choice is saved in `%LOCALAPPDATA%\worldsmith\settings.txt`.
+> **Vodka & Larp Hotkey Tip:** If the launcher captures `F8`, open the menu with `RB + D-pad left`, then rebind **Open the menu** to `F4` and **Act on a prompt** to `F2` in **Menu -> Keys**. The choice is saved in `%LOCALAPPDATA%\worldsmith\settings.txt`.
 
 ---
 
 ## 2. Quick Live-Test Checklist
 
-1. **Open the menu:** Press `F8`, or on a controller the `D-pad down` (rebindable in **Menu -> Keys**).
+1. **Open the menu:** Press `F8`, or hold `RB` + press `D-pad left` on a controller.
 2. **Character Editor:** Open **Character & body -> Character editor**:
    - Adjust `Body size` (`0.94`–`1.25`), `Overall body fat` / `Overall muscle`, any region under `Body: ...`, and `Face sculpt`.
    - Toggle `Compare: before / after` and save to `Save preset 1`.
@@ -51,10 +65,18 @@ tools\install.cmd "C:\Games\Vodka"
 
 ## 3. Easy Removal (2 Options)
 
-### Option A — Automatic Script (`tools\uninstall.cmd`)
+### Option A — Automatic Script
+
+From this source repository, run `tools\uninstall.cmd`:
 
 ```powershell
 tools\uninstall.cmd "C:\Games\Vodka"
+```
+
+From the release ZIP, run `Uninstall.cmd` in the extracted root:
+
+```powershell
+.\Uninstall.cmd "C:\Games\Vodka"
 ```
 
 ### Option B — Manual 10-Second Removal
@@ -67,13 +89,13 @@ tools\uninstall.cmd "C:\Games\Vodka"
 
 ---
 
-# Guia Rápido (Português)
+## Guia Rápido (Português)
 
 ## Instalar
 - **Automático:** rode `tools\install.cmd "C:\Pasta\Do\Vodka"` (ou dê dois cliques e cole a pasta do Vodka).
-- **Manual:** feche o jogo e copie `worldsmith.dll` para `<launcher>\mods\worldsmith.dll` e `worldsmith_core.dll` para `<launcher>\mods\worldsmith\worldsmith_core.dll`.
-- **Dica para Vodka/Larp:** o `F8` do launcher (câmera) pode capturar a tecla antes do menu. Abra uma vez pelo controle (`D-pad baixo` por padrão, trocável em **Menu -> Keys**) e mude **Abrir o menu** para `F4` e **Agir no aviso** para `F2`.
+- **Manual:** o release tem só `worldsmith.dll` (core embutido). Build do código-fonte também gera `worldsmith_core.dll` dentro de `mods\worldsmith\`.
+- **Dica para Vodka/Larp:** se o launcher capturar `F8`, abra com `RB + D-pad esquerda` e mude **Open the menu** para `F4` e **Act on a prompt** para `F2` em **Menu -> Keys**.
 
 ## Remover (10 segundos)
-- **Automático:** rode `tools\uninstall.cmd "C:\Pasta\Do\Vodka"`.
+- **Automático:** rode `tools\uninstall.cmd "C:\Pasta\Do\Vodka"` neste repositório, ou `Uninstall.cmd` na pasta do release.
 - **Manual:** feche o jogo e apague `mods\worldsmith.dll` e a pasta `mods\worldsmith\`. (Opcional: apague `%LOCALAPPDATA%\worldsmith` para limpar configurações, presets e log).

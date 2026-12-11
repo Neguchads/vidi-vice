@@ -36,7 +36,7 @@ Mod menu open-source para modo história na build `1.0.2.1`, escrito em Rust 202
 
 ## Editor de Personagem
 
-Acesse **Character & body -> Character editor** no menu (`F8`, ou `D-pad baixo` no controle).
+Acesse **Character & body -> Character editor** no menu (`F8`, ou segure `RB` e aperte `D-pad esquerda` no controle).
 
 - **Altura do corpo (`0.94`–`1.25`):** Escala em 4 matrizes sem flicker, com piso adulto fixo (`0.942`).
 - **Sliders gerais:** Ajustam os 12 controles de gordura corporal ou os 14 controles musculares juntos.
@@ -57,12 +57,12 @@ Mapeamos todas as funções de [Lechefdev/chiev-vi](https://github.com/Lechefdev
 Veja o [Guia Fácil de Instalação e Remoção](docs/INSTALL.md) (Vodka, Larp, Darner, VIctory) ou siga os passos rápidos:
 
 1. Feche o jogo.
-2. Rode `tools\install.cmd "<pasta-do-launcher>"`, **ou** copie `worldsmith.dll` para `<launcher>\mods\` e `worldsmith_core.dll` para `<launcher>\mods\worldsmith\`.
-3. Inicie o jogo. Para remover, rode `tools\uninstall.cmd "<pasta-do-launcher>"` ou apague `mods\worldsmith.dll` e `mods\worldsmith\`.
+2. Rode o instalador do pacote: `tools\install.cmd "<pasta-do-launcher>"` neste repositório, ou `Install.cmd "<pasta-do-launcher>"` na pasta do release. Cópia manual: o release tem só `worldsmith.dll` (o core está embutido); um build do código-fonte também gera `worldsmith_core.dll` para `<launcher>\mods\worldsmith\`.
+3. Inicie o jogo. Para remover, rode `tools\uninstall.cmd "<pasta-do-launcher>"` neste repositório ou `Uninstall.cmd` na pasta do release, ou apague o(s) DLL(s) instalado(s).
 
 ### Controles
 
-- **Abrir menu:** `F8` (controle: `D-pad baixo`, trocável em **Menu -> Keys**)
+- **Abrir menu:** `F8` (controle: segure `RB` e aperte `D-pad esquerda`)
 - **Navegar:** Setas / Numpad (`8/2/4/6/5`) ou D-pad; `Esquerda / Direita` ajusta sliders
 - **Agir no aviso:** `F6`
 - **Deitar (prone):** `F3` (controle: `X (A) + L3`, configurável em **Player -> Prone**)

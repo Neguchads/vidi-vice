@@ -158,7 +158,7 @@ Before patching any RVA in `vmhook::patch` / `patch_with`:
   - *Given* *Hide From Capture* is toggled on, *When* `SetWindowDisplayAffinity` is called on the overlay HWND, *Then* the GDI overlay is excluded from screen capture while remaining visible on monitor.
 
 ### Phase 3 — World, Police & Teleport Parity
-- **Scope:** *Reveal Map* (FOW), *6 Stars + Lock Wanted*, *Clear police attention* (even at 0 stars, from `larp-trainer`), *Lock Cash / Bank* + *Maintain minimum balance* (wallet/bank/stash), *Stealth* (ignore while visible), *Hunger & Fatigue* (0–100) + *Live gym sets*, *No Key Needed* (lock state + immobilizers), *Infinite Fuel*, *Undo Last Teleport*, *Safe Ground/Water Landing*, *Named Bookmarks*, optional CC BY 4.0 Landmarks (`gtadb.org`).
+- **Scope:** *Reveal Map* (FOW), *6 Stars + Lock Wanted*, *Clear police attention* (even at 0 stars, from `larp-trainer`), *Lock Cash / Bank* + *Maintain minimum balance* (wallet/bank/stash), *Stealth* (ignore while visible), *Hunger & Fatigue* (0–100) + *Live gym sets*, *No Key Needed* (lock state + immobilizers), *Infinite Fuel*, *Undo Last Teleport*, *Safe Ground/Water Landing*, *Named Bookmarks*, optional CC BY 4.0 community landmarks dataset (credit the dataset maintainers if bundled).
 - **Acceptance:**
   - *Given* a teleport to coordinates `(x, y)` or a bookmark, *When* *Undo Last Teleport* is triggered, *Then* the player returns to the exact pre-teleport position stack entry.
 

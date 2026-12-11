@@ -51,7 +51,7 @@ Independent, open-source story-mode mod menu for build `1.0.2.1` written in Rust
 
 ## Character Editor
 
-Open **Character & body -> Character editor** in the menu (`F8`, or `D-pad down` on a controller).
+Open **Character & body -> Character editor** in the menu (`F8`, or hold `RB` + press `D-pad left` on a controller).
 
 - **Body size (`0.94`–`1.25`):** Flicker-free 4-matrix height scaling with a fixed adult floor (`0.942`).
 - **Overall macro sliders:** Adjust all 12 body fat controls or all 14 muscle controls together.
@@ -82,12 +82,12 @@ We mapped every feature of [Lechefdev/chiev-vi](https://github.com/Lechefdev/chi
 See the full [Easy Install & Uninstall Guide](docs/INSTALL.md) (Vodka, Larp, Darner, VIctory) or follow the quick steps:
 
 1. Close the game.
-2. Run `tools\install.cmd "<launcher-folder>"`, **or** copy `worldsmith.dll` into `<launcher>\mods\` and `worldsmith_core.dll` into `<launcher>\mods\worldsmith\`.
-3. Start the game. To remove, run `tools\uninstall.cmd "<launcher-folder>"` or delete `mods\worldsmith.dll` and `mods\worldsmith\`.
+2. Run the installer for the package you have: `tools\install.cmd "<launcher-folder>"` from this repository, or `Install.cmd "<launcher-folder>"` from the release folder. Manual copy: release package has only `worldsmith.dll` (the core is embedded); a source build also has `worldsmith_core.dll` for `<launcher>\mods\worldsmith\`.
+3. Start the game. To remove, run `tools\uninstall.cmd "<launcher-folder>"` from this repository or `Uninstall.cmd` from the release folder, or delete the installed mod DLL(s).
 
 ### Controls
 
-- **Open menu:** `F8` (controller: `D-pad down`, rebindable in **Menu -> Keys**)
+- **Open menu:** `F8` (controller: hold `RB` + press `D-pad left`)
 - **Navigate:** Arrow keys / Numpad (`8/2/4/6/5`) or controller D-pad; `Left / Right` adjusts sliders
 - **Act on prompt:** `F6`
 - **Prone:** `F3` (controller: `Cross (A) + L3`, configurable in **Player -> Prone**)

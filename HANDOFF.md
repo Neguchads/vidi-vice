@@ -2,9 +2,9 @@
 
 ## Current State
 
-- **Branch:** `feat/character-editor-and-landing-page` (PR #1 merged; the install guide and hotkey fix are going in a new PR)
+- **Branch:** `feat/character-editor-and-landing-page` (PR #1 merged; PR #2 open and contains the autopilot feature plus the install guide/scripts).
 - **Implemented:** `core/src/character_editor.rs` (v1) integrated into `core/src/lib.rs` and `core/src/menu.rs` (`Character & body -> Character editor`, action IDs `300..=414`, sections `27..=36`), Aggressive Autodrive & Police Evasion in `core/src/car.rs` (`My vehicles`, action IDs `420..=423`: Solo / Ghost / Partner driver, `Evade police` / `To waypoint` / `Wander`, `Aggressive (cut traffic)` style, anti-stuck watchdog), 4-language translations (`en`, `ru`, `tr`, `zh-CN`), Neguchads landing page (`README.md`, `README.pt-BR.md`, 11 SVGs), and `NOTICE.md` (§7(b)).
-- **Install & removal:** [docs/INSTALL.md](docs/INSTALL.md) plus `tools/install.cmd` and `tools/uninstall.cmd` (Vodka, Larp, Darner, VIctory or a folder given as argument).
+- **Install & removal:** [docs/INSTALL.md](docs/INSTALL.md) plus `tools/install.cmd` and `tools/uninstall.cmd` (Vodka, Larp, Darner, VIctory or a folder given as argument). Installer supports release ZIP (one DLL with embedded core) and source build (DLL plus optional core DLL).
 - **Mapped & Blueprinted:**
   - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md)
   - [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md)
@@ -27,9 +27,10 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
   - `cargo test --release --locked` (89 core passed, 2 ignored; 2 loader passed).
   - `cargo build --release --locked` (`worldsmith.dll` + `worldsmith_core.dll`).
   - SVG XML well-formedness (11 SVGs), local link integrity, and Rule 3 compliance.
-  - Menu open control matches the code: `F8` on the keyboard, `D-pad down` on a controller (`core/src/hotkey.rs`, `PAD_FP = PAD_DPAD_DOWN`).
+  - Menu open control matches the code: `F8` on the keyboard or `RB + D-pad left` on a controller (`core/src/padmenu.rs`).
+  - Installer tested with source-build layout (two DLLs) and release layout (single self-contained DLL), including a destination path with spaces and `!`; uninstall removed only the mod DLLs.
 - **Pending (requires live game environment):**
-  - Runtime injection and visual verification of Character Editor v1 on build `1.0.2.1`.
+  - Runtime injection and visual verification of Character Editor v1 and Aggressive Autodrive on build `1.0.2.1`.
 
 ## Next Steps
 

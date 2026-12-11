@@ -16,7 +16,7 @@ Complete comparison between **[ACDevkit/Kerosene](https://github.com/ACDevkit/Ke
 | **Chiev VI & Modmee Character Editor** | **GPL-3.0-or-later** | Compatible | Credit `Chiev VI` and `Modmee Character Editor` |
 | **KLVS & Z-ROX** | **GPL-3.0-or-later §7(b)** | Compatible | Mandatory visible credit `"KLVS and Z-ROX"` in docs & in-menu credits |
 | **SixNG (`holdmysocks`) / OpenVI (`TheoBIET`)** | **GPL-3.0** | Compatible | Credit `SixNG by holdmysocks / OpenVI by TheoBIET` |
-| **Landmarks dataset (`gtadb.org`)** | **CC BY 4.0** | Compatible for community position data (not game files) | Credit `gtadb.org and contributors (CC BY 4.0)` if bundled |
+| **Community landmarks dataset** | **CC BY 4.0** | Compatible for community position data (not game files) | Credit the dataset maintainers and contributors (CC BY 4.0) if bundled |
 
 ---
 
@@ -35,7 +35,7 @@ Complete comparison between **[ACDevkit/Kerosene](https://github.com/ACDevkit/Ke
 | **Visuals / OBS** | **Hide From Capture** (`ui.cpp`) | `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)` (`0x11`) keeps menu/ESP off OBS/screenshots | Phase 2: apply to Vidi Vice GDI overlay & ESP window |
 | **Visuals / OBS** | **Clean Recording Mode + Ghost Observer (1-click)** | Single-key hide all overlay/toasts; single-key freeze + invisible + ignore + freecam | Phase 2: `visuals_capture.rs` |
 | **Visuals** | **2D Radar, Crosshair, Info Panel, Vehicle ESP + Minimap Blips** | Renders 2D radar/crosshair and pins game blips to nearby peds & vehicles | Phase 2/4: extend `esp.rs` & `blips.rs` |
-| **Teleport** | **1,414 Landmarks + Named Bookmarks + Safe Ground/Water Landing** | Community `gtadb.org` coords, wait ~0.5 s for collision/water load | Phase 3: `teleport_landmarks.rs` |
+| **Teleport** | **1,414 Landmarks + Named Bookmarks + Safe Ground/Water Landing** | Community dataset coordinates, wait ~0.5 s for collision/water load | Phase 3: `teleport_landmarks.rs` |
 | **Input / Runners** | **WASD Open-Menu Pass-Through + Runner Auto-Detection** | Blocks only menu nav keys so WASD walks/drives; adapts hotkeys for `larp` (`F4`), `Vodka`, `darner`, `MiniXS`, `bandaid`, `Nerr`, `VIctory` | Phase 2: update `menu.rs` keyboard hook + `conflict_guard.rs` |
 | **Controllers** | **Native Multi-Controller (Xbox / DS4 / DualSense / Switch Pro)** | SDL3 gamepad input with dynamic button glyphs, no DS4Windows needed | Phase 2: evaluate SDL3 optional backend alongside `dualsense.rs` / `padmenu.rs` |
 | **Extensibility** | **Addons `.asi` API + Fault Circuit Breaker** (`addons.cpp`) | 3-faults-in-30s auto-disable + >5 ms slow callback warning | Phase 0 (circuit breaker in `guard`) + Phase 6 (Addon API) |

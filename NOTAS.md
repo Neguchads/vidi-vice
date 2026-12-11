@@ -11,10 +11,11 @@
   - Protocolo de bug-check em 4 camadas (`cargo test`, harness offline, `selftest.run`, circuit breaker 3-em-30s).
   - Roadmap ordenado em 7 fases (Fases 0–6), incluindo fontes secundárias mapeadas (**Palmline** abas/favoritos/perfis/presets/FPS/PL, **WorldSmith upstream** flying car/teleport gun/train, **larp-trainer** fome/fadiga/clear police attention/saldo mínimo/stealth, **VISE** `pad_merge.hpp` e **ScriptHook VI** NativeDB).
 - Guia fácil de instalação e remoção (`docs/INSTALL.md`) + scripts `tools/install.cmd` e `tools/uninstall.cmd` prontos para Vodka/Larp/custom.
-- Correção do guia e dos controles: o menu abre com `F8` ou `D-pad baixo` no controle (padrão em `core/src/hotkey.rs`, `PAD_FP = PAD_DPAD_DOWN`). A versão anterior dizia `RB + D-pad esquerda`, que não é o padrão e conflita com o `RB + ←` que fecha o menu.
+- O guia e os READMEs registram o atalho correto: `F8` no teclado ou segurar `RB` + `D-pad esquerda` no controle (`core/src/padmenu.rs`). A primeira revisão confundiu o atalho de primeira pessoa (`D-pad baixo`) com o de abrir o menu; corrigido após revisão do código.
 
 ## Falta
-- Teste ao vivo no jogo (build `1.0.2.1`) para validar o PR #1.
+- Teste ao vivo no jogo (build `1.0.2.1`) do Character Editor e do autopilot; testes Rust e cópia dos DLLs não validam execução visual.
+- Confirmar instalador com pacote de release (DLL único) e com build local (DLL + core); os dois layouts passaram em pasta de teste, incluindo caminho com espaços e `!`.
 - Implementação da **Fase 0** (`bg_log.rs`, `conflict_guard.rs`, `selftest.rs`) e fases seguintes (1–6).
 
 ## Decisões
