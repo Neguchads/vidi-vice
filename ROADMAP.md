@@ -9,6 +9,7 @@ Master integration plan unifying **WorldSmith + Zyder Prone Edition**, **Chiev V
   - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — `Lechefdev/chiev-vi` vs. Vidi Vice
   - [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — `ACDevkit/Kerosene` vs. Chiev VI vs. Vidi Vice
 - **Character Editor v1 (`core/src/character_editor.rs`)**: 36 body sliders (55 SixNG controls), 2 macro sliders, 4-matrix height scaling (`0.942`–`1.25`), 30-bone face sculpting via `vmhook`, compare toggle, bounded randomize, 5 persistent presets, and 4-language translations.
+- **Aggressive Autodrive & Police Evasion (`core/src/car.rs`)**: Solo, Ghost driver (invisible AI driver so you can shoot solo), and Partner driver modes; `To waypoint`, `Evade police`, and `Wander` modes; `Normal` / `Fast (skip lights)` / `Aggressive (cut traffic)` styles; `72`–`324 km/h` speed; anti-stuck reverse watchdog.
 - **Neguchads Landing Page & Governance**: Custom SVG hero & light/dark feature cards (`docs/assets/readme/`), `README.md`, `README.pt-BR.md`, `NOTICE.md` (§7(b)), `HANDOFF.md`, `NOTAS.md`, `docs/DECISIONS.md`, and [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md).
 
 ## In Progress

@@ -26,7 +26,7 @@ This document defines the exact architecture, safety invariants, background logg
 | `visuals_capture.rs` | **Phase 2 (New)** | Ghost Observer (1-click), Hide From Capture, 2D radar, crosshair, info panel |
 | `world_extras.rs` | **Phase 3 (New)** | Reveal Map, 6 stars + Wanted lock, Cash/Bank lock, No Key Needed, Infinite Fuel |
 | `teleport_landmarks.rs` | **Phase 3 (New)** | Undo Last Teleport, safe ground/water landing, named bookmarks, CC BY 4.0 landmarks |
-| `veh_mods.rs`, `garage.rs`, `car.rs` | **Done / Phase 4** | Garage/autopilot + Phase 4 live RGB paint, nitrous, smart tracker re-check, stunts, `mph` |
+| `veh_mods.rs`, `garage.rs`, `car.rs` | **Done (Autopilot v2) / Phase 4** | Garage, Solo/Ghost/Partner aggressive autopilot & police evasion (`car.rs`) + Phase 4 live RGB paint, nitrous, smart tracker re-check, stunts, `mph` |
 | `weapons_loadout.rs` | **Phase 4 (New)** | Carry-class loadout builder (no drops), teleport/delete/force guns, one-hit kills |
 | `npc_inspector.rs`, `people.rs` | **Done / Phase 4** | Bodyguards/saved people + Phase 4 3D marker, Saved NPCs, squad tactics, gang war/waves |
 | `wardrobe_runtime.rs`, `animations.rs`, `animals.rs` | **Phase 5 (New)** | Runtime-enumerated wardrobe/tattoos (Rule 2), character looks, 1,424 scenarios, animal flight |

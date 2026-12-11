@@ -52,6 +52,11 @@ general focus). It takes from:
 - **SixNG by holdmysocks** (<https://github.com/holdmysocks/SixNG>, GPL-3.0, `crates/sixng-core/src/bodyshape.rs`,
   the library behind **OpenVI** by TheoBIET): the 55 named body-control hashes and human-readable
   labels used in `core/src/character_editor.rs`.
+- **Chiev VI NativeDB** (<https://github.com/Lechefdev/chiev-vi>, `nativedb/db/1794606036`, CC BY 4.0):
+  corroborated build `1.0.2.1` native hashes for aggressive driving, police evasion, and vehicle seat
+  switching (`SET_DRIVER_ABILITY`, `SET_DRIVER_AGGRESSIVENESS`, `SET_DRIVER_RACING_MODIFIER`,
+  `TASK_VEHICLE_MISSION_COORS_TARGET`, `TASK_VEHICLE_MISSION_PED_TARGET`, `TASK_VEHICLE_DRIVE_WANDER`,
+  `TASK_VEHICLE_TEMP_ACTION`, `SET_PED_INTO_VEHICLE`) used in `core/src/car.rs`.
 
 ## Additional term (GPL-3.0 section 7(b): preservation of author attributions)
 

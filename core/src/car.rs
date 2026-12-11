@@ -105,31 +105,449 @@ pub fn bring_mine(g: &crate::locate::Game) -> String {
 }
 
 const TASK_VEHICLE_DRIVE_TO_DESTINATION: u64 = 0xEBCA_BA7C_80DB_E5F2;
+const TASK_VEHICLE_MISSION_COORS_TARGET: u64 = 0x88CE_073C_0F50_DF55;
+const TASK_VEHICLE_MISSION_PED_TARGET: u64 = 0x0EA2_9A85_6BAB_AD72;
+const TASK_VEHICLE_DRIVE_WANDER: u64 = 0x62CC_82FF_B7FE_BD6A;
+const TASK_VEHICLE_TEMP_ACTION: u64 = 0x4CC6_1ED6_3BD6_2311;
+const SET_DRIVER_ABILITY: u64 = 0xFBD0_3A3C_4E6A_0057;
+const SET_DRIVER_AGGRESSIVENESS: u64 = 0x35EF_B1C3_58CE_09F7;
+const SET_DRIVER_RACING_MODIFIER: u64 = 0xF15B_4D68_212A_50A5;
+const SET_DRIVE_TASK_CRUISE_SPEED: u64 = 0x82CE_26F7_A364_7B42;
+const SET_DRIVE_TASK_MAX_CRUISE_SPEED: u64 = 0x460F_48B9_BFB5_A556;
+const SET_DRIVE_TASK_DRIVING_STYLE: u64 = 0x8277_5098_2531_E41C;
+const SET_PED_INTO_VEHICLE: u64 = 0x61E3_F9C2_08A4_F29D;
+const GET_ENTITY_SPEED: u64 = 0x5ACC_207E_0494_5AEF;
+const SET_ENTITY_ALPHA: u64 = 0xE261_8458_F208_96D4;
+const SET_ENTITY_INVINCIBLE: u64 = 0x3BD9_0347_5A3C_78C9;
+const IS_PED_A_COP: u64 = 0xCC53_2654_BF7A_E433;
+const GET_PLAYER_WANTED_LEVEL: u64 = 0xF674_0262_543A_CD06;
+const GET_PLAYER_INDEX: u64 = 0x26A8_372B_B81C_7A4F;
+const DOES_ENTITY_EXIST: u64 = 0xD1F0_E988_2BD4_2914;
+const IS_PED_DEAD_OR_DYING: u64 = 0x7736_AFC7_CCE8_2124;
+const GET_PARTNER_CHARACTER_HASH: u64 = 0xD619_914E_19AA_62DD;
+const QUERY_PERSCHAR_INDEX_FROM_HASH: u64 = 0xCFF4_391A_EED2_20A9;
+const GET_PERSCHAR_PED_INDEX: u64 = 0x9351_E011_CE38_F58E;
 const CLEAR_PED_TASKS: u64 = 0xE950_0D32_1E10_C3ED;
-const AUTOPILOT_SPEED: f32 = 30.0;
-const AUTOPILOT_STYLE: u64 = 0x0010_4017;
+const GHOST_DRIVER_MODEL: u64 = 0x4c52_6f3b_ba2d_8444;
+
+pub const AP_MODES: [&str; 3] = ["To waypoint", "Evade police", "Wander"];
+pub const AP_STYLES: [(&str, u32, bool, f32, f32, f32); 3] = [
+    ("Normal", 0x000C_00AB, false, 0.7, 0.3, 0.2),
+    ("Fast (skip lights)", 0x0010_4014, false, 1.0, 0.85, 0.8),
+    ("Aggressive (cut traffic)", 0x0004_002C, true, 1.0, 1.0, 1.0),
+];
+pub const AP_SPEEDS: [f32; 6] = [20.0, 30.0, 45.0, 60.0, 75.0, 90.0];
+pub const AP_DRIVERS: [&str; 3] = ["Solo (you drive)", "Ghost driver (you shoot)", "Partner (you shoot)"];
+
 pub static AUTOPILOT: AtomicBool = AtomicBool::new(false);
+pub static AP_MODE: AtomicUsize = AtomicUsize::new(0);
+pub static AP_STYLE: AtomicUsize = AtomicUsize::new(0);
+pub static AP_SPEED_IDX: AtomicUsize = AtomicUsize::new(1);
+pub static AP_DRIVER: AtomicUsize = AtomicUsize::new(0);
+
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct StuckTracker {
+    stuck_ms: u64,
+    cooldown_ms: u64,
+}
+
+impl StuckTracker {
+    pub fn update(&mut self, speed_mps: f32, dt_ms: u64) -> bool {
+        if self.cooldown_ms > 0 {
+            self.cooldown_ms = self.cooldown_ms.saturating_sub(dt_ms);
+            return false;
+        }
+        if speed_mps < 1.5 {
+            self.stuck_ms = self.stuck_ms.saturating_add(dt_ms);
+            if self.stuck_ms >= 3000 {
+                self.stuck_ms = 0;
+                self.cooldown_ms = 2500;
+                return true;
+            }
+        } else {
+            self.stuck_ms = 0;
+        }
+        false
+    }
+
+    pub fn reset(&mut self) {
+        self.stuck_ms = 0;
+        self.cooldown_ms = 0;
+    }
+}
+
+struct ApSession {
+    veh: [u64; 2],
+    driver: [u64; 2],
+    ghost: bool,
+    partner: bool,
+    waypoint: Option<[f32; 3]>,
+    last_mode: usize,
+    last_style: usize,
+    last_speed: usize,
+    last_evade_check: std::time::Instant,
+    last_tick: std::time::Instant,
+    stuck: StuckTracker,
+}
+
+static AP_SESSION: std::sync::Mutex<Option<ApSession>> = std::sync::Mutex::new(None);
+
+fn step_idx(atom: &AtomicUsize, len: usize, fwd: bool) -> usize {
+    let cur = atom.load(Ordering::Relaxed) % len;
+    let next = if fwd { (cur + 1) % len } else { (cur + len - 1) % len };
+    atom.store(next, Ordering::Relaxed);
+    next
+}
+
+pub fn ap_mode_index() -> usize { AP_MODE.load(Ordering::Relaxed) % AP_MODES.len() }
+pub fn ap_style_index() -> usize { AP_STYLE.load(Ordering::Relaxed) % AP_STYLES.len() }
+pub fn ap_speed_index() -> usize { AP_SPEED_IDX.load(Ordering::Relaxed) % AP_SPEEDS.len() }
+pub fn ap_driver_index() -> usize { AP_DRIVER.load(Ordering::Relaxed) % AP_DRIVERS.len() }
+
+pub fn ap_mode_label() -> String { format!("{}: {}", tr("Autopilot mode"), tr(AP_MODES[ap_mode_index()])) }
+pub fn ap_style_label() -> String { format!("{}: {}", tr("Autopilot style"), tr(AP_STYLES[ap_style_index()].0)) }
+pub fn ap_speed_label() -> String {
+    let kmh = (AP_SPEEDS[ap_speed_index()] * 3.6).round() as u32;
+    format!("{}: {} km/h", tr("Autopilot speed"), kmh)
+}
+pub fn ap_driver_label() -> String { format!("{}: {}", tr("Autopilot driver"), tr(AP_DRIVERS[ap_driver_index()])) }
+
+pub fn step_ap_mode(fwd: bool) -> String {
+    step_idx(&AP_MODE, AP_MODES.len(), fwd);
+    ap_mode_label()
+}
+pub fn step_ap_style(fwd: bool) -> String {
+    step_idx(&AP_STYLE, AP_STYLES.len(), fwd);
+    ap_style_label()
+}
+pub fn step_ap_speed(fwd: bool) -> String {
+    step_idx(&AP_SPEED_IDX, AP_SPEEDS.len(), fwd);
+    ap_speed_label()
+}
+pub fn step_ap_driver(fwd: bool) -> String {
+    step_idx(&AP_DRIVER, AP_DRIVERS.len(), fwd);
+    ap_driver_label()
+}
+
+fn f32_bits(x: f32) -> u64 {
+    u64::from(x.to_bits())
+}
+
+fn apply_driver_profile(driver: [u64; 2], speed: f32, style_idx: usize) {
+    let (_, style, _, ability, aggr, racing) = AP_STYLES[style_idx % AP_STYLES.len()];
+    native(SET_DRIVER_ABILITY, &[driver[0], driver[1], f32_bits(ability)]);
+    native(SET_DRIVER_AGGRESSIVENESS, &[driver[0], driver[1], f32_bits(aggr)]);
+    native(SET_DRIVER_RACING_MODIFIER, &[driver[0], driver[1], f32_bits(racing)]);
+    native(SET_DRIVE_TASK_MAX_CRUISE_SPEED, &[driver[0], driver[1], f32_bits(95.0)]);
+    native(SET_DRIVE_TASK_CRUISE_SPEED, &[driver[0], driver[1], f32_bits(speed)]);
+    native(SET_DRIVE_TASK_DRIVING_STYLE, &[driver[0], driver[1], u64::from(style)]);
+}
+
+fn issue_drive_task(driver: [u64; 2], veh: [u64; 2], mode: usize, style_idx: usize, speed: f32, waypoint: Option<[f32; 3]>, cop_target: Option<[u64; 2]>) {
+    let (_, style, against_traffic, _, _, _) = AP_STYLES[style_idx % AP_STYLES.len()];
+    apply_driver_profile(driver, speed, style_idx);
+    let ag = u64::from(against_traffic);
+    match mode {
+        1 => {
+            if let Some(cop) = cop_target {
+                native(
+                    TASK_VEHICLE_MISSION_PED_TARGET,
+                    &[driver[0], driver[1], veh[0], veh[1], cop[0], cop[1], 8, f32_bits(speed), u64::from(style), f32_bits(150.0), f32_bits(12.0), ag],
+                );
+                return;
+            }
+            if let Some([x, y, z]) = waypoint {
+                let at = crate::scriptthread::v3([x, y, z]);
+                native(
+                    TASK_VEHICLE_MISSION_COORS_TARGET,
+                    &[driver[0], driver[1], veh[0], veh[1], at[0], at[1], 4, f32_bits(speed), u64::from(style), f32_bits(6.0), f32_bits(12.0), ag],
+                );
+                return;
+            }
+            native(TASK_VEHICLE_DRIVE_WANDER, &[driver[0], driver[1], veh[0], veh[1], f32_bits(speed), u64::from(style), 0]);
+        }
+        2 => {
+            native(TASK_VEHICLE_DRIVE_WANDER, &[driver[0], driver[1], veh[0], veh[1], f32_bits(speed), u64::from(style), 0]);
+        }
+        _ => {
+            if let Some([x, y, z]) = waypoint {
+                let at = crate::scriptthread::v3([x, y, z]);
+                if against_traffic {
+                    native(
+                        TASK_VEHICLE_MISSION_COORS_TARGET,
+                        &[driver[0], driver[1], veh[0], veh[1], at[0], at[1], 4, f32_bits(speed), u64::from(style), f32_bits(6.0), f32_bits(12.0), ag],
+                    );
+                } else {
+                    native(
+                        TASK_VEHICLE_DRIVE_TO_DESTINATION,
+                        &[driver[0], driver[1], veh[0], veh[1], at[0], at[1], f32_bits(speed), u64::from(style), 1, f32_bits(4.0), f32_bits(5.0), 0, 0],
+                    );
+                }
+            } else {
+                native(TASK_VEHICLE_DRIVE_WANDER, &[driver[0], driver[1], veh[0], veh[1], f32_bits(speed), u64::from(style), 0]);
+            }
+        }
+    }
+}
+
+fn nearest_cop(g: &crate::locate::Game) -> Option<[u64; 2]> {
+    let Ok(me_e) = crate::game::player_ped(g) else { return None };
+    let at = crate::game::world_position(me_e)?;
+    let mut near: Vec<(f32, u64)> = crate::people::peds_near(g, me_e, at, 180.0)
+        .into_iter()
+        .filter_map(|e| crate::game::world_position(e).map(|q| ((q[0] - at[0]).hypot(q[1] - at[1]), e)))
+        .collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let base = g.base;
+    crate::scriptthread::call(move || {
+        let p = native(GET_PLAYER_INDEX, &[]).map_or(0, |r| r[0]);
+        let wanted = native(GET_PLAYER_WANTED_LEVEL, &[p]).map_or(0, |r| r[0] as u32);
+        if wanted == 0 {
+            return None;
+        }
+        near.into_iter().map(|(_, e)| crate::scriptthread::handle_of(base, e)).find(|&h| {
+            h[0] != 0
+                && native(DOES_ENTITY_EXIST, &h).is_some_and(|r| r[0] & 0xff != 0)
+                && native(IS_PED_DEAD_OR_DYING, &[h[0], h[1], 1]).is_some_and(|r| r[0] & 0xff == 0)
+                && native(IS_PED_A_COP, &h).is_some_and(|r| r[0] & 0xff != 0)
+        })
+    })
+    .flatten()
+}
+
+fn stop_session(restore_driver_seat: bool) {
+    AUTOPILOT.store(false, Ordering::Relaxed);
+    let Some(sess) = AP_SESSION.lock().unwrap().take() else { return };
+    crate::scriptthread::call(move || {
+        if let Some(me) = native(PLAYER_PED_ID, &[]) {
+            native(CLEAR_PED_TASKS, &[me[0], me[1], 1, 0]);
+            if (sess.ghost || sess.partner) && restore_driver_seat {
+                let in_v = native(GET_VEHICLE_PED_IS_USING, &[me[0], me[1], 0]).is_some_and(|r| r[0] == sess.veh[0]);
+                if in_v {
+                    native(SET_PED_INTO_VEHICLE, &[me[0], me[1], sess.veh[0], sess.veh[1], u64::from((-1i32) as u32)]);
+                }
+            }
+        }
+        if sess.partner {
+            native(CLEAR_PED_TASKS, &[sess.driver[0], sess.driver[1], 1, 0]);
+        }
+    });
+    if sess.ghost {
+        crate::people::delete(sess.driver);
+    }
+}
 
 pub fn autopilot(g: &crate::locate::Game) -> String {
-    if AUTOPILOT.swap(false, Ordering::Relaxed) {
-        crate::scriptthread::call(|| native(PLAYER_PED_ID, &[]).map(|p| native(CLEAR_PED_TASKS, &[p[0], p[1], 1, 0])));
+    if AUTOPILOT.load(Ordering::Relaxed) {
+        stop_session(true);
         return "autopilot off".into();
     }
-    let Some([x, y]) = crate::spawn::waypoint(g) else { return "no waypoint set on the map".into() };
-    let z = crate::spawn::ground_z(g, x, y, 1000.0).unwrap_or(0.0);
-    let at = crate::scriptthread::v3([x, y, z]);
-    let f = |x: f32| u64::from(x.to_bits());
-    let ok = crate::scriptthread::call(move || {
-        let p = native(PLAYER_PED_ID, &[])?;
-        let v = native(GET_VEHICLE_PED_IS_USING, &[p[0], p[1], 0]).filter(|r| r[0] != 0)?;
-        native(TASK_VEHICLE_DRIVE_TO_DESTINATION, &[p[0], p[1], v[0], v[1], at[0], at[1], f(AUTOPILOT_SPEED), AUTOPILOT_STYLE, 1, f(4.0), f(5.0), 0, 0])
+    let mode = ap_mode_index();
+    let style_idx = ap_style_index();
+    let speed_idx = ap_speed_index();
+    let speed = AP_SPEEDS[speed_idx];
+    let driver_pref = ap_driver_index();
+
+    let waypoint = crate::spawn::waypoint(g).map(|[x, y]| {
+        let z = crate::spawn::ground_z(g, x, y, 1000.0).unwrap_or(0.0);
+        [x, y, z]
+    });
+    if mode == 0 && waypoint.is_none() {
+        return "no waypoint set on the map".into();
+    }
+
+    let cop = if mode == 1 { nearest_cop(g) } else { None };
+    let mut ghost_ped: Option<[u64; 2]> = None;
+    let mut used_partner = false;
+
+    let partner_ped = if driver_pref == 2 {
+        crate::scriptthread::call(|| {
+            let partner = native(GET_PARTNER_CHARACTER_HASH, &[])?[0] as u32;
+            let e = native(QUERY_PERSCHAR_INDEX_FROM_HASH, &[u64::from(partner)]).filter(|r| r[0] != 0)?;
+            native(GET_PERSCHAR_PED_INDEX, &[e[0], e[1]])
+                .map(|r| [r[0], r[1]])
+                .filter(|p| p[0] != 0 && native(DOES_ENTITY_EXIST, p).is_some_and(|r| r[0] & 0xff != 0))
+        })
+        .flatten()
+    } else {
+        None
+    };
+
+    if driver_pref == 1 || (driver_pref == 2 && partner_ped.is_none()) {
+        if let Ok(gp) = crate::people::spawn_story(g, GHOST_DRIVER_MODEL) {
+            ghost_ped = Some(gp);
+        }
+    }
+
+    let res = crate::scriptthread::call(move || {
+        let me = native(PLAYER_PED_ID, &[])?;
+        let me_h = [me[0], me[1]];
+        let veh = native(GET_VEHICLE_PED_IS_USING, &[me[0], me[1], 0]).filter(|r| r[0] != 0)?;
+        let veh_h = [veh[0], veh[1]];
+        let driver_h = if let Some(pp) = partner_ped {
+            used_partner = true;
+            native(SET_PED_INTO_VEHICLE, &[me_h[0], me_h[1], veh_h[0], veh_h[1], 0]);
+            native(SET_PED_INTO_VEHICLE, &[pp[0], pp[1], veh_h[0], veh_h[1], u64::from((-1i32) as u32)]);
+            pp
+        } else if let Some(gp) = ghost_ped {
+            native(SET_ENTITY_ALPHA, &[gp[0], gp[1], 0, 0]);
+            native(SET_ENTITY_INVINCIBLE, &[gp[0], gp[1], 1]);
+            native(SET_PED_INTO_VEHICLE, &[me_h[0], me_h[1], veh_h[0], veh_h[1], 0]);
+            native(SET_PED_INTO_VEHICLE, &[gp[0], gp[1], veh_h[0], veh_h[1], u64::from((-1i32) as u32)]);
+            gp
+        } else {
+            me_h
+        };
+        issue_drive_task(driver_h, veh_h, mode, style_idx, speed, waypoint, cop);
+        Some((veh_h, driver_h, used_partner))
     })
     .flatten();
-    match ok {
-        Some(_) => {
+
+    match res {
+        Some((veh_h, driver_h, partner)) => {
+            let ghost = ghost_ped.is_some() && !partner;
+            let now = std::time::Instant::now();
+            *AP_SESSION.lock().unwrap() = Some(ApSession {
+                veh: veh_h,
+                driver: driver_h,
+                ghost,
+                partner,
+                waypoint,
+                last_mode: mode,
+                last_style: style_idx,
+                last_speed: speed_idx,
+                last_evade_check: now,
+                last_tick: now,
+                stuck: StuckTracker::default(),
+            });
             AUTOPILOT.store(true, Ordering::Relaxed);
-            format!("driving you to the waypoint {x:.0}, {y:.0}")
+            match mode {
+                1 => "autopilot: evading police".into(),
+                2 => "autopilot: wandering".into(),
+                _ => {
+                    let [x, y, _] = waypoint.unwrap_or([0.0; 3]);
+                    format!("driving you to the waypoint {x:.0}, {y:.0}")
+                }
+            }
         }
-        None => NO_CAR.into(),
+        None => {
+            if let Some(gp) = ghost_ped {
+                crate::people::delete(gp);
+            }
+            NO_CAR.into()
+        }
+    }
+}
+
+pub fn tick(g: &crate::locate::Game) {
+    if !AUTOPILOT.load(Ordering::Relaxed) {
+        return;
+    }
+    let (veh, driver, waypoint, mode, style_idx, speed_idx, need_reissue, need_evade, dt_ms) = {
+        let mut guard = AP_SESSION.lock().unwrap();
+        let Some(sess) = guard.as_mut() else {
+            AUTOPILOT.store(false, Ordering::Relaxed);
+            return;
+        };
+        let now = std::time::Instant::now();
+        let dt_ms = now.duration_since(sess.last_tick).as_millis() as u64;
+        sess.last_tick = now;
+        let cur_mode = ap_mode_index();
+        let cur_style = ap_style_index();
+        let cur_speed = ap_speed_index();
+        let changed = cur_mode != sess.last_mode || cur_style != sess.last_style || cur_speed != sess.last_speed;
+        sess.last_mode = cur_mode;
+        sess.last_style = cur_style;
+        sess.last_speed = cur_speed;
+        let evade_due = cur_mode == 1 && now.duration_since(sess.last_evade_check) >= std::time::Duration::from_millis(1500);
+        if evade_due {
+            sess.last_evade_check = now;
+        }
+        (sess.veh, sess.driver, sess.waypoint, cur_mode, cur_style, cur_speed, changed, evade_due, dt_ms)
+    };
+
+    let cop = if need_evade { nearest_cop(g) } else { None };
+    let speed = AP_SPEEDS[speed_idx];
+    let state = crate::scriptthread::call(move || {
+        let me = native(PLAYER_PED_ID, &[])?;
+        let cur_veh = native(GET_VEHICLE_PED_IS_USING, &[me[0], me[1], 0]).map(|r| r[0]).unwrap_or(0);
+        if cur_veh != veh[0] {
+            return Some((false, 0.0f32));
+        }
+        let spd = native(GET_ENTITY_SPEED, &veh).map_or(0.0, |r| f32::from_bits(r[0] as u32));
+        if need_reissue || need_evade {
+            issue_drive_task(driver, veh, mode, style_idx, speed, waypoint, cop);
+        }
+        Some((true, spd))
+    })
+    .flatten();
+
+    let Some((in_car, cur_spd)) = state else { return };
+    if !in_car {
+        stop_session(false);
+        return;
+    }
+
+    let stuck_hit = {
+        let mut guard = AP_SESSION.lock().unwrap();
+        guard.as_mut().is_some_and(|s| s.stuck.update(cur_spd, dt_ms))
+    };
+    if stuck_hit {
+        crate::scriptthread::call(move || {
+            native(TASK_VEHICLE_TEMP_ACTION, &[driver[0], driver[1], veh[0], veh[1], 28, 1200]);
+            issue_drive_task(driver, veh, mode, style_idx, speed, waypoint, cop);
+        });
+    }
+}
+
+pub fn shutdown() {
+    if AUTOPILOT.load(Ordering::Relaxed) {
+        stop_session(true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn autopilot_style_flags_match_expected_modes() {
+        assert_eq!(AP_STYLES[0].1, 0x000C_00AB);
+        assert!(!AP_STYLES[0].2);
+        assert_eq!(AP_STYLES[1].1, 0x0010_4014);
+        assert!(!AP_STYLES[1].2);
+        assert_eq!(AP_STYLES[2].1, 0x0004_002C);
+        assert!(AP_STYLES[2].2);
+        assert_eq!((AP_STYLES[2].3, AP_STYLES[2].4, AP_STYLES[2].5), (1.0, 1.0, 1.0));
+    }
+
+    #[test]
+    fn autopilot_speed_and_mode_sliders_wrap_cleanly() {
+        AP_MODE.store(0, Ordering::Relaxed);
+        AP_STYLE.store(0, Ordering::Relaxed);
+        AP_SPEED_IDX.store(0, Ordering::Relaxed);
+        AP_DRIVER.store(0, Ordering::Relaxed);
+        step_ap_mode(false);
+        assert_eq!(ap_mode_index(), AP_MODES.len() - 1);
+        step_ap_style(true);
+        assert_eq!(ap_style_index(), 1);
+        step_ap_speed(false);
+        assert_eq!(ap_speed_index(), AP_SPEEDS.len() - 1);
+        step_ap_driver(true);
+        assert_eq!(ap_driver_index(), 1);
+    }
+
+    #[test]
+    fn anti_stuck_triggers_after_threshold_and_resets() {
+        let mut t = StuckTracker::default();
+        assert!(!t.update(0.5, 1500));
+        assert!(t.update(0.2, 1500));
+        // Cooldown prevents immediate re-trigger.
+        assert!(!t.update(0.1, 1000));
+        assert!(!t.update(0.1, 1500));
+        // Moving resets stuck counter.
+        assert!(!t.update(0.5, 2000));
+        assert!(!t.update(5.0, 100));
+        assert!(!t.update(0.5, 2000));
     }
 }

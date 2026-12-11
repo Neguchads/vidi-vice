@@ -2,6 +2,7 @@
 
 ## Feito
 - Character Editor v1 (`core/src/character_editor.rs`) portado do Chiev VI / Modmee e integrado ao menu (`en`, `ru`, `tr`, `zh-CN`).
+- Autodrive Agressivo & Fuga da Polícia (`core/src/car.rs`, ações `420..=423`): modos Solo (você dirige), Ghost driver (motorista invisível para atirar sozinho) e Partner (parceiro dirige); modos `To waypoint`, `Evade police` e `Wander`; estilos `Normal`, `Fast (skip lights)` e `Aggressive (cut traffic)`; velocidade `72`–`324 km/h` e anti-travamento (ré curta após 3 s parado).
 - Mapeamento completo de lacunas vs. Chiev VI (`docs/CHIEV_VI_GAP_MAP.md`) e vs. Kerosene (`docs/KEROSENE_GAP_MAP.md`).
 - Blueprint mestre de integração (`docs/INTEGRATION_BLUEPRINT.md`) cobrindo:
   - Arquitetura unificada por thread (Worker / Game / Script / Pose / Background Log).
