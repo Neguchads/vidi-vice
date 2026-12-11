@@ -116,7 +116,9 @@ Outputs:
 
 ## Documentation
 
+- [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) — Unified architecture, background logger, conflict guard & 7-phase roadmap
 - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — Feature comparison with Chiev VI
+- [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — Feature comparison with Kerosene (MIT)
 - [ROADMAP.md](ROADMAP.md) — Completed work and next parity phases
 - [HANDOFF.md](HANDOFF.md) — Technical state, RVAs, verification scope, and next steps
 - [docs/DECISIONS.md](docs/DECISIONS.md) — Architecture decisions and reversal conditions

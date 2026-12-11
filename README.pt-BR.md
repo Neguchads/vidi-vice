@@ -87,7 +87,9 @@ cargo build --release --locked
 
 ## Documentação
 
+- [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) — Arquitetura unificada, log em background, guarda de conflitos e roadmap em 7 fases
 - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — Comparativo completo com o Chiev VI
+- [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — Comparativo completo com o Kerosene (MIT)
 - [ROADMAP.md](ROADMAP.md) — Concluído, em andamento e planejado
 - [HANDOFF.md](HANDOFF.md) — Estado técnico, RVAs, escopo de verificação e próximos passos
 - [docs/DECISIONS.md](docs/DECISIONS.md) — Decisões técnicas e critérios de reversão

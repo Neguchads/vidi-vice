@@ -2,13 +2,16 @@
 
 ## Current State
 
-- **Branch:** `feat/character-editor-and-landing-page`
-- **Core addition:** `core/src/character_editor.rs` integrated into `core/src/lib.rs` and `core/src/menu.rs` (`Character & body -> Character editor`, action IDs `300..=414`, sections `27..=36`).
-- **Documentation & Visuals:** `docs/CHIEV_VI_GAP_MAP.md`, `docs/DECISIONS.md`, `ROADMAP.md`, `NOTAS.md`, `README.md`, `README.pt-BR.md`, `NOTICE.md`, and 11 SVG assets in `docs/assets/readme/`.
+- **Branch:** `feat/character-editor-and-landing-page` (PR #1 open on `Neguchads/vidi-vice`)
+- **Implemented:** `core/src/character_editor.rs` (v1) integrated into `core/src/lib.rs` and `core/src/menu.rs` (`Character & body -> Character editor`, action IDs `300..=414`, sections `27..=36`), 4-language translations (`en`, `ru`, `tr`, `zh-CN`), Neguchads landing page (`README.md`, `README.pt-BR.md`, 11 SVGs), and `NOTICE.md` (§7(b)).
+- **Mapped & Blueprinted:**
+  - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md)
+  - [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md)
+  - [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) (unified modules, `bg_log.rs`, `conflict_guard.rs`, 4-layer bug-check protocol, Phases 0–6).
 
 ## Build `1.0.2.1` RVAs & Byte-Checks (`core/src/character_editor.rs`)
 
-All native/engine calls in `character_editor.rs` verify prologue bytes via `site_ok()` before execution:
+All native/engine calls verify prologue bytes via `site_ok()` before execution:
 
 - `RVA_ENTITY_FROM_ID = 0x04D9_FA40`
 - `RVA_SET_FLOAT_PARAM = 0x04F9_5310`
@@ -20,15 +23,15 @@ All native/engine calls in `character_editor.rs` verify prologue bytes via `site
 ## What Is Verified vs. Pending
 
 - **Verified locally:**
-  - `cargo test --release --locked` (all unit tests including 8 `character_editor` tests and `every_language_has_every_string` across `en`, `ru`, `tr`, `zh-CN`).
-  - `cargo test --release --locked --features skills`.
-  - `cargo build --release --locked`.
-  - XML well-formedness of all SVGs and local link integrity in `README.md` / `README.pt-BR.md`.
+  - `cargo test --release --locked` (86 core + 2 loader passed, 2 ignored).
+  - `cargo test --release --locked --features skills` (88 core + 2 loader passed, 2 ignored).
+  - `cargo build --release --locked` (`worldsmith.dll` + `worldsmith_core.dll`).
+  - SVG XML well-formedness (11 SVGs), local link integrity, and Rule 3 compliance.
 - **Pending (requires live game environment):**
-  - Runtime injection and visual verification of body sliders, 4-matrix height scaling, and `S_SKEL_POSE` face sculpting on build `1.0.2.1`.
+  - Runtime injection and visual verification of Character Editor v1 on build `1.0.2.1`.
 
 ## Next Steps
 
-1. Test `worldsmith.dll` + `worldsmith_core.dll` in-game on build `1.0.2.1` and confirm `worldsmith.log` shows `character-editor: face sculpt pose hook installed` without prologue mismatches.
-2. Review and merge PR from `feat/character-editor-and-landing-page` into `main` once satisfied.
-3. Proceed to Phase 2 in `ROADMAP.md` (runtime wardrobe enumeration).
+1. Test `worldsmith.dll` + `worldsmith_core.dll` in-game on build `1.0.2.1` and merge PR #1 when satisfied.
+2. Start **Phase 0** from [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md): implement `bg_log.rs`, `conflict_guard.rs` (static tests + runtime foreign-DLL quarantine), fault circuit breaker, and `selftest.run`.
+3. Proceed sequentially through Phases 1–6.
