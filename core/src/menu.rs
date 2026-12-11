@@ -146,7 +146,7 @@ enum Row {
     Saved(usize),
 }
 
-const SYNONYMS: [(&str, &[&str]); 21] = [
+const SYNONYMS: [(&str, &[&str]); 26] = [
     ("defaults", &["reset"]),
     ("criminal", &["jason:", "lucia:"]),
     ("profile", &["jason:", "lucia:"]),
@@ -168,6 +168,11 @@ const SYNONYMS: [(&str, &[&str]); 21] = [
     ("skin", &["outfit", "person"]),
     ("color", &["colour", "vignette"]),
     ("colour", &["vignette"]),
+    ("editor", &["character editor", "body", "face"]),
+    ("face", &["face sculpt", "head", "eyes", "jaw"]),
+    ("sculpt", &["face sculpt"]),
+    ("height", &["body size"]),
+    ("preset", &["character presets", "save", "load"]),
 ];
 
 fn rank(label: &str, section: &str, query: &str) -> Option<u8> {
@@ -261,9 +266,9 @@ const CHARACTER_ABOUT: &str = "Switch character, play as someone else, your clot
 #[cfg(not(feature = "skills"))]
 const CHARACTER_ABOUT: &str = "Switch character, play as someone else, your clothes, body";
 #[cfg(feature = "skills")]
-const CHARACTER_ROWS: &[usize] = &[76, 77, SUB + 18, SUB + 19, SUB + 20, SUB + 25];
+const CHARACTER_ROWS: &[usize] = &[76, 77, SUB + 18, SUB + 19, SUB + 20, SUB + 27, SUB + 25];
 #[cfg(not(feature = "skills"))]
-const CHARACTER_ROWS: &[usize] = &[76, 77, SUB + 18, SUB + 19, SUB + 20];
+const CHARACTER_ROWS: &[usize] = &[76, 77, SUB + 18, SUB + 19, SUB + 20, SUB + 27];
 #[cfg(feature = "skills")]
 const SKILLS_TITLE: &str = "Skills & gym";
 #[cfg(not(feature = "skills"))]
@@ -277,7 +282,7 @@ const SKILLS_ROWS: &[usize] = &PROGRESS_ROWS;
 #[cfg(not(feature = "skills"))]
 const SKILLS_ROWS: &[usize] = &[];
 
-const SECTIONS: [(&str, &str, &[usize]); 27] = [
+const SECTIONS: [(&str, &str, &[usize]); 37] = [
     ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 12, 28, TOGGLE + 3, TOGGLE + 48, TOGGLE + 45, TOGGLE + 32, TOGGLE + 38, TOGGLE + 1, SUB + 26, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16]),
     ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 13, TOGGLE + 24]),
     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 14, SUB + 15, SUB + 16, SUB + 17, 2, 10, 3, 40, 4, 11]),
@@ -305,6 +310,16 @@ const SECTIONS: [(&str, &str, &[usize]); 27] = [
     ("Keys", "Rebind the menu keys", &[92, 93, 99]),
     (SKILLS_TITLE, SKILLS_ABOUT, SKILLS_ROWS),
     ("Prone", "Lie down and crawl, weapons while prone, the controller button, the way down", &PRONE_SECTION),
+    ("Character editor", "Body size, 55 body controls, 30 face sculpt bones, compare and presets", &[300, 301, 302, 303, SUB + 28, SUB + 29, SUB + 30, SUB + 31, SUB + 32, SUB + 33, SUB + 34, SUB + 35, SUB + 36, 304, 305, 306, 307, 308, 309]),
+    ("Body: Chest", "Chest and breast shape sliders", &[310, 311, 312, 313, 314, 315, 316, 317]),
+    ("Body: Belly & waist", "Belly and waist shape sliders", &[318, 319, 320, 321, 322]),
+    ("Body: Hips & butt", "Hips and butt shape sliders", &[323, 324, 325, 326, 327, 328, 329]),
+    ("Body: Legs", "Thighs and calves shape sliders", &[330, 331, 332, 333]),
+    ("Body: Arms & shoulders", "Shoulders, biceps, triceps and forearms sliders", &[334, 335, 336, 337, 338, 339, 340, 341]),
+    ("Body: Back", "Back fat and muscle sliders", &[342, 343]),
+    ("Body: Neck & head", "Neck fat and muscle sliders", &[344, 345]),
+    ("Face sculpt", "Head, jaw, chin, cheeks, eyes, ears, teeth and neck bone sliders", &[360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389]),
+    ("Character presets", "Save or load up to 5 character editor presets", &[400, 401, 402, 403, 404, 410, 411, 412, 413, 414]),
 ];
 
 fn parent(k: usize) -> Option<usize> {
@@ -642,6 +657,35 @@ fn row_label(m: &Menu, r: &Row) -> String {
             #[cfg(feature = "experiments")]
             227 => crate::scene::stop_label(),
             229 => "Modified edition (9 Dec 2026): prone by Zyder. WorldSmith by worldsmithh.".into(),
+            300 => format!("{}: {}", tr("Body size"), crate::character_editor::size_label()),
+            301 => format!("{}: {}", tr("Overall body fat"), crate::character_editor::macro_fat_label()),
+            302 => format!("{}: {}", tr("Overall muscle"), crate::character_editor::macro_muscle_label()),
+            303 => format!("{}: {}", tr("Compare: before / after"), if crate::character_editor::is_comparing() { tr("on") } else { tr("off") }),
+            304 => tr("Randomize body").into(),
+            305 => tr("Randomize face").into(),
+            306 => tr("Reset body sliders").into(),
+            307 => tr("Reset face sculpt").into(),
+            308 => tr("Reset all character edits").into(),
+            309 => "Credits: Chiev VI, Modmee, KLVS & Z-ROX, SixNG".into(),
+            k @ 310..=345 => {
+                let idx = k - 310;
+                let name = crate::character_editor::BODY_SLIDERS.get(idx).map_or("Body", |s| tr(s.label));
+                format!("{name}: {}", crate::character_editor::body_label(idx))
+            }
+            k @ 360..=389 => {
+                let idx = k - 360;
+                let name = crate::character_editor::FACE_SLIDERS.get(idx).map_or("Face", |s| tr(s.label));
+                format!("{name}: {}", crate::character_editor::face_label(idx))
+            }
+            k @ 400..=404 => format!("{} {}", tr("Save preset"), k - 399),
+            k @ 410..=414 => {
+                let slot = k - 410;
+                if crate::character_editor::slot_has_data(slot) {
+                    format!("{} {}", tr("Load preset"), slot + 1)
+                } else {
+                    format!("{} {} ({})", tr("Load preset"), slot + 1, tr("empty"))
+                }
+            }
             POPUPS_ROW => format!("{}: {}", tr("Pop-up messages"), if popups() { "on" } else { "off" }),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
@@ -778,6 +822,23 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
     }
     if i == 98 {
         return crate::lang::step(true);
+    }
+    match i {
+        300 => return crate::character_editor::step_size(true),
+        301 => return crate::character_editor::step_macro_fat(true),
+        302 => return crate::character_editor::step_macro_muscle(true),
+        303 => return crate::character_editor::toggle_compare(),
+        304 => return crate::character_editor::randomize_body(),
+        305 => return crate::character_editor::randomize_face(),
+        306 => return crate::character_editor::reset_body(),
+        307 => return crate::character_editor::reset_face(),
+        308 => return crate::character_editor::reset_all(),
+        309 => return "Credits: Chiev VI, Modmee, KLVS & Z-ROX, SixNG".into(),
+        k @ 310..=345 => return crate::character_editor::step_body(k - 310, true),
+        k @ 360..=389 => return crate::character_editor::step_face(k - 360, true),
+        k @ 400..=404 => return crate::character_editor::save_slot(k - 400),
+        k @ 410..=414 => return crate::character_editor::load_slot(k - 410),
+        _ => {}
     }
     let Some((ped, p, f)) = me(g) else { return "no player".into() };
     match i {
@@ -1152,6 +1213,11 @@ fn slider(i: usize) -> Option<(Option<usize>, usize)> {
         31 => at1(TIME.load(Ordering::Relaxed), TIMES.len()),
         12 => at1(DIRT.load(Ordering::Relaxed), DIRTS.len()),
         64 => at1(QUICK.load(Ordering::Relaxed), QUICK_PICKS.len()),
+        300 => Some(crate::character_editor::size_slider()),
+        301 => Some(crate::character_editor::macro_fat_slider()),
+        302 => Some(crate::character_editor::macro_muscle_slider()),
+        k @ 310..=345 => Some(crate::character_editor::body_slider(k - 310)),
+        k @ 360..=389 => Some(crate::character_editor::face_slider(k - 360)),
         _ => None,
     }
 }
@@ -1197,6 +1263,11 @@ fn slide_back(g: &Game, i: usize) -> String {
         31 => time_of_day(g, false),
         12 => dirt_colour(g, false),
         64 => quick_pick(false),
+        300 => crate::character_editor::step_size(false),
+        301 => crate::character_editor::step_macro_fat(false),
+        302 => crate::character_editor::step_macro_muscle(false),
+        k @ 310..=345 => crate::character_editor::step_body(k - 310, false),
+        k @ 360..=389 => crate::character_editor::step_face(k - 360, false),
         _ => String::new(),
     }
 }
@@ -1811,6 +1882,20 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
                 { "" }
             }
             229 => "Modified edition (9 Dec 2026): prone by Zyder. WorldSmith by worldsmithh.",
+            300 => "Left / Right: body height scale (adult floor 0.94 to 1.25, or game default; saved)",
+            301 => "Left / Right: moves all 12 body fat sliders together (saved)",
+            302 => "Left / Right: moves all 14 muscle sliders together (saved)",
+            303 => "Temporarily show original appearance without losing your edits",
+            304 => "Randomize body sliders within safe bounds",
+            305 => "Randomize face sculpt bones within adult bounds",
+            306 => "Reset body size and all 36 body sliders to game defaults",
+            307 => "Reset all 30 face sculpt bone sliders to game defaults",
+            308 => "Reset body size, body sliders and face sculpt to game defaults",
+            309 => "Character Editor ported from Chiev VI and Modmee (KLVS & Z-ROX, SixNG / OpenVI)",
+            310..=345 => "Left / Right: adjust body slider (-0.5 to +1.5; saved)",
+            360..=389 => "Left / Right: sculpt face bone within adult bounds (saved)",
+            400..=404 => "Save current character editor sliders to this preset slot",
+            410..=414 => "Load character editor sliders from this preset slot",
             POPUPS_ROW => "The lines that pop up while the menu is closed, for what a key did or what a key can do here: off hides every one of them (saved)",
             27 => "Spare ammo never runs out; you still reload",
             t @ TOGGLE.. => ["The clip never runs dry", "Never fall over", "Falls do not hurt", "Focus meter always full", "Explosions do not hurt you", "People walking around: Left / Right", "Moving cars: Left / Right; parked cars stay", "Nitrous never runs out", "Retired", "The police leave you alone", "Bullets explode", "The car you drive takes no damage", "Repairs the car you drive every second", "Keeps the car you drive spotless", "Everything moves in slow motion", "The clock stops", "Health comes back quickly", "Nobody reacts to you", "Hits, bumps and blasts do not knock you over", "Bullets do not hurt you", "Fire does not hurt you", "The tank of the car you drive stays full", "Clear sky, held", "Fly through anything: WASD or left stick, Space or A up, Ctrl or X down, Shift or L3 faster", "Weapons out where the game holsters them", "Retired: Reputation > Relationship status", "Keeps the suspect stars you have now", "Holds skip while a cutscene plays", "Presses Skip on the mission failed screen (offered from the third fail)", "First-person camera, on foot and in cars", "Cash on hand has no $20,000 cap", "Your speed in km/h and mph while you drive (menu closed)", "Sprint up to half again as fast", "You turn half see-through", "Drivers around you drive fast and hard", "Fly the camera: mouse or right stick turns, WASD or left stick, Space or A up, Ctrl or X down, Shift or L3 faster", "No HUD on screen", "Bullets set people on fire (the game's own cheat)", "Your punches and kicks send people flying", "Real flight: WASD or left stick along the camera, Space or A up, Ctrl or X down, Shift or L3 faster; no key hovers", "People within 40 m arm up and fight each other; off calms them", "Story characters around you can be killed (missions may break); off protects them again", "", "", "Every ammo type refilled to the maximum every second", "", "", "Red blips on the minimap and map for people fighting you, within 200 m; gone when they die or calm down", "Driving focus never runs out: its timer is held while you use it"].get(t - TOGGLE).copied().unwrap_or(""),
@@ -2889,9 +2974,11 @@ mod tests {
         v.extend(VAR_GROUPS.iter().chain(&CORNERS).chain(&jiggle::NAMES).chain(&jiggle::PART).chain(&people::NEAR_ACTIONS));
         v.extend(TIMES.iter().map(|t| t.1).chain(DIRTS.iter().map(|d| d.0)).chain(FLY_KEYS.iter().map(|f| f.1)));
         v.extend(toggles::WEATHERS.iter().map(|w| w.0).chain(toggles::VIGNETTES.iter().map(|w| w.0)).chain(toggles::FLY.iter().map(|w| w.0)).chain(toggles::FOCUS_SLOWS.iter().map(|w| w.0)).chain(esp::MODES.iter().map(|m| m.0)));
+        v.extend(crate::character_editor::BODY_SLIDERS.iter().map(|s| s.label));
+        v.extend(crate::character_editor::FACE_SLIDERS.iter().map(|s| s.label));
         {
             let m = MENU.lock().unwrap();
-            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).map(Row::Action));
+            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410]).map(Row::Action));
             for r in rows.chain([Row::Search, Row::Slot(0), Row::Saved(0), Row::Pick(0, 0), Row::Pick(0, 1)]) {
                 v.push(help_en(&m, &r));
             }

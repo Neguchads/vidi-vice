@@ -20,6 +20,7 @@ mod build;
 mod capturekey;
 mod car;
 mod character;
+mod character_editor;
 mod dualsense;
 mod esp;
 mod focus;
@@ -136,6 +137,7 @@ pub extern "C" fn ws_stop() {
     scriptthread::remove();
     gamethread::remove();
     jiggle::remove();
+    character_editor::shutdown();
     vmhook::remove();
 }
 
@@ -164,6 +166,7 @@ fn run() {
         }
     }
     settings::load(&g);
+    character_editor::load();
     prone::start();
     props::load();
 
@@ -182,6 +185,7 @@ fn run() {
             world::traffic_tick(&g);
             world::chaos_tick(&g);
             player::tick(&g);
+            character_editor::tick(&g);
             settings::save();
         });
         #[cfg(feature = "experiments")]

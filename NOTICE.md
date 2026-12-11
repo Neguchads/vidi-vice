@@ -40,6 +40,18 @@ general focus). It takes from:
   (`IS_PED_ON_FOOT`, `IS_PED_RAGDOLL`, `IS_PED_SWIMMING`, `IS_PED_FALLING`, `IS_PED_ARMED`,
   `IS_PED_SHOOTING`, `IS_PED_RELOADING`, `IS_PLAYER_FREE_AIMING` and the held-weapon read), whose
   names and hashes come from **openrage** (MIT).
+- **Modmee Character Editor** (<https://github.com/Modmee/modmee-character-editor>, GPL-3.0-or-later,
+  bundled in Chiev VI `third_party/modmee/`): the Character Editor design (`core/src/character_editor.rs`),
+  paired body-control sliders, whole-body fat/muscle macros, 4-matrix flicker-free body height scaling
+  (`0.942` adult floor), and 30-bone face sculpting via skeleton pose detour, with fixed adult-only
+  bounds.
+- **KLVS and Z-ROX** (GPL-3.0-or-later, section 7(b) attribution preservation): the MetaPed body-control
+  store resolution chain, `SetFloatParam` RVA (`0x04F95310`), `EntityFromId` RVA (`0x04D9FA40`),
+  `RVA_TYPE1..3`, and skeleton bone-id lookup (`0x000746E0`) used in `core/src/character_editor.rs`. Every
+  copy, fork, port, or re-implementation of these methods must visibly credit **"KLVS and Z-ROX"**.
+- **SixNG by holdmysocks** (<https://github.com/holdmysocks/SixNG>, GPL-3.0, `crates/sixng-core/src/bodyshape.rs`,
+  the library behind **OpenVI** by TheoBIET): the 55 named body-control hashes and human-readable
+  labels used in `core/src/character_editor.rs`.
 
 ## Additional term (GPL-3.0 section 7(b): preservation of author attributions)
 
