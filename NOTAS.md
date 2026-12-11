@@ -10,7 +10,7 @@
   - Teste de conflito estático + guarda em runtime (`conflict_guard.rs` com tabela de RVAs `1.0.2.1`, matriz de hotkeys por runner e quarentena de DLL estrangeira).
   - Protocolo de bug-check em 4 camadas (`cargo test`, harness offline, `selftest.run`, circuit breaker 3-em-30s).
   - Roadmap ordenado em 7 fases (Fases 0–6), incluindo fontes secundárias mapeadas (**Palmline** abas/favoritos/perfis/presets/FPS/PL, **WorldSmith upstream** flying car/teleport gun/train, **larp-trainer** fome/fadiga/clear police attention/saldo mínimo/stealth, **VISE** `pad_merge.hpp` e **ScriptHook VI** NativeDB).
-- Landing page Neguchads (`README.md`, `README.pt-BR.md`, 11 SVGs), `NOTICE.md`, `ROADMAP.md`, `HANDOFF.md` e `docs/DECISIONS.md`.
+- Guia fácil de instalação e remoção (`docs/INSTALL.md`) + scripts `tools/install.cmd` e `tools/uninstall.cmd` prontos para Vodka/Larp/custom.
 
 ## Falta
 - Teste ao vivo no jogo (build `1.0.2.1`) para validar o PR #1.

@@ -32,6 +32,6 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
 
 ## Next Steps
 
-1. Test `worldsmith.dll` + `worldsmith_core.dll` in-game on build `1.0.2.1` and merge PR #1 when satisfied.
+1. Test `worldsmith.dll` + `worldsmith_core.dll` in-game on build `1.0.2.1` (see [docs/INSTALL.md](docs/INSTALL.md)) and merge PR #1 when satisfied.
 2. Start **Phase 0** from [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md): implement `bg_log.rs`, `conflict_guard.rs` (static tests + runtime foreign-DLL quarantine), fault circuit breaker, and `selftest.run`.
 3. Proceed sequentially through Phases 1–6.

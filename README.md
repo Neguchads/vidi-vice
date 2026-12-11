@@ -79,10 +79,11 @@ We mapped every feature of [Lechefdev/chiev-vi](https://github.com/Lechefdev/chi
 
 ## Install
 
+See the full [Easy Install & Uninstall Guide](docs/INSTALL.md) (Vodka, Larp, Darner, VIctory) or follow the quick steps:
+
 1. Close the game.
-2. Download or build `worldsmith.dll` and `worldsmith_core.dll` (put `worldsmith_core.dll` inside a `worldsmith` folder next to `worldsmith.dll`, or use `tools/install.cmd`).
-3. Copy `worldsmith.dll` and the `worldsmith` folder into your mods folder (on Larp, `mods` beside the launcher).
-4. Start the game.
+2. Run `tools\install.cmd "<launcher-folder>"`, **or** copy `worldsmith.dll` into `<launcher>\mods\` and `worldsmith_core.dll` into `<launcher>\mods\worldsmith\`.
+3. Start the game. To remove, run `tools\uninstall.cmd "<launcher-folder>"` or delete `mods\worldsmith.dll` and `mods\worldsmith\`.
 
 ### Controls
 
