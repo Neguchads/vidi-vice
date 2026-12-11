@@ -61,7 +61,7 @@ if "!COUNT!"=="0" (
 ) else if not "!FAIL!"=="0" (
   echo   Some copies failed: close the game and the launcher, then run install.cmd again.
 ) else (
-  echo   Done. Start the game and press F8 ^(or RB + D-pad left^) to open the menu.
+  echo   Done. Start the game and press F8 ^(or D-pad down on a controller^) to open the menu.
   echo   Tip for Vodka/Larp: rebind Open key to F4 in Menu ^> Keys if F8 toggles camera.
 )
 echo.

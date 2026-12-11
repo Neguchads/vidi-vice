@@ -11,6 +11,7 @@
   - Protocolo de bug-check em 4 camadas (`cargo test`, harness offline, `selftest.run`, circuit breaker 3-em-30s).
   - Roadmap ordenado em 7 fases (Fases 0–6), incluindo fontes secundárias mapeadas (**Palmline** abas/favoritos/perfis/presets/FPS/PL, **WorldSmith upstream** flying car/teleport gun/train, **larp-trainer** fome/fadiga/clear police attention/saldo mínimo/stealth, **VISE** `pad_merge.hpp` e **ScriptHook VI** NativeDB).
 - Guia fácil de instalação e remoção (`docs/INSTALL.md`) + scripts `tools/install.cmd` e `tools/uninstall.cmd` prontos para Vodka/Larp/custom.
+- Correção do guia e dos controles: o menu abre com `F8` ou `D-pad baixo` no controle (padrão em `core/src/hotkey.rs`, `PAD_FP = PAD_DPAD_DOWN`). A versão anterior dizia `RB + D-pad esquerda`, que não é o padrão e conflita com o `RB + ←` que fecha o menu.
 
 ## Falta
 - Teste ao vivo no jogo (build `1.0.2.1`) para validar o PR #1.

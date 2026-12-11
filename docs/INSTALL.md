@@ -31,13 +31,13 @@ tools\install.cmd "C:\Games\Vodka"
 3. Start the game normally.
 
 > [!TIP]
-> **Vodka & Larp Hotkey Tip:** Vodka uses `F5`–`F10` (`F8` cycles vehicle camera auto-center, `F6` toggles cursor lock). Open the menu once with `F8` (or controller `RB + D-pad left`), go to **Menu -> Keys**, and rebind **Open the menu** to `F4` and **Act on a prompt** to `F2`. The choice is saved in `%LOCALAPPDATA%\worldsmith\settings.txt`.
+> **Vodka & Larp Hotkey Tip:** Vodka uses `F5`-`F10` (`F8` cycles vehicle camera auto-center, `F6` toggles cursor lock), so `F8` may never reach the menu. Open it once with the controller (`D-pad down` by default, changeable in **Menu -> Keys**), then rebind **Open the menu** to `F4` and **Act on a prompt** to `F2`. The choice is saved in `%LOCALAPPDATA%\worldsmith\settings.txt`.
 
 ---
 
 ## 2. Quick Live-Test Checklist
 
-1. **Open the menu:** Press `F8` (or `RB + D-pad left`).
+1. **Open the menu:** Press `F8`, or on a controller the `D-pad down` (rebindable in **Menu -> Keys**).
 2. **Character Editor:** Open **Character & body -> Character editor**:
    - Adjust `Body size` (`0.94`–`1.25`), `Overall body fat` / `Overall muscle`, any region under `Body: ...`, and `Face sculpt`.
    - Toggle `Compare: before / after` and save to `Save preset 1`.
@@ -72,7 +72,7 @@ tools\uninstall.cmd "C:\Games\Vodka"
 ## Instalar
 - **Automático:** rode `tools\install.cmd "C:\Pasta\Do\Vodka"` (ou dê dois cliques e cole a pasta do Vodka).
 - **Manual:** feche o jogo e copie `worldsmith.dll` para `<launcher>\mods\worldsmith.dll` e `worldsmith_core.dll` para `<launcher>\mods\worldsmith\worldsmith_core.dll`.
-- **Dica para Vodka/Larp:** abra o menu com `F8` (ou `RB + D-pad esquerda`) e troque em **Menu -> Keys** para `F4` (abrir menu) e `F2` (agir no aviso), evitando conflito com `F8`/`F6` do Vodka.
+- **Dica para Vodka/Larp:** o `F8` do launcher (câmera) pode capturar a tecla antes do menu. Abra uma vez pelo controle (`D-pad baixo` por padrão, trocável em **Menu -> Keys**) e mude **Abrir o menu** para `F4` e **Agir no aviso** para `F2`.
 
 ## Remover (10 segundos)
 - **Automático:** rode `tools\uninstall.cmd "C:\Pasta\Do\Vodka"`.

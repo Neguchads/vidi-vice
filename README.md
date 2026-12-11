@@ -51,7 +51,7 @@ Independent, open-source story-mode mod menu for build `1.0.2.1` written in Rust
 
 ## Character Editor
 
-Open **Character & body -> Character editor** in the menu (`F8` or `RB + D-pad left`).
+Open **Character & body -> Character editor** in the menu (`F8`, or `D-pad down` on a controller).
 
 - **Body size (`0.94`–`1.25`):** Flicker-free 4-matrix height scaling with a fixed adult floor (`0.942`).
 - **Overall macro sliders:** Adjust all 12 body fat controls or all 14 muscle controls together.
@@ -87,7 +87,7 @@ See the full [Easy Install & Uninstall Guide](docs/INSTALL.md) (Vodka, Larp, Dar
 
 ### Controls
 
-- **Open menu:** `F8` (controller: hold `RB` + `D-pad left`)
+- **Open menu:** `F8` (controller: `D-pad down`, rebindable in **Menu -> Keys**)
 - **Navigate:** Arrow keys / Numpad (`8/2/4/6/5`) or controller D-pad; `Left / Right` adjusts sliders
 - **Act on prompt:** `F6`
 - **Prone:** `F3` (controller: `Cross (A) + L3`, configurable in **Player -> Prone**)

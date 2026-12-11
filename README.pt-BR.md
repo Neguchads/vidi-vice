@@ -36,7 +36,7 @@ Mod menu open-source para modo história na build `1.0.2.1`, escrito em Rust 202
 
 ## Editor de Personagem
 
-Acesse **Character & body -> Character editor** no menu (`F8` ou `RB + D-pad esquerda`).
+Acesse **Character & body -> Character editor** no menu (`F8`, ou `D-pad baixo` no controle).
 
 - **Altura do corpo (`0.94`–`1.25`):** Escala em 4 matrizes sem flicker, com piso adulto fixo (`0.942`).
 - **Sliders gerais:** Ajustam os 12 controles de gordura corporal ou os 14 controles musculares juntos.
@@ -62,7 +62,7 @@ Veja o [Guia Fácil de Instalação e Remoção](docs/INSTALL.md) (Vodka, Larp, 
 
 ### Controles
 
-- **Abrir menu:** `F8` (controle: segure `RB` + `D-pad esquerda`)
+- **Abrir menu:** `F8` (controle: `D-pad baixo`, trocável em **Menu -> Keys**)
 - **Navegar:** Setas / Numpad (`8/2/4/6/5`) ou D-pad; `Esquerda / Direita` ajusta sliders
 - **Agir no aviso:** `F6`
 - **Deitar (prone):** `F3` (controle: `X (A) + L3`, configurável em **Player -> Prone**)
