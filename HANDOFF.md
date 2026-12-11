@@ -7,7 +7,7 @@
 - **Mapped & Blueprinted:**
   - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md)
   - [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md)
-  - [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) (unified modules, `bg_log.rs`, `conflict_guard.rs`, 4-layer bug-check protocol, Phases 0–6).
+  - [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) (unified modules, `bg_log.rs`, `conflict_guard.rs`, 4-layer bug-check protocol, Phases 0–6, plus Palmline, WorldSmith upstream, larp-trainer, VISE, and ScriptHook VI sources).
 
 ## Build `1.0.2.1` RVAs & Byte-Checks (`core/src/character_editor.rs`)
 

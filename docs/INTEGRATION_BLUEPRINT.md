@@ -152,18 +152,18 @@ Before patching any RVA in `vmhook::patch` / `patch_with`:
   - *Given* `Kerosene.asi` or `modmee_core.dll` already hooked `0x04DA_5740`, *When* `conflict_guard` checks the prologue, *Then* face sculpt/fit quarantines cleanly with a `CONFLICT` log naming the foreign module.
 
 ### Phase 2 — UX, Input Pass-Through & Capture Safety
-- **Scope:** WASD open-menu pass-through (block only menu nav keys), runner-aware hotkey profiles (`larp`/`Vodka`/`darner`/`MiniXS`), *Hide From Capture* (`WDA_EXCLUDEFROMCAPTURE`), *Clean Recording Mode*, *Ghost Observer (1-click)*.
+- **Scope:** WASD open-menu pass-through (block only menu nav keys), runner-aware hotkey profiles (`larp`/`Vodka`/`darner`/`MiniXS`), *Hide From Capture* (`WDA_EXCLUDEFROMCAPTURE`), *Clean Recording Mode*, *Ghost Observer (1-click)*, plus **Palmline** Rust UX modules (`Q/E` & `LB/RB` tabs, `favs.rs` Favorites, `profiles.rs` Profiles, `presets.rs` one-key Drive/Chaos/Calm, `perf.rs` live FPS/RAM footer).
 - **Acceptance:**
   - *Given* the menu is open on `larp`, *When* the user presses `W`/`A`/`S`/`D`, *Then* keystrokes pass through to the game while `Up`/`Down`/`Left`/`Right` control the menu.
   - *Given* *Hide From Capture* is toggled on, *When* `SetWindowDisplayAffinity` is called on the overlay HWND, *Then* the GDI overlay is excluded from screen capture while remaining visible on monitor.
 
 ### Phase 3 — World, Police & Teleport Parity
-- **Scope:** *Reveal Map* (FOW), *6 Stars + Lock Wanted*, *Lock Cash / Bank*, *No Key Needed* (lock state + immobilizers), *Infinite Fuel*, *Undo Last Teleport*, *Safe Ground/Water Landing*, *Named Bookmarks*, optional CC BY 4.0 Landmarks (`gtadb.org`).
+- **Scope:** *Reveal Map* (FOW), *6 Stars + Lock Wanted*, *Clear police attention* (even at 0 stars, from `larp-trainer`), *Lock Cash / Bank* + *Maintain minimum balance* (wallet/bank/stash), *Stealth* (ignore while visible), *Hunger & Fatigue* (0–100) + *Live gym sets*, *No Key Needed* (lock state + immobilizers), *Infinite Fuel*, *Undo Last Teleport*, *Safe Ground/Water Landing*, *Named Bookmarks*, optional CC BY 4.0 Landmarks (`gtadb.org`).
 - **Acceptance:**
   - *Given* a teleport to coordinates `(x, y)` or a bookmark, *When* *Undo Last Teleport* is triggered, *Then* the player returns to the exact pre-teleport position stack entry.
 
 ### Phase 4 — Vehicles, Weapons & NPCs
-- **Scope:** Live runtime RGB paint matcher + nitrous, smart tracker removal (1.5 s / 5 s re-check), vehicle stunts (`Hop`, `Dash`, `Big jump`, `Side jump`), speedometer (`mph`/`km/h`/`m/s` + peak), carry-class Loadout Builder (no drops), NPC Inspector + 3D marker, Saved NPCs, Squad tactical commands.
+- **Scope:** Live runtime RGB paint matcher + nitrous, smart tracker removal (1.5 s / 5 s re-check), *Flying car* & *Into the nearest train* (WorldSmith upstream), vehicle stunts (`Hop`, `Dash`, `Big jump`, `Side jump`), speedometer (`mph`/`km/h`/`m/s` + peak), carry-class Loadout Builder (no drops), *Teleport gun* (WorldSmith upstream) & `aim.rs` (Palmline), NPC Inspector + 3D marker, Saved NPCs, Squad tactical commands.
 - **Acceptance:**
   - *Given* a spawned vehicle with a late-applied tracker, *When* the 1.5 s / 5.0 s tracker re-check runs, *Then* `0xBAF45734DD937C4E` removes it and logs the removal count.
 
@@ -173,6 +173,23 @@ Before patching any RVA in `vmhook::patch` / `patch_with`:
   - *Given* any ped in memory, *When* the Wardrobe browser opens, *Then* available items are queried from live game memory with zero static catalog files in the repo.
 
 ### Phase 6 — Ecosystem, Localization & Themes
-- **Scope:** Add `pt-BR.toml`, `es.toml`, `fr.toml` (all passing `every_language_has_every_string`), custom `.ini` theme loader, sandboxed `.asi` Addon ABI with 3-in-30s fault isolation, and SHA-256 updater script.
+- **Scope:** Add `pl.toml` (from Palmline), `pt-BR.toml`, `es.toml`, `fr.toml` (all passing `every_language_has_every_string`), custom `.ini` theme loader, sandboxed `.asi` Addon ABI with 3-in-30s fault isolation, and SHA-256 updater script.
 - **Acceptance:**
-  - *Given* `pt-BR.toml`, `es.toml`, `fr.toml` added to `translations/`, *When* `cargo test --release --locked` runs, *Then* `every_language_has_every_string` passes across all 7 languages.
+  - *Given* `pl.toml`, `pt-BR.toml`, `es.toml`, `fr.toml` added to `translations/`, *When* `cargo test --release --locked` runs, *Then* `every_language_has_every_string` passes across all 8 languages.
+
+---
+
+## 6. Secondary Ecosystem Sources & Exclusions
+
+| Source | License | Reusable Components | Target Phase |
+| --- | --- | --- | --- |
+| **Palmline** (`Raxu14/palmline`) | `GPL-3.0-or-later` | Same Rust WorldSmith base: tabbed menu (`Q/E`, `LB/RB`), `favs.rs`, `profiles.rs`, `presets.rs` (Drive/Chaos/Calm via `F6 + 1/2/3`), `perf.rs` (FPS/RAM footer), `aim.rs`, `translations/pl.toml` | Phases 2, 4, 6 |
+| **WorldSmith upstream** (`WorldSmithVI/WorldSmithTrainerVI`) | `GPL-3.0-or-later` | Rust features added after base `ef4f3ca`: Flying car, Teleport gun, Into the nearest train | Phase 4 |
+| **larp-trainer** (`Yoshi-233/larp-trainer`) | `GPL-3.0` | Hunger & Fatigue (`0–100`), live gym sets (bench press / treadmill), Clear police attention (even at 0 stars), Maintain minimum balance (wallet/bank/stash), Stealth (ignore while visible), Stamina drain lock | Phase 3 |
+| **VISE** (`letilav0/VISE`) | `MIT` | `adapters/xinput1_4/pad_merge.hpp` (controller merging without DS4Windows) + build `1.0.2.1` technical docs | Phase 2 |
+| **ScriptHook VI** (`modpapi/scripthook-vi`) | `GPL-3.0` | Typed NativeDB reference for build `1.0.2.1` | Phases 3–5 |
+
+**Excluded / Restricted:**
+- `fraustiz/fro-trainer`: repository unavailable on GitHub.
+- Static catalogs from **Menyoo DX12** (`wardrobe`/`tattoos`/`bags`/`places`): **excluded** under `AGENTS.md` Rule 2 (no static game dumps; use runtime enumeration only).
+- Runners (**larp**, **LarpCity Neo**, **VODKA**, **VIctory**): host layers only, handled via `conflict_guard.rs` hotkey detection.

@@ -8,7 +8,7 @@
   - Sistema de log em background (`bg_log.rs` com canal limitado não-bloqueante, rotação 2 MiB e redação de caminhos).
   - Teste de conflito estático + guarda em runtime (`conflict_guard.rs` com tabela de RVAs `1.0.2.1`, matriz de hotkeys por runner e quarentena de DLL estrangeira).
   - Protocolo de bug-check em 4 camadas (`cargo test`, harness offline, `selftest.run`, circuit breaker 3-em-30s).
-  - Roadmap ordenado em 7 fases (Fases 0–6).
+  - Roadmap ordenado em 7 fases (Fases 0–6), incluindo fontes secundárias mapeadas (**Palmline** abas/favoritos/perfis/presets/FPS/PL, **WorldSmith upstream** flying car/teleport gun/train, **larp-trainer** fome/fadiga/clear police attention/saldo mínimo/stealth, **VISE** `pad_merge.hpp` e **ScriptHook VI** NativeDB).
 - Landing page Neguchads (`README.md`, `README.pt-BR.md`, 11 SVGs), `NOTICE.md`, `ROADMAP.md`, `HANDOFF.md` e `docs/DECISIONS.md`.
 
 ## Falta
