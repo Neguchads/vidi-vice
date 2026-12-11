@@ -1,0 +1,101 @@
+# Easy Install & Uninstall Guide — Vidi Vice
+
+Quick guide for installing, testing, and cleanly removing **Vidi Vice** on **Vodka**, **Larp**, **Darner**, and **VIctory** (Windows x64, build `1.0.2.1`).
+
+---
+
+## 1. Easy Install (2 Options)
+
+### Option A — Automatic Script
+
+From this source repository, run `tools\install.cmd`:
+```powershell
+tools\install.cmd "C:\Games\Vodka"
+```
+
+From the release ZIP, run `Install.cmd` in the extracted root:
+
+```powershell
+.\Install.cmd "C:\Games\Vodka"
+```
+
+Double-click either script without arguments to auto-detect supported launchers and enter a custom folder. The release package contains one `worldsmith.dll` with the core embedded. A source build also produces `worldsmith_core.dll`; the installer copies it when present.
+
+### Option B — Manual Copy
+
+1. Close the game and launcher.
+2. Inside your launcher's `mods\` folder (`<launcher>\mods\`), place the release DLL or the source-build files:
+
+Release layout:
+
+```text
+<launcher>\mods\
+└── worldsmith.dll  (core embedded)
+```
+
+Source-build layout:
+
+```text
+<launcher>\mods\
+├── worldsmith.dll
+└── worldsmith\
+    └── worldsmith_core.dll
+```
+
+3. Start the game normally.
+
+> [!TIP]
+> **Vodka & Larp Hotkey Tip:** If the launcher captures `F8`, open the menu with `RB + D-pad left`, then rebind **Open the menu** to `F4` and **Act on a prompt** to `F2` in **Menu -> Keys**. The choice is saved in `%LOCALAPPDATA%\worldsmith\settings.txt`.
+
+---
+
+## 2. Quick Live-Test Checklist
+
+1. **Open the menu:** Press `F8`, or hold `RB` + press `D-pad left` on a controller.
+2. **Character Editor:** Open **Character & body -> Character editor**:
+   - Adjust `Body size` (`0.94`–`1.25`), `Overall body fat` / `Overall muscle`, any region under `Body: ...`, and `Face sculpt`.
+   - Toggle `Compare: before / after` and save to `Save preset 1`.
+3. **Aggressive Autodrive & Police Evasion:** Get into any car and open **Vehicles -> My vehicles**:
+   - Set `Autopilot style` to `Aggressive (cut traffic)`.
+   - Set `Autopilot driver` to `Solo (you drive)` or `Ghost driver (you shoot)` (lets you shoot from the passenger seat even when playing alone).
+   - Set `Autopilot mode` to `To waypoint` (with a map waypoint) or `Evade police`, then toggle `Autopilot to waypoint` on/off.
+4. **Logs & Diagnostics:** If anything fails or skips a hook, check `%LOCALAPPDATA%\worldsmith\worldsmith.log`.
+
+---
+
+## 3. Easy Removal (2 Options)
+
+### Option A — Automatic Script
+
+From this source repository, run `tools\uninstall.cmd`:
+
+```powershell
+tools\uninstall.cmd "C:\Games\Vodka"
+```
+
+From the release ZIP, run `Uninstall.cmd` in the extracted root:
+
+```powershell
+.\Uninstall.cmd "C:\Games\Vodka"
+```
+
+### Option B — Manual 10-Second Removal
+
+1. Close the game and launcher.
+2. Delete from `<launcher>\mods\`:
+   - `worldsmith.dll`
+   - `worldsmith\` folder (`worldsmith_core.dll`)
+3. *(Optional)* To also wipe saved settings, character presets, and logs, delete `%LOCALAPPDATA%\worldsmith\`.
+
+---
+
+## Guia Rápido (Português)
+
+## Instalar
+- **Automático:** rode `tools\install.cmd "C:\Pasta\Do\Vodka"` (ou dê dois cliques e cole a pasta do Vodka).
+- **Manual:** o release tem só `worldsmith.dll` (core embutido). Build do código-fonte também gera `worldsmith_core.dll` dentro de `mods\worldsmith\`.
+- **Dica para Vodka/Larp:** se o launcher capturar `F8`, abra com `RB + D-pad esquerda` e mude **Open the menu** para `F4` e **Act on a prompt** para `F2` em **Menu -> Keys**.
+
+## Remover (10 segundos)
+- **Automático:** rode `tools\uninstall.cmd "C:\Pasta\Do\Vodka"` neste repositório, ou `Uninstall.cmd` na pasta do release.
+- **Manual:** feche o jogo e apague `mods\worldsmith.dll` e a pasta `mods\worldsmith\`. (Opcional: apague `%LOCALAPPDATA%\worldsmith` para limpar configurações, presets e log).

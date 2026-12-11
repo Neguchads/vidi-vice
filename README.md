@@ -51,7 +51,7 @@ Independent, open-source story-mode mod menu for build `1.0.2.1` written in Rust
 
 ## Character Editor
 
-Open **Character & body -> Character editor** in the menu (`F8` or `RB + D-pad left`).
+Open **Character & body -> Character editor** in the menu (`F8`, or hold `RB` + press `D-pad left` on a controller).
 
 - **Body size (`0.94`–`1.25`):** Flicker-free 4-matrix height scaling with a fixed adult floor (`0.942`).
 - **Overall macro sliders:** Adjust all 12 body fat controls or all 14 muscle controls together.
@@ -79,14 +79,15 @@ We mapped every feature of [Lechefdev/chiev-vi](https://github.com/Lechefdev/chi
 
 ## Install
 
+See the full [Easy Install & Uninstall Guide](docs/INSTALL.md) (Vodka, Larp, Darner, VIctory) or follow the quick steps:
+
 1. Close the game.
-2. Download or build `worldsmith.dll` and `worldsmith_core.dll` (put `worldsmith_core.dll` inside a `worldsmith` folder next to `worldsmith.dll`, or use `tools/install.cmd`).
-3. Copy `worldsmith.dll` and the `worldsmith` folder into your mods folder (on Larp, `mods` beside the launcher).
-4. Start the game.
+2. Run the installer for the package you have: `tools\install.cmd "<launcher-folder>"` from this repository, or `Install.cmd "<launcher-folder>"` from the release folder. Manual copy: release package has only `worldsmith.dll` (the core is embedded); a source build also has `worldsmith_core.dll` for `<launcher>\mods\worldsmith\`.
+3. Start the game. To remove, run `tools\uninstall.cmd "<launcher-folder>"` from this repository or `Uninstall.cmd` from the release folder, or delete the installed mod DLL(s).
 
 ### Controls
 
-- **Open menu:** `F8` (controller: hold `RB` + `D-pad left`)
+- **Open menu:** `F8` (controller: hold `RB` + press `D-pad left`)
 - **Navigate:** Arrow keys / Numpad (`8/2/4/6/5`) or controller D-pad; `Left / Right` adjusts sliders
 - **Act on prompt:** `F6`
 - **Prone:** `F3` (controller: `Cross (A) + L3`, configurable in **Player -> Prone**)
@@ -116,7 +117,9 @@ Outputs:
 
 ## Documentation
 
+- [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) — Unified architecture, background logger, conflict guard & 7-phase roadmap
 - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — Feature comparison with Chiev VI
+- [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — Feature comparison with Kerosene (MIT)
 - [ROADMAP.md](ROADMAP.md) — Completed work and next parity phases
 - [HANDOFF.md](HANDOFF.md) — Technical state, RVAs, verification scope, and next steps
 - [docs/DECISIONS.md](docs/DECISIONS.md) — Architecture decisions and reversal conditions

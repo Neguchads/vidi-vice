@@ -36,7 +36,7 @@ Mod menu open-source para modo história na build `1.0.2.1`, escrito em Rust 202
 
 ## Editor de Personagem
 
-Acesse **Character & body -> Character editor** no menu (`F8` ou `RB + D-pad esquerda`).
+Acesse **Character & body -> Character editor** no menu (`F8`, ou segure `RB` e aperte `D-pad esquerda` no controle).
 
 - **Altura do corpo (`0.94`–`1.25`):** Escala em 4 matrizes sem flicker, com piso adulto fixo (`0.942`).
 - **Sliders gerais:** Ajustam os 12 controles de gordura corporal ou os 14 controles musculares juntos.
@@ -54,14 +54,15 @@ Mapeamos todas as funções de [Lechefdev/chiev-vi](https://github.com/Lechefdev
 
 ## Instalação
 
+Veja o [Guia Fácil de Instalação e Remoção](docs/INSTALL.md) (Vodka, Larp, Darner, VIctory) ou siga os passos rápidos:
+
 1. Feche o jogo.
-2. Baixe ou compile `worldsmith.dll` e `worldsmith_core.dll` (`worldsmith_core.dll` dentro da pasta `worldsmith` ao lado de `worldsmith.dll`, ou use `tools/install.cmd`).
-3. Copie `worldsmith.dll` e a pasta `worldsmith` para a pasta de mods (no Larp, `mods` ao lado do launcher).
-4. Inicie o jogo.
+2. Rode o instalador do pacote: `tools\install.cmd "<pasta-do-launcher>"` neste repositório, ou `Install.cmd "<pasta-do-launcher>"` na pasta do release. Cópia manual: o release tem só `worldsmith.dll` (o core está embutido); um build do código-fonte também gera `worldsmith_core.dll` para `<launcher>\mods\worldsmith\`.
+3. Inicie o jogo. Para remover, rode `tools\uninstall.cmd "<pasta-do-launcher>"` neste repositório ou `Uninstall.cmd` na pasta do release, ou apague o(s) DLL(s) instalado(s).
 
 ### Controles
 
-- **Abrir menu:** `F8` (controle: segure `RB` + `D-pad esquerda`)
+- **Abrir menu:** `F8` (controle: segure `RB` e aperte `D-pad esquerda`)
 - **Navegar:** Setas / Numpad (`8/2/4/6/5`) ou D-pad; `Esquerda / Direita` ajusta sliders
 - **Agir no aviso:** `F6`
 - **Deitar (prone):** `F3` (controle: `X (A) + L3`, configurável em **Player -> Prone**)
@@ -87,7 +88,9 @@ cargo build --release --locked
 
 ## Documentação
 
+- [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) — Arquitetura unificada, log em background, guarda de conflitos e roadmap em 7 fases
 - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — Comparativo completo com o Chiev VI
+- [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — Comparativo completo com o Kerosene (MIT)
 - [ROADMAP.md](ROADMAP.md) — Concluído, em andamento e planejado
 - [HANDOFF.md](HANDOFF.md) — Estado técnico, RVAs, escopo de verificação e próximos passos
 - [docs/DECISIONS.md](docs/DECISIONS.md) — Decisões técnicas e critérios de reversão

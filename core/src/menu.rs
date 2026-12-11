@@ -146,7 +146,7 @@ enum Row {
     Saved(usize),
 }
 
-const SYNONYMS: [(&str, &[&str]); 26] = [
+const SYNONYMS: [(&str, &[&str]); 29] = [
     ("defaults", &["reset"]),
     ("criminal", &["jason:", "lucia:"]),
     ("profile", &["jason:", "lucia:"]),
@@ -173,6 +173,9 @@ const SYNONYMS: [(&str, &[&str]); 26] = [
     ("sculpt", &["face sculpt"]),
     ("height", &["body size"]),
     ("preset", &["character presets", "save", "load"]),
+    ("autodrive", &["autopilot"]),
+    ("getaway", &["autopilot", "evade police"]),
+    ("evade", &["autopilot", "evade police"]),
 ];
 
 fn rank(label: &str, section: &str, query: &str) -> Option<u8> {
@@ -297,7 +300,7 @@ const SECTIONS: [(&str, &str, &[usize]); 37] = [
     ("Menu", "Menu position, language, keys, reset everything, unload worldsmith", &[42, POPUPS_ROW, 98, SUB + 24, 80, 91, 229]),
     ("Damage proofs", "Bullets, fire, blasts, staggers, falls", &[TOGGLE + 19, TOGGLE + 20, TOGGLE + 4, TOGGLE + 18, TOGGLE + 2]),
     ("Bullets", "Fire bullets, explosive bullets", &[TOGGLE + 37, TOGGLE + 10]),
-    ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72]),
+    ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72, 420, 421, 422, 423]),
     ("Vehicle tuning", "Repair, flip, max out, boost, refuel, fuel, invincible, auto-repair, nitrous", &[30, 36, 33, 37, 38, TOGGLE + 21, TOGGLE + 11, TOGGLE + 12, TOGGLE + 7]),
     ("Vehicle looks", "Clean or filthy, random looks, paint, finish, unique looks, variants, dirt colour", &[TOGGLE + 13, 39, 19, 14, 15, 18, 16, 17, 12]),
     ("Controls", "Engine, lights, doors, hazard lights, speedometer", &[67, 68, 69, 70, TOGGLE + 31]),
@@ -686,6 +689,10 @@ fn row_label(m: &Menu, r: &Row) -> String {
                     format!("{} {} ({})", tr("Load preset"), slot + 1, tr("empty"))
                 }
             }
+            420 => crate::car::ap_mode_label(),
+            421 => crate::car::ap_style_label(),
+            422 => crate::car::ap_speed_label(),
+            423 => crate::car::ap_driver_label(),
             POPUPS_ROW => format!("{}: {}", tr("Pop-up messages"), if popups() { "on" } else { "off" }),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
@@ -838,6 +845,10 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
         k @ 360..=389 => return crate::character_editor::step_face(k - 360, true),
         k @ 400..=404 => return crate::character_editor::save_slot(k - 400),
         k @ 410..=414 => return crate::character_editor::load_slot(k - 410),
+        420 => return crate::car::step_ap_mode(true),
+        421 => return crate::car::step_ap_style(true),
+        422 => return crate::car::step_ap_speed(true),
+        423 => return crate::car::step_ap_driver(true),
         _ => {}
     }
     let Some((ped, p, f)) = me(g) else { return "no player".into() };
@@ -1218,6 +1229,10 @@ fn slider(i: usize) -> Option<(Option<usize>, usize)> {
         302 => Some(crate::character_editor::macro_muscle_slider()),
         k @ 310..=345 => Some(crate::character_editor::body_slider(k - 310)),
         k @ 360..=389 => Some(crate::character_editor::face_slider(k - 360)),
+        420 => Some((Some(crate::car::ap_mode_index()), crate::car::AP_MODES.len())),
+        421 => Some((Some(crate::car::ap_style_index()), crate::car::AP_STYLES.len())),
+        422 => Some((Some(crate::car::ap_speed_index()), crate::car::AP_SPEEDS.len())),
+        423 => Some((Some(crate::car::ap_driver_index()), crate::car::AP_DRIVERS.len())),
         _ => None,
     }
 }
@@ -1268,6 +1283,10 @@ fn slide_back(g: &Game, i: usize) -> String {
         302 => crate::character_editor::step_macro_muscle(false),
         k @ 310..=345 => crate::character_editor::step_body(k - 310, false),
         k @ 360..=389 => crate::character_editor::step_face(k - 360, false),
+        420 => crate::car::step_ap_mode(false),
+        421 => crate::car::step_ap_style(false),
+        422 => crate::car::step_ap_speed(false),
+        423 => crate::car::step_ap_driver(false),
         _ => String::new(),
     }
 }
@@ -1896,6 +1915,10 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
             360..=389 => "Left / Right: sculpt face bone within adult bounds (saved)",
             400..=404 => "Save current character editor sliders to this preset slot",
             410..=414 => "Load character editor sliders from this preset slot",
+            420 => "Left / Right: To waypoint, Evade police automatically, or Wander (saved for session)",
+            421 => "Left / Right: Normal, Fast (skip red lights), or Aggressive (cut traffic & against traffic)",
+            422 => "Left / Right: autopilot cruise speed (72 to 324 km/h)",
+            423 => "Left / Right: Solo (you drive), Ghost driver (invisible driver, you shoot), or Partner (you shoot)",
             POPUPS_ROW => "The lines that pop up while the menu is closed, for what a key did or what a key can do here: off hides every one of them (saved)",
             27 => "Spare ammo never runs out; you still reload",
             t @ TOGGLE.. => ["The clip never runs dry", "Never fall over", "Falls do not hurt", "Focus meter always full", "Explosions do not hurt you", "People walking around: Left / Right", "Moving cars: Left / Right; parked cars stay", "Nitrous never runs out", "Retired", "The police leave you alone", "Bullets explode", "The car you drive takes no damage", "Repairs the car you drive every second", "Keeps the car you drive spotless", "Everything moves in slow motion", "The clock stops", "Health comes back quickly", "Nobody reacts to you", "Hits, bumps and blasts do not knock you over", "Bullets do not hurt you", "Fire does not hurt you", "The tank of the car you drive stays full", "Clear sky, held", "Fly through anything: WASD or left stick, Space or A up, Ctrl or X down, Shift or L3 faster", "Weapons out where the game holsters them", "Retired: Reputation > Relationship status", "Keeps the suspect stars you have now", "Holds skip while a cutscene plays", "Presses Skip on the mission failed screen (offered from the third fail)", "First-person camera, on foot and in cars", "Cash on hand has no $20,000 cap", "Your speed in km/h and mph while you drive (menu closed)", "Sprint up to half again as fast", "You turn half see-through", "Drivers around you drive fast and hard", "Fly the camera: mouse or right stick turns, WASD or left stick, Space or A up, Ctrl or X down, Shift or L3 faster", "No HUD on screen", "Bullets set people on fire (the game's own cheat)", "Your punches and kicks send people flying", "Real flight: WASD or left stick along the camera, Space or A up, Ctrl or X down, Shift or L3 faster; no key hovers", "People within 40 m arm up and fight each other; off calms them", "Story characters around you can be killed (missions may break); off protects them again", "", "", "Every ammo type refilled to the maximum every second", "", "", "Red blips on the minimap and map for people fighting you, within 200 m; gone when they die or calm down", "Driving focus never runs out: its timer is held while you use it"].get(t - TOGGLE).copied().unwrap_or(""),
@@ -2976,9 +2999,12 @@ mod tests {
         v.extend(toggles::WEATHERS.iter().map(|w| w.0).chain(toggles::VIGNETTES.iter().map(|w| w.0)).chain(toggles::FLY.iter().map(|w| w.0)).chain(toggles::FOCUS_SLOWS.iter().map(|w| w.0)).chain(esp::MODES.iter().map(|m| m.0)));
         v.extend(crate::character_editor::BODY_SLIDERS.iter().map(|s| s.label));
         v.extend(crate::character_editor::FACE_SLIDERS.iter().map(|s| s.label));
+        v.extend(crate::car::AP_MODES.iter().copied());
+        v.extend(crate::car::AP_STYLES.iter().map(|s| s.0));
+        v.extend(crate::car::AP_DRIVERS.iter().copied());
         {
             let m = MENU.lock().unwrap();
-            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410]).map(Row::Action));
+            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410, 420, 421, 422, 423]).map(Row::Action));
             for r in rows.chain([Row::Search, Row::Slot(0), Row::Saved(0), Row::Pick(0, 0), Row::Pick(0, 1)]) {
                 v.push(help_en(&m, &r));
             }
