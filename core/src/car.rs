@@ -264,7 +264,12 @@ fn issue_drive_task(driver: [u64; 2], veh: [u64; 2], mode: usize, style_idx: usi
                 );
                 return;
             }
-            native(TASK_VEHICLE_DRIVE_WANDER, &[driver[0], driver[1], veh[0], veh[1], f32_bits(speed), u64::from(style), 0]);
+            // Sem alvo de evasão nem waypoint: só wander se o veículo estiver
+            // parado. Reemitir TASK_VEHICLE_DRIVE_WANDER a cada tick reseta a
+            // direção do motorista e faz o carro bater o tempo todo.
+            if speed < 1.5 {
+                native(TASK_VEHICLE_DRIVE_WANDER, &[driver[0], driver[1], veh[0], veh[1], f32_bits(speed), u64::from(style), 0]);
+            }
         }
         2 => {
             native(TASK_VEHICLE_DRIVE_WANDER, &[driver[0], driver[1], veh[0], veh[1], f32_bits(speed), u64::from(style), 0]);
