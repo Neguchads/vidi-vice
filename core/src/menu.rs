@@ -64,6 +64,72 @@ pub(crate) fn is_open() -> bool {
     OPEN.load(Ordering::Relaxed)
 }
 
+pub(crate) fn open_key() -> u16 {
+    KEY_OPEN.load(Ordering::Relaxed)
+}
+
+/// One menu action at a time, off the worker loop: a slow game task can no
+/// longer freeze the menu, the overlay or the controller gate.
+static JOB_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static JOB_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static JOB_START: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+const JOB_LIMIT: std::time::Duration = std::time::Duration::from_secs(40);
+
+fn start_job(job: Box<dyn FnOnce() -> String + Send>) {
+    let stale = JOB_START.lock().unwrap().is_some_and(|t| t.elapsed() > JOB_LIMIT);
+    if JOB_BUSY.load(Ordering::Relaxed) && !stale {
+        log!("menu: an action is still running; keeping it");
+        return;
+    }
+    let id = JOB_ID.fetch_add(1, Ordering::SeqCst) + 1;
+    JOB_BUSY.store(true, Ordering::Relaxed);
+    *JOB_START.lock().unwrap() = Some(std::time::Instant::now());
+    MENU.lock().unwrap().status = "working...".into();
+    std::thread::spawn(move || {
+        let s = job();
+        log!("menu: {s}");
+        if JOB_ID.load(Ordering::SeqCst) == id {
+            MENU.lock().unwrap().status = s;
+            JOB_BUSY.store(false, Ordering::Relaxed);
+        }
+    });
+}
+
+/// Close the menu, drop every queued key and cancel the action in flight.
+/// Bound to holding the menu key (keyboard) or B (controller) while the menu
+/// is open, so a stuck action never traps the player in the menu.
+pub fn reset() {
+    JOB_ID.fetch_add(1, Ordering::SeqCst);
+    JOB_BUSY.store(false, Ordering::Relaxed);
+    crate::scriptspawn::cancel();
+    crate::padmenu::unlock();
+    KEYS.lock().unwrap().clear();
+    let mut m = MENU.lock().unwrap();
+    let cats = std::mem::take(&mut m.cats);
+    *m = Menu {
+        open: false,
+        at: None,
+        path: Vec::new(),
+        sel: vec![0],
+        rows: Vec::new(),
+        cats,
+        slots: false,
+        status: String::new(),
+        keys: [false; 6],
+        var: None,
+        var_group: None,
+        cars: None,
+        section: None,
+        pick: None,
+        index: Vec::new(),
+        search: None,
+        saved: false,
+    };
+    OPEN.store(false, Ordering::Relaxed);
+    TYPING.store(false, Ordering::Relaxed);
+    log!("menu: reset by the emergency key");
+}
+
 fn nav(vk: u16) -> Option<usize> {
     (0..6).find(|&k| (NUM[k] == vk && vk != 0) || ARROWS[k].contains(&vk)).map(|k| k + 1)
 }
@@ -464,20 +530,45 @@ fn class_rank(group: &str) -> usize {
     VEHICLE_CLASSES.iter().position(|c| c.1 == group).unwrap_or(if group == "Other" { VEHICLE_CLASSES.len() } else { usize::MAX })
 }
 
+/// `12.5x4` as one number (the longer side), the size column of the lists.
+fn field_size(tok: &str) -> Option<f32> {
+    let mut p = tok.split('x');
+    let (a, b) = (p.next()?, p.next()?);
+    if p.next().is_some() {
+        return None;
+    }
+    let (a, b) = (a.parse::<f32>().ok()?, b.parse::<f32>().ok()?);
+    Some(a.max(b))
+}
+
 fn load(file: &str, kind: Kind, keep: impl Fn(&str, f32) -> bool) -> Vec<Entry> {
     let text = crate::props::data_text(file).unwrap_or_default();
-    let g = if kind == Kind::Vehicle { crate::locate::find_game() } else { None };
+    let g = crate::locate::find_game();
     let mut v: Vec<Entry> = text
         .lines()
         .filter_map(|l| {
-            let mut w = l.split(' ');
-            let (h, n, s) = (w.next()?, w.next()?, w.next()?);
-            let d: Vec<f32> = s.split('x').filter_map(|x| x.parse().ok()).collect();
-            let size = d.iter().take(2).cloned().fold(0.0, f32::max);
-            if !keep(n, size) {
+            let (h, n) = (l.split_whitespace().next()?, l);
+            let mut rest: Vec<&str> = n.split_whitespace().skip(1).collect();
+            let listed = rest.last().and_then(|t| field_size(t)).map(|s| {
+                rest.pop();
+                s
+            });
+            let n = rest.join(" ");
+            if n.is_empty() {
                 return None;
             }
             let hash = u64::from_str_radix(h, 16).ok()?;
+            let size = listed
+                .filter(|&s| s > 0.0)
+                .or_else(|| {
+                    let g = g.as_ref()?;
+                    let model = crate::spawn::model_by_hash(g, hash)?;
+                    crate::spawn::model_size(g, model)
+                })
+                .unwrap_or(0.0);
+            if !keep(&n, size) {
+                return None;
+            }
             let path: Vec<String> = match kind {
                 Kind::Vehicle if n.contains('|') => n.split('|').filter(|p| !p.is_empty()).map(str::to_string).collect(),
                 Kind::Vehicle => {
@@ -1509,7 +1600,7 @@ fn row_key(r: &Row) -> usize {
 pub fn tick(g: &Game) {
     let now = [crate::pressed(KEY_OPEN.load(Ordering::Relaxed)), false, false, false, false, false];
     let press = KEYS.lock().unwrap().pop_front();
-    let mut job: Option<Box<dyn FnOnce() -> String>> = None;
+    let mut job: Option<Box<dyn FnOnce() -> String + Send>> = None;
     crate::outfit::note_player(g);
     refresh_here(g);
     watch(g);
@@ -1519,10 +1610,12 @@ pub fn tick(g: &Game) {
         if down && !HELD.swap(true, Ordering::Relaxed) {
             if let Some((_, _, action)) = prompt() {
                 *PROMPT.lock().unwrap() = None;
-                let s = run_action(g, action);
-                log!("menu: prompt: {s}");
-                MENU.lock().unwrap().status = s.clone();
-                *TOAST_CLOSED.lock().unwrap() = Some((s, std::time::Instant::now()));
+                let g = *g;
+                job = Some(Box::new(move || {
+                    let s = run_action(&g, action);
+                    *TOAST_CLOSED.lock().unwrap() = Some((s.clone(), std::time::Instant::now()));
+                    s
+                }));
             }
         } else if !down {
             HELD.store(false, Ordering::Relaxed);
@@ -1589,10 +1682,7 @@ pub fn tick(g: &Game) {
         }
     }
     if let Some(job) = job {
-        MENU.lock().unwrap().status = "working...".into();
-        let s = job();
-        log!("menu: {s}");
-        MENU.lock().unwrap().status = s;
+        start_job(job);
     }
     if MONEY_DIRTY.swap(false, Ordering::Relaxed) {
         crate::wallet::refresh(g);
@@ -1635,7 +1725,7 @@ fn go_to(m: &mut Menu, section: Option<usize>, row: Row) {
     select(m, &row);
 }
 
-fn search_key(g: &Game, m: &mut Menu, press: Option<Key>) -> Option<Box<dyn FnOnce() -> String>> {
+fn search_key(g: &Game, m: &mut Menu, press: Option<Key>) -> Option<Box<dyn FnOnce() -> String + Send>> {
     let s = m.search.as_mut()?;
     let n = s.hits.len().max(1);
     match press? {
@@ -1669,8 +1759,8 @@ fn search_key(g: &Game, m: &mut Menu, press: Option<Key>) -> Option<Box<dyn FnOn
     None
 }
 
-fn activate(g: &Game, m: &mut Menu, row: Row, right: bool) -> Option<Box<dyn FnOnce() -> String>> {
-    let mut job: Option<Box<dyn FnOnce() -> String>> = None;
+fn activate(g: &Game, m: &mut Menu, row: Row, right: bool) -> Option<Box<dyn FnOnce() -> String + Send>> {
+    let mut job: Option<Box<dyn FnOnce() -> String + Send>> = None;
     match row {
         Row::Search => start_search(m),
         Row::Action(i) if i < 3 || i == 45 => {
@@ -2857,7 +2947,7 @@ pub fn install() {
         UnregisterClassW(class.as_ptr(), inst);
     });
     *THREAD.lock().unwrap() = Some(t);
-    log!("menu: F8 opens the menu (arrows or numpad: up/down move, right/Enter/5 open or run (right/6 also: more on a slider), left/4 back or less on a slider, Backspace back, PgUp/PgDn 10 rows, Home/End, Tab search)");
+    log!("menu: F8 opens the menu (arrows or numpad: up/down move, right/Enter/5 open or run (right/6 also: more on a slider), left/4 back or less on a slider, Backspace back, PgUp/PgDn 10 rows, Home/End, Tab search). Ctrl+Shift+F8, or holding B on the controller, resets a menu whose action is stuck");
 }
 
 pub fn remove() {
@@ -2873,6 +2963,25 @@ pub fn remove() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_lines_keep_names_with_spaces_and_read_a_size() {
+        assert_eq!(field_size("12.5x4"), Some(12.5));
+        assert_eq!(field_size("0x0"), Some(0.0));
+        assert_eq!(field_size("emerus"), None);
+        assert_eq!(field_size("1x2x3"), None);
+    }
+
+    #[test]
+    fn reset_closes_the_menu_and_drops_queued_keys() {
+        OPEN.store(true, Ordering::Relaxed);
+        KEYS.lock().unwrap().push_back(Key::Move(2));
+        TYPING.store(true, Ordering::Relaxed);
+        reset();
+        assert!(!is_open());
+        assert!(KEYS.lock().unwrap().is_empty());
+        assert!(!TYPING.load(Ordering::Relaxed));
+    }
 
     #[test]
     fn banner_unpacks_and_resizes() {

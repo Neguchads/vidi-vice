@@ -3,6 +3,8 @@
 ## Current State
 
 - **Branch:** `feat/crash-logging` in a separate worktree based on `feat/character-editor-and-landing-page` (PR #2 remains open; this branch is stacked on it).
+- **Menu stability (2026-12-12):** `menu::start_job` runs one action at a time on its own thread and `tick` only polls `Menu::status`; `scriptspawn::run_task`/`run_tasks` pre-check `want()`, abort after 4 unanswered 750 ms polls or 12 s, and stop on a cancellation epoch; `menu::reset` (Ctrl+Shift+F8, or holding B while the pad drives the menu) closes the menu, clears queued keys/search, cancels the task and calls `padmenu::unlock` to give the controller back.
+- **Spawn lists:** `tools/make_spawn_data.py` writes `vehicles.txt` and `ped-models.tsv` into the data folder from public name lists (Kerosene MIT, chiev-vi nativedb), key = low 64 bits of MurmurHash3 x64 128 (seed 0) of the lower-case name, accepted only when chiev's `mm3_lo64` agrees. Installed in `%LOCALAPPDATA%\worldsmith` and `B:\Jogos\GTA6 Vodka\data\worldsmith`; `menu::load` accepts names with spaces and size `0` (size read from `spawn::model_size` at run time).
 - **Implemented:** `core/src/character_editor.rs` (v1) integrated into `core/src/lib.rs` and `core/src/menu.rs` (`Character & body -> Character editor`, action IDs `300..=414`, sections `27..=36`), Aggressive Autodrive & Police Evasion in `core/src/car.rs` (`My vehicles`, action IDs `420..=423`: Solo / Ghost / Partner driver, `Evade police` / `To waypoint` / `Wander`, `Aggressive (cut traffic)` style, anti-stuck watchdog), 4-language translations (`en`, `ru`, `tr`, `zh-CN`), Neguchads landing page (`README.md`, `README.pt-BR.md`, 11 SVGs), and `NOTICE.md` (§7(b)).
 - **Background logging/crash reports:** `core/src/bg_log.rs` routes core events through a bounded `try_send` queue to `vidi-vice.log` and caught Rust panics to both `vidi-vice.log` and `vidi-vice-crash.log`; 2 MiB rotation, redaction, urgent flush, and bounded shutdown drain.
 - **Phase 0 — Reliability & Telemetry (complete):** `core/src/conflict_guard.rs` (build `1.0.2.1` RVA registry, static overlap/hotkey/ID/Rule 2/Rule 3 tests, runtime foreign-hook preflight & quarantine), 3-in-30s fault circuit breaker in `crate::guard`, and `core/src/selftest.rs` (opt-in `selftest.run` with read-only prologue/entity checks).
@@ -26,14 +28,17 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
 ## What Is Verified vs. Pending
 
 - **Verified locally:**
-  - `cargo test --release --locked` (101 core passed, 2 ignored; 2 loader passed) — includes 5 new `conflict_guard` tests + 2 `selftest` tests.
-  - `cargo test --release --locked --features skills` (103 core passed, 2 ignored; 2 loader passed).
-  - `cargo test --release --locked --features experiments` (125 core passed, 2 ignored; 2 loader passed).
-  - `cargo build --release --locked` (`worldsmith.dll` + `worldsmith_core.dll`).
+  - `cargo test --release --locked` (106 core passed, 2 ignored; 2 loader passed) - includes 5 new `conflict_guard` tests, 2 `selftest` tests, and the new `menu::tests::list_lines_keep_names_with_spaces_and_read_a_size` / `reset_closes_the_menu_and_drops_queued_keys`.
+  - `cargo test --release --locked --features skills` (108 core passed, 2 ignored; 2 loader passed).
+  - `cargo test --release --locked --features experiments` (130 core passed, 2 ignored; 2 loader passed).
+  - `cargo build --release --locked` (`worldsmith.dll` + `worldsmith_core.dll`); core DLL `3.430.912` bytes, SHA256 `3CC312558548AC26BB64882B4AE5A959EF9A02E1F69388BCE65C15B4F309136F`, installed in `B:\Jogos\GTA6 Vodka\mods\worldsmith\`.
+  - `tools/make_spawn_data.py` produced 340 vehicles and 863 ped models; the hash function reproduces `player_story000_00 -> 0x6b13b6b43f959856` (Kerosene's documented key) and `a_c_alligator_01 -> 0xe16499eb1b7a6734` (chiev's `mm3_lo64`).
   - SVG XML well-formedness (11 SVGs), local link integrity, and Rule 3 compliance.
   - Menu open control matches the code: `F8` on the keyboard or `RB + D-pad left` on a controller (`core/src/padmenu.rs`).
   - Installer tested with source-build layout (two DLLs) and release layout (single self-contained DLL), including a destination path with spaces and `!`; uninstall removed only the mod DLLs.
 - **Pending (requires live game environment):**
+  - Open the menu, confirm the vehicle list shows (340 models) and spawn one; run `Give weapons` and a tuning action and confirm the menu keeps moving while the action runs and the result appears.
+  - Confirm `Ctrl+Shift+F8` and holding B close a menu whose action is stuck, and that movement comes back at once.
   - Runtime injection and visual verification of Character Editor v1, Aggressive Autodrive, and the new log files on build `1.0.2.1`.
   - DLLs rebuilt/installed in `B:\Jogos\GTA6 Vodka\mods\`; run the game and confirm crash-log output in `data\worldsmith\vidi-vice-crash.log`.
   - Live test of `conflict_guard` preflight + `selftest.run` (create `selftest.run` beside the log, run game, confirm `SELFTEST:` lines in `vidi-vice.log`).

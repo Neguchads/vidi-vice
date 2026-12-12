@@ -47,3 +47,15 @@
 - **Decision:** Auto-detect the host runner (`larp`, `Vodka`, `darner`, `MiniXS`, `Nerr`, `VIctory`) to select non-conflicting default hotkeys, and port Kerosene (MIT) techniques in clean Rust while retaining MIT copyright/third-party notices alongside GPL-3.0-or-later §7(b) attributions.
 - **Why:** Prevents `F5`/`F8` driving lockouts on `larp`/`Vodka` and keeps licensing clean under both MIT and GPL-3.0-or-later.
 - **Reversal:** Allow explicit `settings.txt` overrides to take precedence over runner auto-detection.
+
+## 9. Menu Actions Off the Worker Loop, With a Hard Reset
+
+- **Decision:** Menu actions run on their own thread (`menu::start_job`), one at a time, and `tick` only polls the status. `scriptspawn::run_task`/`run_tasks` abort when the task type is gone, give up after four unanswered polls or 12 s, and honour a cancellation epoch. `Ctrl+Shift+F8` (or holding B while the controller drives the menu) calls `menu::reset`: closes the menu, clears queued keys/search, cancels the game task and gives the controller back.
+- **Why:** Actions ran synchronously inside the 50 ms worker loop; a task that no script thread picked up waited 300 × 5 s, so the menu, overlay and controller gate froze ("working..." forever, player unable to move). A thread cannot be killed in Rust, so the reset is cooperative: short deadlines plus a cancellable task, and the menu stays usable meanwhile.
+- **Reversal:** If a single action must be atomic with the game tick, move that action back into the game-thread queue instead of the job thread.
+
+## 10. Spawn Lists Built Outside the Repository, Keyed by MurmurHash3
+
+- **Decision:** `tools/make_spawn_data.py` converts public name lists (Kerosene `data/vehicles.txt`, chiev-vi `nativedb/names/*.tsv`) into `vehicles.txt` and `ped-models.tsv` in the player's data folder. The key is the low 64 bits of MurmurHash3 x64 128 (seed 0) of the lower-case model name; a row is written only when chiev's `mm3_lo64` table confirms that key. `menu::load` accepts names with spaces and a missing/zero size, asking `spawn::model_size` at run time.
+- **Why:** Both the upstream and this core ship no catalogue, so the spawn sections were empty. `AGENTS.md` rule 2 forbids committing game catalogues, so the generated files stay in the data folder beside the log. Confirmed keys avoid spawning arbitrary models from guessed hashes.
+- **Reversal:** If a build ever exposes a runtime model-pool enumeration, drop the files and read the pool instead.

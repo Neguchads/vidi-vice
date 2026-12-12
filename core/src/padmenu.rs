@@ -176,6 +176,12 @@ pub fn stop() {
     if let Some(t) = THREAD.lock().unwrap().take() {
         let _ = t.join();
     }
+    unlock();
+}
+
+/// Give the game its controller back at once and drop the gate. The menu's
+/// emergency reset and a stuck action both end here.
+pub fn unlock() {
     ACTIVE.store(false, Ordering::Relaxed);
     crate::pad::release();
     release();
@@ -187,6 +193,7 @@ const GRACE: Duration = Duration::from_secs(1);
 
 fn run() {
     let (mut prev, mut repeat_at, mut grace_until) = (0u32, Instant::now(), Instant::now());
+    let mut b_since: Option<Instant> = None;
     while crate::nap(Duration::from_millis(15)) {
         let held = crate::hotkey::pad_buttons();
         let down = held & !prev;
@@ -194,6 +201,18 @@ fn run() {
         crate::guard("prone buttons", || crate::prone::pad(if active() { 0 } else { held | crate::dualsense::buttons() }));
         let now = Instant::now();
         let open = crate::menu::is_open();
+        // Hold B for a moment while the controller drives the menu: emergency
+        // reset, for when an action is stuck. A tap stays "back".
+        if active() && held & PAD_B != 0 {
+            let since = *b_since.get_or_insert(now);
+            if now - since >= Duration::from_millis(1500) {
+                crate::menu::reset();
+                b_since = None;
+                continue;
+            }
+        } else {
+            b_since = None;
+        }
         if held & PAD_RB != 0 && down & PAD_DPAD_LEFT != 0 {
             if open && active() {
                 crate::menu::remote("close");

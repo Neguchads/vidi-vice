@@ -208,7 +208,7 @@ fn run() {
         }
     };
     log!(
-        "game build {} at {:#x}; F8 = menu, F6 = act on its prompt (dev: F5 = player snapshot, F11 = spawn the selected prop, Ctrl+F11 = remove the last spawn, F12 / Shift+F12 = next / previous prop)",
+        "game build {} at {:#x}; F8 = menu, F6 = act on its prompt, Ctrl+Shift+F8 = reset a stuck menu (dev: F5 = player snapshot, F11 = spawn the selected prop, Ctrl+F11 = remove the last spawn, F12 / Shift+F12 = next / previous prop)",
         g.build.name,
         g.base
     );
@@ -276,6 +276,11 @@ fn run() {
             toggles::toggle(toggles::FIRST_PERSON);
         }
         fp = now_fp;
+        // Emergency: Ctrl+Shift+the menu key closes the menu, drops the queued
+        // keys, cancels the action in flight and gives the controller back.
+        if menu::is_open() && pressed(VK_CONTROL) && pressed(VK_SHIFT) && pressed(menu::open_key()) {
+            menu::reset();
+        }
         guard("prone hotkey", prone::poll);
         guard("noclip and free camera keys", toggles::keys);
         #[cfg(feature = "experiments")]

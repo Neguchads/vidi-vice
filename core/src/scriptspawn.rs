@@ -11,6 +11,26 @@ const UNPIN: u64 = 0x0205_D410;
 const VEHICLE_TASK: u64 = 0xB160_382E_3F59_FF92;
 const CREATE_VEHICLE: u64 = 0xE964_9529_58DE_F7B3;
 
+/// Total time a task may wait for the game before it is abandoned.
+const LIMIT: Duration = Duration::from_secs(12);
+/// One poll may wait this long for a script thread; a few misses in a row mean
+/// no thread is going to run the task at all.
+const POLL: Duration = Duration::from_millis(750);
+const MISSES: u8 = 4;
+
+static CANCEL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Abandon every task that is waiting: the menu's emergency reset calls this,
+/// so a task that no thread will run stops holding the action.
+pub fn cancel() {
+    CANCEL.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
+
+fn done_is_miss(misses: &mut u8) -> bool {
+    *misses += 1;
+    *misses >= MISSES
+}
+
 static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 static BASE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -124,7 +144,12 @@ fn create(g: &Game, cell0: impl FnOnce() -> u64 + Send + 'static, pos: [f32; 3],
 pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOnce(u32) -> Vec<u64> + Send + 'static) -> Option<([u64; 2], u64)> {
     let base = g.base;
     BASE.store(base, std::sync::atomic::Ordering::Relaxed);
-    let started = st::call_in(0, want, Duration::from_secs(5), move || {
+    let epoch = CANCEL.load(std::sync::atomic::Ordering::SeqCst);
+    if !want() {
+        log!("scriptspawn: no task type {ty:x} in this script program");
+        return None;
+    }
+    let started = st::call_in(0, want, Duration::from_secs(2), move || {
         let token = token_for(ty);
         if token == 0 {
             return Err("no such task type in this script program");
@@ -147,8 +172,18 @@ pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOn
         Some((Err(e), _)) => { log!("scriptspawn: {e}"); return None }
         None => { log!("scriptspawn: no script thread with task type {ty:x} ran the call"); return None }
     };
-    for _ in 0..300 {
-        let done = st::call_in(thread, want, Duration::from_secs(5), move || {
+    let t0 = std::time::Instant::now();
+    let mut misses = 0;
+    while t0.elapsed() < LIMIT {
+        if CANCEL.load(std::sync::atomic::Ordering::SeqCst) != epoch {
+            log!("scriptspawn: {id:x} cancelled");
+            return None;
+        }
+        if !want() {
+            log!("scriptspawn: task type {ty:x} is gone; {id:x} abandoned");
+            return None;
+        }
+        let done = st::call_in(thread, want, POLL, move || {
             let at = resolve(holder[0] as u32);
             let q = crate::mem::read_bytes(at, 0x40)?;
             LAST.store(u64::from(q[0x12]) | (at << 8), std::sync::atomic::Ordering::Relaxed);
@@ -169,6 +204,13 @@ pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOn
             }
             return r.map(|h| (h, thread));
         }
+        match done_is_miss(&mut misses) {
+            true => {
+                log!("scriptspawn: no script thread answered for {id:x}; giving up");
+                return None;
+            }
+            false => {}
+        }
         if !crate::nap(Duration::from_millis(16)) {
             break;
         }
@@ -182,7 +224,12 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
     let base = g.base;
     BASE.store(base, std::sync::atomic::Ordering::Relaxed);
     let n = cells.len();
-    let started = st::call_in(0, want, Duration::from_secs(5), move || {
+    let epoch = CANCEL.load(std::sync::atomic::Ordering::SeqCst);
+    if !want() {
+        log!("scriptspawn: no task type {ty:x} in this script program");
+        return (vec![None; n], 0);
+    }
+    let started = st::call_in(0, want, Duration::from_secs(2), move || {
         let token = token_for(ty);
         cells
             .into_iter()
@@ -204,12 +251,22 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
         return (vec![None; n], 0);
     };
     let mut out: Vec<Option<Option<[u64; 2]>>> = holders.iter().map(|h| if h.is_some() { None } else { Some(None) }).collect();
-    for _ in 0..300 {
+    let t0 = std::time::Instant::now();
+    let mut misses = 0;
+    while t0.elapsed() < LIMIT {
         let open: Vec<(usize, [u64; 4])> = holders.iter().enumerate().filter(|(i, _)| out[*i].is_none()).filter_map(|(i, h)| h.map(|h| (i, h))).collect();
         if open.is_empty() {
             break;
         }
-        let done = st::call_in(thread, want, Duration::from_secs(5), move || {
+        if CANCEL.load(std::sync::atomic::Ordering::SeqCst) != epoch {
+            log!("scriptspawn: {id:x} cancelled");
+            break;
+        }
+        if !want() {
+            log!("scriptspawn: task type {ty:x} is gone; {id:x} abandoned");
+            break;
+        }
+        let done = st::call_in(thread, want, POLL, move || {
             open.into_iter()
                 .filter_map(|(i, holder)| {
                     let q = crate::mem::read_bytes(resolve(holder[0] as u32), 0x40)?;
@@ -225,8 +282,19 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
                 })
                 .collect::<Vec<_>>()
         });
-        for (i, r) in done.map(|(d, _)| d).unwrap_or_default() {
-            out[i] = Some(r);
+        match done {
+            Some((d, _)) => {
+                misses = 0;
+                for (i, r) in d {
+                    out[i] = Some(r);
+                }
+            }
+            None => {
+                if done_is_miss(&mut misses) {
+                    log!("scriptspawn: no script thread answered for {id:x}; giving up");
+                    break;
+                }
+            }
         }
         if !crate::nap(Duration::from_millis(16)) {
             break;

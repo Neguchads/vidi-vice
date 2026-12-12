@@ -325,6 +325,15 @@ pub fn model_info(g: &Game, model: u32) -> Option<u64> {
     read::<u64>(read::<u64>(g.base + 0x76d_5c98)? + u64::from(model) * 8).filter(|&p| ptr_ok(p))
 }
 
+/// Rough side of a model's bounds, from the same radius the prop spawner uses.
+/// The data lists may leave the size out (0): then this is asked at run time.
+pub fn model_size(g: &Game, model: u32) -> Option<f32> {
+    model_info(g, model)
+        .and_then(|mi| read::<f32>(mi + 0x2c))
+        .filter(|r| r.is_finite() && *r > 0.0)
+        .map(|r| (r * 2.0).clamp(0.05, 40.0))
+}
+
 pub fn vehicle_class(g: &Game, model: u32) -> Option<u8> {
     model_info(g, model).and_then(|mi| read::<u8>(mi + 0x3da)).map(|c| c & 0x1f)
 }
