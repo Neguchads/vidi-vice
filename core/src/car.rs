@@ -377,6 +377,7 @@ fn nearest_cop(g: &crate::locate::Game) -> Option<[u64; 2]> {
 fn stop_session(restore_driver_seat: bool) {
     AUTOPILOT.store(false, Ordering::Relaxed);
     let Some(sess) = AP_SESSION.lock().unwrap().take() else { return };
+    crate::warn!("autopilot: stopped");
     crate::scriptthread::call(move || {
         if let Some(me) = native(PLAYER_PED_ID, &[]) {
             native(CLEAR_PED_TASKS, &[me[0], me[1], 1, 0]);
@@ -481,6 +482,12 @@ pub fn autopilot(g: &crate::locate::Game) -> String {
                 stuck: StuckTracker::default(),
             });
             AUTOPILOT.store(true, Ordering::Relaxed);
+            crate::warn!(
+                "autopilot: start mode={} style={} speed={} km/h",
+                AP_MODES[mode],
+                AP_STYLES[style_idx].0,
+                (speed * 3.6).round() as u32
+            );
             match mode {
                 1 => "autopilot: evading police".into(),
                 2 => "autopilot: wandering".into(),
@@ -579,7 +586,7 @@ pub fn tick(g: &crate::locate::Game) {
         if let Some(sess) = AP_SESSION.lock().unwrap().as_mut() {
             sess.last_target = target;
         }
-        crate::log!("autopilot: target {target:?}");
+        crate::warn!("autopilot: target {target:?}");
     }
 
     // Arrived at the waypoint: stop cleanly. Without this the anti-stuck
