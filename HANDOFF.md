@@ -28,19 +28,21 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
 ## What Is Verified vs. Pending
 
 - **Verified locally:**
-  - `cargo test --release --locked` (106 core passed, 2 ignored; 2 loader passed) - includes 5 new `conflict_guard` tests, 2 `selftest` tests, and the new `menu::tests::list_lines_keep_names_with_spaces_and_read_a_size` / `reset_closes_the_menu_and_drops_queued_keys`.
-  - `cargo test --release --locked --features skills` (108 core passed, 2 ignored; 2 loader passed).
-  - `cargo test --release --locked --features experiments` (130 core passed, 2 ignored; 2 loader passed).
-  - `cargo build --release --locked` (`worldsmith.dll` + `worldsmith_core.dll`); core DLL `3.430.912` bytes, SHA256 `3CC312558548AC26BB64882B4AE5A959EF9A02E1F69388BCE65C15B4F309136F`, installed in `B:\Jogos\GTA6 Vodka\mods\worldsmith\`.
-  - `tools/make_spawn_data.py` produced 340 vehicles and 863 ped models; the hash function reproduces `player_story000_00 -> 0x6b13b6b43f959856` (Kerosene's documented key) and `a_c_alligator_01 -> 0xe16499eb1b7a6734` (chiev's `mm3_lo64`).
+  - `cargo test --release --locked` (108 core passed, 2 ignored; 2 loader passed), including menu reset and animation parser tests.
+  - `cargo test --release --locked --features skills` (110 core passed, 2 ignored; 2 loader passed).
+  - `cargo test --release --locked --features experiments` (132 core passed, 2 ignored; 2 loader passed).
+  - `cargo build --release --locked` (`worldsmith.dll` + `worldsmith_core.dll`); final core SHA256 `3C68D6C9917355999AADB68856EFA52FB0ACCA2877B521494B4C13B7C63DB5F6`, installed in `B:\Jogos\GTA6 Vodka\mods\worldsmith\`.
+  - `tools/make_spawn_data.py` produced 340 vehicles and 863 ped models.
+  - `tools/make_anim_data.py` produced 1,424 scenario animations; data installed in both data dirs.
   - SVG XML well-formedness (11 SVGs), local link integrity, and Rule 3 compliance.
   - Menu open control matches the code: `F8` on the keyboard or `RB + D-pad left` on a controller (`core/src/padmenu.rs`).
   - Installer tested with source-build layout (two DLLs) and release layout (single self-contained DLL), including a destination path with spaces and `!`; uninstall removed only the mod DLLs.
 - **Pending (requires live game environment):**
-  - Open the menu, confirm the vehicle list shows (340 models) and spawn one; run `Give weapons` and a tuning action and confirm the menu keeps moving while the action runs and the result appears.
-  - Confirm `Ctrl+Shift+F8` and holding B close a menu whose action is stuck, and that movement comes back at once.
-  - Runtime injection and visual verification of Character Editor v1, Aggressive Autodrive, and the new log files on build `1.0.2.1`.
-  - DLLs rebuilt/installed in `B:\Jogos\GTA6 Vodka\mods\`; run the game and confirm crash-log output in `data\worldsmith\vidi-vice-crash.log`.
+  - Record evidence for spawning one of the 340 vehicles and run `Give weapons` plus tuning while observing that the menu stays responsive.
+  - Confirm `Ctrl+Shift+F8` and holding B close a stuck action and restore game movement.
+  - Confirm an animation: open `Character & body -> Animations`, choose Dance, Stop and Replay; verify the scenario is visible and no crash log appears.
+  - Runtime injection and visual verification of Character Editor v1 and Aggressive Autodrive on build `1.0.2.1`.
+  - Confirm new crash-log output in `data\worldsmith\vidi-vice-crash.log`; no native exception or GPU removal is claimed covered by Rust panic capture.
   - Live test of `conflict_guard` preflight + `selftest.run` (create `selftest.run` beside the log, run game, confirm `SELFTEST:` lines in `vidi-vice.log`).
   - Verify autopilot: drive in **To waypoint** mode and confirm the car stops cleanly on arrival and does not reverse/ram at every stop; in **Evade police** the task is only re-issued when the target changes, and the anti-stuck recovery only runs in Fast/Aggressive styles after 6 s stopped.
 

@@ -19,8 +19,8 @@ Master integration plan unifying **WorldSmith + Zyder Prone Edition**, **Chiev V
 ## In Progress
 
 - **PR #2 review and merge**: includes the autopilot feature plus install guide/scripts; run local tests and CI, then address review findings.
-- **Live in-game QA on build `1.0.2.1`** for Character Editor v1 and Aggressive Autodrive; the automated tests do not verify runtime hooks or visuals.
-- **Live log verification:** DLLs installed in `B:\Jogos\GTA6 Vodka\mods\`; run the game and confirm that caught Rust panics appear in `data\worldsmith\vidi-vice-crash.log`. Native exceptions and GPU device removal remain host/runtime diagnostics.
+- **Live in-game QA on build `1.0.2.1`** for Character Editor v1, Aggressive Autodrive, 340 vehicle spawns, 1,424 scenario animations, menu/weapon/tuning responsiveness and both emergency resets; the automated tests do not verify runtime hooks or visuals.
+- **Live log verification:** The final core is installed in `B:\Jogos\GTA6 Vodka\mods\`. Confirm post-install evidence in `data\worldsmith\vidi-vice.log` and `vidi-vice-crash.log`, including each observable action result. Native exceptions and GPU device removal remain host/runtime diagnostics.
 
 ## Planned (7-Phase Integration Roadmap)
 
