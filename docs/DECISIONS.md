@@ -30,11 +30,11 @@
 - **Why:** Complies with `NOTICE.md` and `third_party/modmee/NOTICE-Z-ROX.md` section 7(b) preservation terms.
 - **Reversal:** None; license and attribution obligations are binding.
 
-## 6. Non-Blocking Background Logger (`bg_log.rs`) vs. Synchronous File Writes
+## 6. Non-Blocking Background and Crash Logs (`bg_log.rs`)
 
-- **Decision:** Route all runtime logging through a bounded `sync_channel(1024)` with `try_send` to a dedicated low-priority background writer thread (batching every `250 ms`, immediate flush on `ERROR`/`CONFLICT`/`QUARANTINE`, `2 MiB` rotation, and user-path redaction).
-- **Why:** Real-time pose and stance hooks (`pose_detour`, `jiggle::detour`, `prone_probe`) must never block on disk I/O or mutex contention.
-- **Reversal:** Fall back to direct `Mutex<File>` writes only in offline unit tests (`#[cfg(test)]`).
+- **Decision:** Route core log records through a bounded `sync_channel(1024)` and `try_send`; a background writer batches to `vidi-vice.log` and writes caught Rust panics to both that file and `vidi-vice-crash.log`. Errors/crashes flush immediately; both files rotate at `2 MiB` and redact the user-profile path. Shutdown stops new events, drains for at most `500 ms`, flushes, and joins the writer.
+- **Why:** Runtime hooks must not wait for disk I/O or queue capacity. A process-global Windows exception filter could replace the host's handler, while native access violations and GPU device removal belong to host/runtime diagnostics.
+- **Reversal:** Add native exception observation only if live evidence requires it and a safe chain-and-restore design is verified.
 
 ## 7. Static + Runtime Conflict Guard & Fault Circuit Breaker (`conflict_guard.rs`)
 

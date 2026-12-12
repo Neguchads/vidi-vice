@@ -90,8 +90,11 @@ fn key_of(vk: u16, typing: bool) -> Option<Key> {
 
 unsafe extern "system" fn keyboard(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match std::panic::catch_unwind(|| unsafe { keyboard_inner(code, wp, lp) }) {
-        Ok(r) => r,
-        Err(_) => unsafe { CallNextHookEx(std::ptr::null_mut(), code, wp, lp) },
+        Ok(result) => result,
+        Err(payload) => {
+            crate::bg_log::record_panic("keyboard hook", payload.as_ref(), None);
+            unsafe { CallNextHookEx(std::ptr::null_mut(), code, wp, lp) }
+        }
     }
 }
 
@@ -242,7 +245,7 @@ fn jump(sel: usize, n: usize, d: i32) -> usize {
 
 const TOGGLE: usize = 100;
 
-const SUB: usize = 900;
+pub(crate) const SUB: usize = 900;
 const TOP: usize = 12;
 const PROGRESS_ROWS: [usize; 11] = [200, 210, 201, 202, 203, 204, 205, 206, 207, 208, 209];
 /// Prone on / off, weapons while prone, the controller button, the dive test. Not toggles: prone is never restored
@@ -285,7 +288,7 @@ const SKILLS_ROWS: &[usize] = &PROGRESS_ROWS;
 #[cfg(not(feature = "skills"))]
 const SKILLS_ROWS: &[usize] = &[];
 
-const SECTIONS: [(&str, &str, &[usize]); 37] = [
+pub(crate) const SECTIONS: [(&str, &str, &[usize]); 37] = [
     ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 12, 28, TOGGLE + 3, TOGGLE + 48, TOGGLE + 45, TOGGLE + 32, TOGGLE + 38, TOGGLE + 1, SUB + 26, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16]),
     ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 13, TOGGLE + 24]),
     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 14, SUB + 15, SUB + 16, SUB + 17, 2, 10, 3, 40, 4, 11]),

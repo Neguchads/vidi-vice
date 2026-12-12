@@ -98,6 +98,12 @@ cargo build --release --locked
 
 ---
 
+## Logs e relatórios de crash
+
+O core grava em `vidi-vice.log` e gira o arquivo anterior para `vidi-vice.prev.log` ao chegar a 2 MiB. Panics do Rust capturados pelos guards, worker ou hook de teclado também são gravados e descarregados imediatamente em `vidi-vice-crash.log` (rotação: `vidi-vice-crash.prev.log`).
+
+Os arquivos ficam na pasta de dados do mod (normalmente `%LOCALAPPDATA%/worldsmith`, ou o caminho definido por `WORLDSMITH_DATA_DIR`). Caminhos do perfil do usuário são ocultados. O loader mantém `worldsmith.log` para erros de inicialização/carga. Este logger não intercepta violações de acesso nativas nem remoção do dispositivo gráfico; confira também o log do runtime/host.
+
 ## Créditos e licença
 
 Licenciado sob **GPL-3.0-or-later** ([LICENSE](LICENSE)), preservando os avisos da seção 7(b) ([NOTICE.md](NOTICE.md)):

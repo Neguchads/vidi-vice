@@ -128,6 +128,12 @@ Outputs:
 
 ---
 
+## Logs and crash reports
+
+The core writes to `vidi-vice.log`, rotating the prior file to `vidi-vice.prev.log` at 2 MiB. Rust panics caught by the mod's guards, worker, or keyboard hook are also written and urgently flushed to `vidi-vice-crash.log` (rotation: `vidi-vice-crash.prev.log`).
+
+Both files are placed in the mod data directory (normally `%LOCALAPPDATA%/worldsmith`, or the path set by `WORLDSMITH_DATA_DIR`). User-profile paths are redacted. The loader keeps its own `worldsmith.log` for startup/load errors. This logger does not intercept native access violations or GPU device removal; check the host/runtime crash log for those.
+
 ## Credits and license
 
 Licensed under **GPL-3.0-or-later** ([LICENSE](LICENSE)), with section 7(b) attribution preservation ([NOTICE.md](NOTICE.md)):

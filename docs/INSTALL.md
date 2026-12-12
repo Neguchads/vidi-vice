@@ -59,7 +59,13 @@ Source-build layout:
    - Set `Autopilot style` to `Aggressive (cut traffic)`.
    - Set `Autopilot driver` to `Solo (you drive)` or `Ghost driver (you shoot)` (lets you shoot from the passenger seat even when playing alone).
    - Set `Autopilot mode` to `To waypoint` (with a map waypoint) or `Evade police`, then toggle `Autopilot to waypoint` on/off.
-4. **Logs & Diagnostics:** If anything fails or skips a hook, check `%LOCALAPPDATA%\worldsmith\worldsmith.log`.
+4. **Logs & Diagnostics:** Check the mod data folder:
+   - On **Vodka**, `WORLDSMITH_DATA_DIR = <vodka-folder>\data\worldsmith`, so logs live at `data\worldsmith\vidi-vice.log`, `data\worldsmith\vidi-vice-crash.log`, `data\worldsmith\worldsmith.log`.
+   - On **Larp / Darner / VIctory**, the default is `%LOCALAPPDATA%\worldsmith` unless `WORLDSMITH_DATA_DIR` is set.
+   - `vidi-vice.log` and `vidi-vice.prev.log`: asynchronous core log, rotated at 2 MiB.
+   - `vidi-vice-crash.log` and `vidi-vice-crash.prev.log`: Rust panics caught by mod guards, worker, or keyboard hook.
+   - `worldsmith.log`: loader startup/load errors.
+   Native access violations and GPU device removal are not intercepted by the mod logger; check the host/runtime crash log too.
 
 ---
 
@@ -98,4 +104,4 @@ From the release ZIP, run `Uninstall.cmd` in the extracted root:
 
 ## Remover (10 segundos)
 - **Automático:** rode `tools\uninstall.cmd "C:\Pasta\Do\Vodka"` neste repositório, ou `Uninstall.cmd` na pasta do release.
-- **Manual:** feche o jogo e apague `mods\worldsmith.dll` e a pasta `mods\worldsmith\`. (Opcional: apague `%LOCALAPPDATA%\worldsmith` para limpar configurações, presets e log).
+- **Manual:** feche o jogo e apague `mods\worldsmith.dll` e a pasta `mods\worldsmith\`. (Opcional: apague `%LOCALAPPDATA%\worldsmith` ou `<vodka>\data\worldsmith` para limpar configurações, presets e log).

@@ -55,6 +55,7 @@ flowchart LR
     W["Worker &amp; SelfTest Threads"] -->|try_send non-blocking| Q
     Q -->|batch every 250ms or urgent flush| L["Background Log Thread"]
     L -->|redact paths &amp; rotate at 2 MiB| F["vidi-vice.log / vidi-vice.prev.log"]
+    L -->|urgent crash records| C["vidi-vice-crash.log / vidi-vice-crash.prev.log"]
 ```
 
 ### 2.2 Design Specification
@@ -64,14 +65,15 @@ flowchart LR
   - If the channel is full (e.g., a hook storms 10,000 events/s), the event is **dropped immediately** (never stalls the game thread) and an `AtomicU64` `DROPPED_COUNT` is incremented and emitted on the next flush.
 - **Urgency & Batching:**
   - `Level::Info`, `Level::Warn`, `Level::SelfTest`: buffered and flushed every `250 ms`.
-  - `Level::Error`, `Level::Conflict`, `Level::Quarantine`: triggers immediate `BufWriter::flush()` so crash/conflict evidence survives even if the game exits right after.
+  - `Level::Error`, `Level::Crash`, `Level::Conflict`, `Level::Quarantine`: triggers immediate flush; `Crash` records are written to both the main log and the crash log.
   - `Level::Trace`: compiled/emitted only when `worldsmith.dev` exists beside the DLL.
 - **Format & Privacy Redaction:**
   - Line format: `[+001234ms] [LEVEL] [subsystem] message`
   - Redacts Windows user profile paths (`%USERPROFILE%` -> `<USER>`) before writing to disk.
 - **Rotation & Clean Shutdown:**
-  - Rotates `vidi-vice.log` -> `vidi-vice.prev.log` once size exceeds `2 MiB`.
-  - `bg_log::shutdown()` called at the very end of `ws_stop()`: sends `LogEvent::Shutdown`, drains remaining queued entries (up to `500 ms` timeout), flushes, and joins the writer thread cleanly.
+  - Rotates `vidi-vice.log` -> `vidi-vice.prev.log` and `vidi-vice-crash.log` -> `vidi-vice-crash.prev.log` once each exceeds `2 MiB`.
+  - `bg_log::shutdown()` runs at the end of `ws_stop()`: stops accepting new events, drains for up to `500 ms`, flushes, and joins the writer thread.
+  - Crash logs cover Rust panics caught by mod boundaries; native access violations and GPU device removal remain in the host/runtime logs. No process-global exception filter is installed.
 
 ---
 
