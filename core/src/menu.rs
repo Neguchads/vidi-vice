@@ -191,6 +191,7 @@ pub(crate) enum Kind {
     Building,
     Vehicle,
     Person,
+    Anim,
 }
 
 struct Entry {
@@ -338,9 +339,9 @@ const CHARACTER_ABOUT: &str = "Switch character, play as someone else, your clot
 #[cfg(not(feature = "skills"))]
 const CHARACTER_ABOUT: &str = "Switch character, play as someone else, your clothes, body";
 #[cfg(feature = "skills")]
-const CHARACTER_ROWS: &[usize] = &[76, 77, SUB + 18, SUB + 19, SUB + 20, SUB + 27, SUB + 25];
+const CHARACTER_ROWS: &[usize] = &[76, 77, SUB + 18, SUB + 19, SUB + 20, SUB + 27, SUB + 25, SUB + 37];
 #[cfg(not(feature = "skills"))]
-const CHARACTER_ROWS: &[usize] = &[76, 77, SUB + 18, SUB + 19, SUB + 20, SUB + 27];
+const CHARACTER_ROWS: &[usize] = &[76, 77, SUB + 18, SUB + 19, SUB + 20, SUB + 27, SUB + 37];
 #[cfg(feature = "skills")]
 const SKILLS_TITLE: &str = "Skills & gym";
 #[cfg(not(feature = "skills"))]
@@ -354,7 +355,7 @@ const SKILLS_ROWS: &[usize] = &PROGRESS_ROWS;
 #[cfg(not(feature = "skills"))]
 const SKILLS_ROWS: &[usize] = &[];
 
-pub(crate) const SECTIONS: [(&str, &str, &[usize]); 37] = [
+pub(crate) const SECTIONS: [(&str, &str, &[usize]); 38] = [
     ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 12, 28, TOGGLE + 3, TOGGLE + 48, TOGGLE + 45, TOGGLE + 32, TOGGLE + 38, TOGGLE + 1, SUB + 26, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16]),
     ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 13, TOGGLE + 24]),
     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 14, SUB + 15, SUB + 16, SUB + 17, 2, 10, 3, 40, 4, 11]),
@@ -392,6 +393,7 @@ pub(crate) const SECTIONS: [(&str, &str, &[usize]); 37] = [
     ("Body: Neck & head", "Neck fat and muscle sliders", &[344, 345]),
     ("Face sculpt", "Head, jaw, chin, cheeks, eyes, ears, teeth and neck bone sliders", &[360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389]),
     ("Character presets", "Save or load up to 5 character editor presets", &[400, 401, 402, 403, 404, 410, 411, 412, 413, 414]),
+    ("Animations", "Scenario animations: dance, sit, lean, smoke, phone, workout; played on you or the nearest person", &[430, 431, 432, 433]),
 ];
 
 fn parent(k: usize) -> Option<usize> {
@@ -474,7 +476,7 @@ struct Menu {
     path: Vec<String>,
     sel: Vec<usize>,
     rows: Vec<Row>,
-    cats: [Vec<Entry>; 4],
+    cats: [Vec<Entry>; 5],
     slots: bool,
     status: String,
     keys: [bool; 6],
@@ -494,7 +496,7 @@ static MENU: Mutex<Menu> = Mutex::new(Menu {
     path: Vec::new(),
     sel: Vec::new(),
     rows: Vec::new(),
-    cats: [Vec::new(), Vec::new(), Vec::new(), Vec::new()],
+    cats: [Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()],
     slots: false,
     status: String::new(),
     keys: [false; 6],
@@ -543,6 +545,9 @@ fn field_size(tok: &str) -> Option<f32> {
 
 fn load(file: &str, kind: Kind, keep: impl Fn(&str, f32) -> bool) -> Vec<Entry> {
     let text = crate::props::data_text(file).unwrap_or_default();
+    if text.is_empty() {
+        log!("menu: {file} not found beside the log; this list stays empty");
+    }
     let g = crate::locate::find_game();
     let mut v: Vec<Entry> = text
         .lines()
@@ -597,7 +602,17 @@ fn load_all(m: &mut Menu) {
     m.cats[1] = load("names2.txt", Kind::Building, |n, s| no_parts(n) && s > 0.5);
     m.cats[2] = load("vehicles.txt", Kind::Vehicle, |_, _| true);
     m.cats[3] = people();
-    log!("menu: {} props, {} buildings, {} vehicles, {} people", m.cats[0].len(), m.cats[1].len(), m.cats[2].len(), m.cats[3].len());
+    m.cats[4] = animations();
+    log!("menu: {} props, {} buildings, {} vehicles, {} people, {} animations", m.cats[0].len(), m.cats[1].len(), m.cats[2].len(), m.cats[3].len(), m.cats[4].len());
+}
+
+/// The scenario animation list, grouped by its own group column so the menu's
+/// group / leaf rows show "Dance", "Sit", ... and each animation under it.
+fn animations() -> Vec<Entry> {
+    crate::anim::entries()
+        .into_iter()
+        .map(|a| Entry { name: a.name.clone(), hash: a.hash, size: 0.0, path: vec![a.group, a.name] })
+        .collect()
 }
 
 fn people() -> Vec<Entry> {
@@ -787,6 +802,10 @@ fn row_label(m: &Menu, r: &Row) -> String {
             421 => crate::car::ap_style_label(),
             422 => crate::car::ap_speed_label(),
             423 => crate::car::ap_driver_label(),
+            430 => format!("{}  \u{25b8}  ({})", tr("Animations"), m.cats[Kind::Anim as usize].len()),
+            431 => tr("Stop animation").into(),
+            432 => format!("{}: {}", tr("Play on"), crate::anim::target_label()),
+            433 => format!("{}: {}", tr("Replay last animation"), crate::anim::last_label()),
             POPUPS_ROW => format!("{}: {}", tr("Pop-up messages"), if popups() { "on" } else { "off" }),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
@@ -874,6 +893,7 @@ pub(crate) fn spawn_entry(g: &Game, kind: Kind, name: &str, hash: u64, size: f32
         Kind::Prop => 1.5 + size / 2.0,
         Kind::Building => 6.0 + size / 2.0,
         Kind::Vehicle | Kind::Person => 2.5 + size / 2.0,
+        Kind::Anim => 0.0,
     };
     let centre = [p[0] + f[0] * ahead, p[1] + f[1] * ahead];
     if kind == Kind::Vehicle {
@@ -943,6 +963,15 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
         421 => return crate::car::step_ap_style(true),
         422 => return crate::car::step_ap_speed(true),
         423 => return crate::car::step_ap_driver(true),
+        431 => {
+            let g = *g;
+            return crate::anim::stop(&g);
+        }
+        432 => return crate::anim::cycle_target(),
+        433 => {
+            let g = *g;
+            return crate::anim::replay(&g);
+        }
         _ => {}
     }
     let Some((ped, p, f)) = me(g) else { return "no player".into() };
@@ -1773,6 +1802,15 @@ fn activate(g: &Game, m: &mut Menu, row: Row, right: bool) -> Option<Box<dyn FnO
             m.sel.push(0);
             rebuild(m);
         }
+        Row::Action(430) => {
+            if m.cats[Kind::Anim as usize].is_empty() {
+                m.status = tr("Animations").to_string() + ": animations.tsv not found";
+            }
+            m.at = Some(Kind::Anim);
+            m.path.clear();
+            m.sel.push(0);
+            rebuild(m);
+        }
         Row::Section(k) => {
             m.section = Some(k);
             m.sel.push(0);
@@ -1790,6 +1828,11 @@ fn activate(g: &Game, m: &mut Menu, row: Row, right: bool) -> Option<Box<dyn FnO
             if kind == Kind::Person {
                 m.status = crate::people::choose(hash, &name);
                 return None;
+            }
+            if kind == Kind::Anim {
+                let g = *g;
+                job = Some(Box::new(move || crate::anim::play(&g, hash, &name)));
+                return job;
             }
             let variants = if kind == Kind::Vehicle { crate::spawn::unique_variants(g, hash) } else { vec![] };
             if variants.is_empty() {
@@ -2012,6 +2055,10 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
             421 => "Left / Right: Normal, Fast (skip red lights), or Aggressive (cut traffic & against traffic)",
             422 => "Left / Right: autopilot cruise speed (72 to 324 km/h)",
             423 => "Left / Right: Solo (you drive), Ghost driver (invisible driver, you shoot), or Partner (you shoot)",
+            430 => "Pick a scenario animation by group: dance, sit, lean, smoke, phone, workout... It plays on whoever Play on points at",
+            431 => "Ends the scenario animation that is playing",
+            432 => "Who plays the animations you pick: you, or the nearest person",
+            433 => "Plays the last animation again on the same target",
             POPUPS_ROW => "The lines that pop up while the menu is closed, for what a key did or what a key can do here: off hides every one of them (saved)",
             27 => "Spare ammo never runs out; you still reload",
             t @ TOGGLE.. => ["The clip never runs dry", "Never fall over", "Falls do not hurt", "Focus meter always full", "Explosions do not hurt you", "People walking around: Left / Right", "Moving cars: Left / Right; parked cars stay", "Nitrous never runs out", "Retired", "The police leave you alone", "Bullets explode", "The car you drive takes no damage", "Repairs the car you drive every second", "Keeps the car you drive spotless", "Everything moves in slow motion", "The clock stops", "Health comes back quickly", "Nobody reacts to you", "Hits, bumps and blasts do not knock you over", "Bullets do not hurt you", "Fire does not hurt you", "The tank of the car you drive stays full", "Clear sky, held", "Fly through anything: WASD or left stick, Space or A up, Ctrl or X down, Shift or L3 faster", "Weapons out where the game holsters them", "Retired: Reputation > Relationship status", "Keeps the suspect stars you have now", "Holds skip while a cutscene plays", "Presses Skip on the mission failed screen (offered from the third fail)", "First-person camera, on foot and in cars", "Cash on hand has no $20,000 cap", "Your speed in km/h and mph while you drive (menu closed)", "Sprint up to half again as fast", "You turn half see-through", "Drivers around you drive fast and hard", "Fly the camera: mouse or right stick turns, WASD or left stick, Space or A up, Ctrl or X down, Shift or L3 faster", "No HUD on screen", "Bullets set people on fire (the game's own cheat)", "Your punches and kicks send people flying", "Real flight: WASD or left stick along the camera, Space or A up, Ctrl or X down, Shift or L3 faster; no key hovers", "People within 40 m arm up and fight each other; off calms them", "Story characters around you can be killed (missions may break); off protects them again", "", "", "Every ammo type refilled to the maximum every second", "", "", "Red blips on the minimap and map for people fighting you, within 200 m; gone when they die or calm down", "Driving focus never runs out: its timer is held while you use it"].get(t - TOGGLE).copied().unwrap_or(""),
@@ -3116,7 +3163,7 @@ mod tests {
         v.extend(crate::car::AP_DRIVERS.iter().copied());
         {
             let m = MENU.lock().unwrap();
-            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410, 420, 421, 422, 423]).map(Row::Action));
+            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410, 420, 421, 422, 423, 430, 431, 432, 433]).map(Row::Action));
             for r in rows.chain([Row::Search, Row::Slot(0), Row::Saved(0), Row::Pick(0, 0), Row::Pick(0, 1)]) {
                 v.push(help_en(&m, &r));
             }

@@ -130,7 +130,8 @@ def build(kerosene_dir, chiev_dir, out_dir):
     peds = set()
     for row in _read_tsv(chiev_dir / "vehicles.tsv") if (chiev_dir / "vehicles.tsv").exists() else ():
         model = (row.get("model") or "").strip().lower()
-        if model:
+        # chiev's table also lists animation dictionaries; those are not vehicles.
+        if model and "@" not in model:
             vehicles.add(model)
     for row in _read_tsv(chiev_dir / "ped_models.tsv") if (chiev_dir / "ped_models.tsv").exists() else ():
         model = (row.get("model") or "").strip().lower()

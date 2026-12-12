@@ -1,6 +1,17 @@
 language = "Türkçe"
 
 [strings]
+"Animations" = "Animasyonlar"
+"Ends the scenario animation that is playing" = "Oynayan senaryo animasyonunu bitirir"
+"Nearest person" = "En yakın kişi"
+"Pick a scenario animation by group: dance, sit, lean, smoke, phone, workout... It plays on whoever Play on points at" = "Gruba göre animasyon seçin: dans, oturma, yaslanma, sigara, telefon, egzersiz... “Kime” hedefinde oynar"
+"Play on" = "Kime"
+"Plays the last animation again on the same target" = "Son animasyonu aynı hedefte tekrar oynatır"
+"Replay last animation" = "Son animasyonu tekrar oynat"
+"Scenario animations: dance, sit, lean, smoke, phone, workout; played on you or the nearest person" = "Animasyonlar: dans, oturma, yaslanma, sigara, telefon, egzersiz; sizde veya en yakın kişide oynar"
+"Stop animation" = "Animasyonu durdur"
+"Who plays the animations you pick: you, or the nearest person" = "Seçtiğiniz animasyonları kim oynatır: siz mi, en yakın kişi mi"
+"You" = "Siz"
 "(Right to read)" = "(okumak için Sağ)"
 "(car)" = "(araçla)"
 "(none set)" = "(atanmadı)"

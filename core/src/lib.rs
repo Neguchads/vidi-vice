@@ -34,6 +34,7 @@ pub(crate) fn guard<R: Default>(what: &'static str, f: impl FnOnce() -> R) -> R 
     })
 }
 
+mod anim;
 mod bg_log;
 mod blips;
 mod conflict_guard;

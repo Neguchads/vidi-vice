@@ -34,7 +34,7 @@ fn embedded(name: &str) -> Option<Vec<u8>> {
     macro_rules! files {
         ($($f:literal),*) => { match name { $($f => Some(include_bytes!(concat!(env!("WORLDSMITH_DATA"), "/", $f)).to_vec()),)* _ => None } };
     }
-    files!("names.txt", "names2.txt", "vehicles.txt", "props.txt", "vehicle-names.txt", "property-names.tsv", "liveries.tsv", "unique-variants.tsv", "vehicle-presets.tsv", "ped-models.tsv", "weapon-models.txt")
+    files!("names.txt", "names2.txt", "vehicles.txt", "props.txt", "vehicle-names.txt", "property-names.tsv", "liveries.tsv", "unique-variants.tsv", "vehicle-presets.tsv", "ped-models.tsv", "weapon-models.txt", "animations.tsv")
 }
 
 #[cfg(not(feature = "embed"))]

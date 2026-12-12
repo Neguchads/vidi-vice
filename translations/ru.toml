@@ -1,6 +1,17 @@
 language = "Русский"
 
 [strings]
+"Animations" = "Анимации"
+"Ends the scenario animation that is playing" = "Заканчивает проигрываемую анимацию"
+"Nearest person" = "Ближайший человек"
+"Pick a scenario animation by group: dance, sit, lean, smoke, phone, workout... It plays on whoever Play on points at" = "Выберите анимацию по группе: танец, сидя, прислонившись, курение, телефон, спорт... Проигрывается на цели «Кому проигрывать»"
+"Play on" = "Кому проигрывать"
+"Plays the last animation again on the same target" = "Повторяет последнюю анимацию на той же цели"
+"Replay last animation" = "Повторить последнюю анимацию"
+"Scenario animations: dance, sit, lean, smoke, phone, workout; played on you or the nearest person" = "Анимации: танец, сидя, прислонившись, курение, телефон, спорт; проигрываются на вас или на ближайшем человеке"
+"Stop animation" = "Остановить анимацию"
+"Who plays the animations you pick: you, or the nearest person" = "Кто проигрывает выбранные анимации: вы или ближайший человек"
+"You" = "Вам"
 "(Right to read)" = "(→ читать)"
 "(car)" = "(в машине)"
 "(none set)" = "(не задано)"
