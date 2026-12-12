@@ -6,6 +6,10 @@
 /PR-DRAFT.md
 /listing/
 
+# local tooling and agent artifacts
+/.serena/
+/logs/
+
 # build
 /target
 *.exe
