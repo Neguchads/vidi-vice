@@ -11,7 +11,7 @@
 ## Falta
 - Validar os arquivos de log e o self-test em uma sessão real de jogo.
 - O logger captura panics Rust e falhas internas capturadas pelo mod. Não intercepta violações de acesso nativas nem perda de dispositivo da GPU; esses eventos continuam nos logs do host/runtime.
-- Rebuild e reinstalação dos DLLs após as mudanças da Fase 0.
+- Verificar ao vivo o fix do autopilot: no modo Evade police sem policial perto, o carro não deve resetar a tarefa de direção a cada 1,5 s nem bater o tempo todo.
 
 ## Instalação no VODKA (feita)
 - `worldsmith.dll` e `worldsmith\worldsmith_core.dll` copiados para `B:\Jogos\GTA6 Vodka\mods\` (build `target/release` do worktree `feat/crash-logging`).
