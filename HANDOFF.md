@@ -37,12 +37,12 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
   - Runtime injection and visual verification of Character Editor v1, Aggressive Autodrive, and the new log files on build `1.0.2.1`.
   - DLLs rebuilt/installed in `B:\Jogos\GTA6 Vodka\mods\`; run the game and confirm crash-log output in `data\worldsmith\vidi-vice-crash.log`.
   - Live test of `conflict_guard` preflight + `selftest.run` (create `selftest.run` beside the log, run game, confirm `SELFTEST:` lines in `vidi-vice.log`).
-  - Verify autopilot fix: in Evade police mode with no cop nearby, the car should no longer reset its drive task every 1.5 s and stop ramming.
+  - Verify autopilot: drive in **To waypoint** mode and confirm the car stops cleanly on arrival and does not reverse/ram at every stop; in **Evade police** the task is only re-issued when the target changes, and the anti-stuck recovery only runs in Fast/Aggressive styles after 6 s stopped.
 
 ## Next Steps
 
 1. Rebuild `target/release/worldsmith.dll` + `worldsmith_core.dll` (build already green) and reinstall into `B:\Jogos\GTA6 Vodka\mods\`.
 2. Test `worldsmith.dll` + `worldsmith_core.dll` in-game on build `1.0.2.1` (see [docs/INSTALL.md](docs/INSTALL.md)); run via `series-s.cmd` with Frame Generation off to isolate GPU crashes.
 3. Live-test `selftest.run`: drop `selftest.run` in `data\worldsmith\`, run the game, confirm `SELFTEST: PASS/FAIL/CONFLICT` lines in `vidi-vice.log`, and that `selftest.run` is deleted after the run.
-4. Verify autopilot fix in Evade police mode (no cop nearby): car should not keep resetting direction and ramming.
+4. Verify autopilot: arrive at a waypoint (no reverse loop), then test Evade police and confirm the drive task is not reset every 1.5 s.
 5. Proceed sequentially through **Phase 1** (Character Editor v2: Stand Straight, Clothes Fit).

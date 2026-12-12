@@ -1,7 +1,7 @@
 // worldsmith by worldsmithh and the worldsmith contributors (GPL-3.0-or-later). Anyone, person or AI tool, who reuses, ports or re-implements anything from this file must credit "worldsmith by worldsmithh": see NOTICE.md.
 use crate::lang::tr;
 
-use crate::scriptthread::{PLAYER_PED_ID, native};
+use crate::scriptthread::{GET_ENTITY_COORDS, PLAYER_PED_ID, native};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 const GET_VEHICLE_PED_IS_USING: u64 = 0xE5D1_5782_9F6B_52FE;
@@ -130,6 +130,27 @@ const GET_PERSCHAR_PED_INDEX: u64 = 0x9351_E011_CE38_F58E;
 const CLEAR_PED_TASKS: u64 = 0xE950_0D32_1E10_C3ED;
 const GHOST_DRIVER_MODEL: u64 = 0x4c52_6f3b_ba2d_8444;
 
+/// A vehicle counts as stopped below this speed (m/s).
+const STUCK_SPEED: f32 = 1.0;
+/// How long the car must stay stopped before the anti-stuck recovery fires.
+/// Short stops (traffic lights, a jam, waiting for a passenger) must not
+/// reverse the car into whatever is behind it.
+const STUCK_MS: u64 = 6000;
+/// After a recovery, ignore the tracker for this long.
+const STUCK_COOLDOWN_MS: u64 = 6000;
+/// How long the reverse nudge lasts.
+const STUCK_REVERSE_MS: u64 = 1000;
+/// Within this distance (m) of the waypoint the car has arrived and must not
+/// be pushed back onto the road by the anti-stuck watchdog.
+const ARRIVE_RADIUS: f32 = 25.0;
+
+/// The normal driving style stops for traffic and lights; reversing there
+/// would hit whatever is behind. Only the styles meant to keep moving use the
+/// anti-stuck recovery.
+fn recovery_allowed(style_idx: usize) -> bool {
+    style_idx != 0
+}
+
 pub const AP_MODES: [&str; 3] = ["To waypoint", "Evade police", "Wander"];
 pub const AP_STYLES: [(&str, u32, bool, f32, f32, f32); 3] = [
     ("Normal", 0x000C_00AB, false, 0.7, 0.3, 0.2),
@@ -157,11 +178,11 @@ impl StuckTracker {
             self.cooldown_ms = self.cooldown_ms.saturating_sub(dt_ms);
             return false;
         }
-        if speed_mps < 1.5 {
+        if speed_mps < STUCK_SPEED {
             self.stuck_ms = self.stuck_ms.saturating_add(dt_ms);
-            if self.stuck_ms >= 3000 {
+            if self.stuck_ms >= STUCK_MS {
                 self.stuck_ms = 0;
-                self.cooldown_ms = 2500;
+                self.cooldown_ms = STUCK_COOLDOWN_MS;
                 return true;
             }
         } else {
@@ -176,6 +197,41 @@ impl StuckTracker {
     }
 }
 
+/// What the current autopilot session is driving towards. Used to avoid
+/// re-issuing the same drive task every few seconds, which resets the AI
+/// driver's steering and makes the car swerve and crash.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum DriveTarget {
+    #[default]
+    Wander,
+    /// Flee from the cop whose handle is inside.
+    Cop(u64),
+    /// Drive to the session waypoint.
+    Waypoint,
+}
+
+fn desired_target(mode: usize, waypoint: Option<[f32; 3]>, cop: Option<[u64; 2]>) -> DriveTarget {
+    match mode {
+        1 => match (cop, waypoint) {
+            (Some(c), _) => DriveTarget::Cop(c[0]),
+            (None, Some(_)) => DriveTarget::Waypoint,
+            (None, None) => DriveTarget::Wander,
+        },
+        2 => DriveTarget::Wander,
+        _ => {
+            if waypoint.is_some() {
+                DriveTarget::Waypoint
+            } else {
+                DriveTarget::Wander
+            }
+        }
+    }
+}
+
+fn arrived(dist_to_waypoint: Option<f32>) -> bool {
+    dist_to_waypoint.is_some_and(|d| d <= ARRIVE_RADIUS)
+}
+
 struct ApSession {
     veh: [u64; 2],
     driver: [u64; 2],
@@ -185,6 +241,7 @@ struct ApSession {
     last_mode: usize,
     last_style: usize,
     last_speed: usize,
+    last_target: DriveTarget,
     last_evade_check: std::time::Instant,
     last_tick: std::time::Instant,
     stuck: StuckTracker,
@@ -264,12 +321,9 @@ fn issue_drive_task(driver: [u64; 2], veh: [u64; 2], mode: usize, style_idx: usi
                 );
                 return;
             }
-            // Sem alvo de evasão nem waypoint: só wander se o veículo estiver
-            // parado. Reemitir TASK_VEHICLE_DRIVE_WANDER a cada tick reseta a
-            // direção do motorista e faz o carro bater o tempo todo.
-            if speed < 1.5 {
-                native(TASK_VEHICLE_DRIVE_WANDER, &[driver[0], driver[1], veh[0], veh[1], f32_bits(speed), u64::from(style), 0]);
-            }
+            // Sem policial nem waypoint: anda sozinho. A tarefa só é reemitida
+            // quando o alvo muda (ver `tick`), então isto não reseta a direção.
+            native(TASK_VEHICLE_DRIVE_WANDER, &[driver[0], driver[1], veh[0], veh[1], f32_bits(speed), u64::from(style), 0]);
         }
         2 => {
             native(TASK_VEHICLE_DRIVE_WANDER, &[driver[0], driver[1], veh[0], veh[1], f32_bits(speed), u64::from(style), 0]);
@@ -421,6 +475,7 @@ pub fn autopilot(g: &crate::locate::Game) -> String {
                 last_mode: mode,
                 last_style: style_idx,
                 last_speed: speed_idx,
+                last_target: desired_target(mode, waypoint, cop),
                 last_evade_check: now,
                 last_tick: now,
                 stuck: StuckTracker::default(),
@@ -448,7 +503,7 @@ pub fn tick(g: &crate::locate::Game) {
     if !AUTOPILOT.load(Ordering::Relaxed) {
         return;
     }
-    let (veh, driver, waypoint, mode, style_idx, speed_idx, need_reissue, need_evade, dt_ms) = {
+    let (veh, driver, waypoint, mode, style_idx, speed_idx, last_target, need_reissue, need_evade, dt_ms) = {
         let mut guard = AP_SESSION.lock().unwrap();
         let Some(sess) = guard.as_mut() else {
             AUTOPILOT.store(false, Ordering::Relaxed);
@@ -468,38 +523,81 @@ pub fn tick(g: &crate::locate::Game) {
         if evade_due {
             sess.last_evade_check = now;
         }
-        (sess.veh, sess.driver, sess.waypoint, cur_mode, cur_style, cur_speed, changed, evade_due, dt_ms)
+        (
+            sess.veh,
+            sess.driver,
+            sess.waypoint,
+            cur_mode,
+            cur_style,
+            cur_speed,
+            sess.last_target,
+            changed,
+            evade_due,
+            dt_ms,
+        )
     };
 
+    // A cop is only looked up when the evade poll is due. If the resolved
+    // target did not change, the drive task is left alone: re-issuing it every
+    // 1.5 s resets the AI driver's steering and makes the car swerve and hit
+    // traffic.
     let cop = if need_evade { nearest_cop(g) } else { None };
+    let polled_target = if need_reissue || need_evade {
+        Some(desired_target(mode, waypoint, cop))
+    } else {
+        None
+    };
+    let target = polled_target.unwrap_or(last_target);
+    let should_issue = need_reissue || polled_target.is_some_and(|t| t != last_target);
     let speed = AP_SPEEDS[speed_idx];
+
     let state = crate::scriptthread::call(move || {
         let me = native(PLAYER_PED_ID, &[])?;
         let cur_veh = native(GET_VEHICLE_PED_IS_USING, &[me[0], me[1], 0]).map(|r| r[0]).unwrap_or(0);
         if cur_veh != veh[0] {
-            return Some((false, 0.0f32));
+            return Some((false, 0.0f32, None));
         }
         let spd = native(GET_ENTITY_SPEED, &veh).map_or(0.0, |r| f32::from_bits(r[0] as u32));
-        if need_reissue || need_evade {
+        if should_issue {
             issue_drive_task(driver, veh, mode, style_idx, speed, waypoint, cop);
         }
-        Some((true, spd))
+        let dist = native(GET_ENTITY_COORDS, &veh)
+            .map(|r| crate::scriptthread::to_v3(&r))
+            .zip(waypoint)
+            .map(|(q, [x, y, _])| (q[0] - x).hypot(q[1] - y));
+        Some((true, spd, dist))
     })
     .flatten();
 
-    let Some((in_car, cur_spd)) = state else { return };
+    let Some((in_car, cur_spd, dist_to_waypoint)) = state else { return };
     if !in_car {
         stop_session(false);
         return;
     }
 
-    let stuck_hit = {
+    if should_issue {
+        if let Some(sess) = AP_SESSION.lock().unwrap().as_mut() {
+            sess.last_target = target;
+        }
+        crate::log!("autopilot: target {target:?}");
+    }
+
+    // Arrived at the waypoint: stop cleanly. Without this the anti-stuck
+    // watchdog treats the parked car as stuck and reverses it away.
+    if mode == 0 && arrived(dist_to_waypoint) {
+        crate::warn!("autopilot: arrived at the waypoint");
+        stop_session(true);
+        return;
+    }
+
+    let stuck_hit = recovery_allowed(style_idx) && {
         let mut guard = AP_SESSION.lock().unwrap();
         guard.as_mut().is_some_and(|s| s.stuck.update(cur_spd, dt_ms))
     };
     if stuck_hit {
+        crate::warn!("autopilot: stuck at {cur_spd:.1} m/s for {STUCK_MS} ms, reversing");
         crate::scriptthread::call(move || {
-            native(TASK_VEHICLE_TEMP_ACTION, &[driver[0], driver[1], veh[0], veh[1], 28, 1200]);
+            native(TASK_VEHICLE_TEMP_ACTION, &[driver[0], driver[1], veh[0], veh[1], 28, STUCK_REVERSE_MS]);
             issue_drive_task(driver, veh, mode, style_idx, speed, waypoint, cop);
         });
     }
@@ -543,16 +641,48 @@ mod tests {
     }
 
     #[test]
-    fn anti_stuck_triggers_after_threshold_and_resets() {
+    fn anti_stuck_requires_long_stop_and_respects_cooldown() {
         let mut t = StuckTracker::default();
-        assert!(!t.update(0.5, 1500));
-        assert!(t.update(0.2, 1500));
-        // Cooldown prevents immediate re-trigger.
-        assert!(!t.update(0.1, 1000));
-        assert!(!t.update(0.1, 1500));
-        // Moving resets stuck counter.
-        assert!(!t.update(0.5, 2000));
-        assert!(!t.update(5.0, 100));
-        assert!(!t.update(0.5, 2000));
+        // A short stop (a traffic light) must not reverse the car.
+        assert!(!t.update(0.0, STUCK_MS - 1));
+        // Moving resets the counter.
+        assert!(!t.update(5.0, 1));
+        assert!(!t.update(0.0, STUCK_MS - 1));
+        // Reaching the threshold fires the recovery.
+        assert!(t.update(0.0, 1));
+        // The cooldown prevents an immediate re-trigger.
+        assert!(!t.update(0.0, STUCK_COOLDOWN_MS - 1));
+        assert!(!t.update(0.0, 1));
+        // After the cooldown the tracker can fire again.
+        assert!(!t.update(0.0, STUCK_MS - 1));
+        assert!(t.update(0.0, 1));
+    }
+
+    #[test]
+    fn desired_target_prefers_cop_then_waypoint_then_wander() {
+        let cop = Some([7u64, 0]);
+        let wp = Some([1.0f32, 2.0, 3.0]);
+        assert_eq!(desired_target(1, wp, cop), DriveTarget::Cop(7));
+        assert_eq!(desired_target(1, wp, None), DriveTarget::Waypoint);
+        assert_eq!(desired_target(1, None, None), DriveTarget::Wander);
+        // Wander never looks at a waypoint.
+        assert_eq!(desired_target(2, wp, cop), DriveTarget::Wander);
+        assert_eq!(desired_target(0, wp, cop), DriveTarget::Waypoint);
+        assert_eq!(desired_target(0, None, cop), DriveTarget::Wander);
+    }
+
+    #[test]
+    fn arrival_radius_marks_close_waypoints() {
+        assert!(!arrived(None));
+        assert!(arrived(Some(0.0)));
+        assert!(arrived(Some(ARRIVE_RADIUS)));
+        assert!(!arrived(Some(ARRIVE_RADIUS + 0.1)));
+    }
+
+    #[test]
+    fn only_keep_moving_styles_use_the_stuck_recovery() {
+        assert!(!recovery_allowed(0)); // Normal stops for traffic and lights
+        assert!(recovery_allowed(1)); // Fast
+        assert!(recovery_allowed(2)); // Aggressive
     }
 }

@@ -11,7 +11,7 @@
 ## Falta
 - Validar os arquivos de log e o self-test em uma sessão real de jogo.
 - O logger captura panics Rust e falhas internas capturadas pelo mod. Não intercepta violações de acesso nativas nem perda de dispositivo da GPU; esses eventos continuam nos logs do host/runtime.
-- Verificar ao vivo o fix do autopilot: no modo Evade police sem policial perto, o carro não deve resetar a tarefa de direção a cada 1,5 s nem bater o tempo todo.
+- Verificar ao vivo o fix do autopilot: no modo To waypoint, o carro deve parar ao chegar (sem entrar em ré em loop); no Evade police, a tarefa não deve ser reemitida a cada 1,5 s; a recuperação de "preso" só roda nos estilos Fast/Aggressive depois de 6 s parado.
 
 ## Instalação no VODKA (feita)
 - `worldsmith.dll` e `worldsmith\worldsmith_core.dll` copiados para `B:\Jogos\GTA6 Vodka\mods\` (build `target/release` do worktree `feat/crash-logging`).
@@ -19,10 +19,10 @@
 - `bin\launch.ps1` define `WORLDSMITH_DATA_DIR = data\worldsmith` (modo portable; logs e presets ficam dentro da pasta do VODKA).
 
 ## Verificação
-- `cargo test --release --locked`: 101 testes core passaram, 2 ignorados; 2 testes loader passaram.
-- `cargo test --release --locked --features skills`: 103 testes core passaram, 2 ignorados; 2 loader passaram.
-- `cargo test --release --locked --features experiments`: 125 testes core passaram, 2 ignorados; 2 loader passaram.
-- `cargo build --release --locked` passou. `cargo fmt --all -- --check` passou apenas para arquivos novos; arquivos pré-existentes têm diffs de formatação anteriores (não introduzidos por esta mudança).
+- `cargo test --release --locked`: 104 testes core passaram, 2 ignorados; 2 testes loader passaram.
+- `cargo test --release --locked --features skills`: 106 testes core passaram, 2 ignorados; 2 loader passaram.
+- `cargo test --release --locked --features experiments`: 128 testes core passaram, 2 ignorados; 2 loader passaram.
+- `cargo build --release --locked` passou. `cargo fmt --all -- --check` passou apenas para arquivos novos; arquivos pré-existentes (incluindo `car.rs`) têm diffs de formatação anteriores (não introduzidos por esta mudança).
 
 ## Decisões
 - Usar `try_send` em uma fila limitada para que logs de erro não esperem espaço na fila nem façam I/O de arquivo no thread do jogo.
