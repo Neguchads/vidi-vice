@@ -12,15 +12,18 @@ Master integration plan unifying **WorldSmith + Zyder Prone Edition**, **Chiev V
 - **Aggressive Autodrive & Police Evasion (`core/src/car.rs`)**: Solo, Ghost driver (invisible AI driver so you can shoot solo), and Partner driver modes; `To waypoint`, `Evade police`, and `Wander` modes; `Normal` / `Fast (skip lights)` / `Aggressive (cut traffic)` styles; `72`–`324 km/h` speed; anti-stuck reverse watchdog.
 - **Neguchads Landing Page & Governance**: Custom SVG hero & light/dark feature cards (`docs/assets/readme/`), `README.md`, `README.pt-BR.md`, `NOTICE.md` (§7(b)), `HANDOFF.md`, `NOTAS.md`, `docs/DECISIONS.md`, and [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md).
 - **Easy install and removal**: [docs/INSTALL.md](docs/INSTALL.md), `tools/install.cmd` and `tools/uninstall.cmd`; supports release (single DLL) and source-build layouts, custom launcher paths, and paths with spaces / exclamation marks.
+- **Background logs and panic reports**: bounded writer, separate `vidi-vice-crash.log`, 2 MiB rotation, user-profile redaction, and tests for queue saturation, crash routing, and rotation.
+- **Phase 0 — Reliability & Telemetry (complete)**: `conflict_guard.rs` (build `1.0.2.1` RVA registry, static overlap/hotkey/ID/Rule 2/Rule 3 tests, runtime foreign-hook preflight & quarantine), 3-in-30s fault circuit breaker in `crate::guard`, opt-in `selftest.run` (`selftest.rs`) with read-only prologue/entity checks. `cargo test --release --locked`, `--features skills`, `--features experiments`: all green.
 
 ## In Progress
 
 - **PR #2 review and merge**: includes the autopilot feature plus install guide/scripts; run local tests and CI, then address review findings.
 - **Live in-game QA on build `1.0.2.1`** for Character Editor v1 and Aggressive Autodrive; the automated tests do not verify runtime hooks or visuals.
+- **Live log verification:** DLLs installed in `B:\Jogos\GTA6 Vodka\mods\`; run the game and confirm that caught Rust panics appear in `data\worldsmith\vidi-vice-crash.log`. Native exceptions and GPU device removal remain host/runtime diagnostics.
 
 ## Planned (7-Phase Integration Roadmap)
 
-- **Phase 0 — Foundation (Reliability & Telemetry)**: `bg_log.rs` (non-blocking bounded channel + async writer + rotation), `conflict_guard.rs` (static RVA overlap/hotkey/ID tests + runtime foreign-DLL quarantine), 3-in-30s fault circuit breaker in `guard()`, and opt-in `selftest.run`.
+- **Phase 1 — Character Editor v2**: *Stand Straight When Taller* (`0x048ADB00`, `0x048AB3F0`, `0x048AB43B`), *Clothes Fit + Arm Length* (`gm_*`), animated-DOF echo skip, localized status toasts.
 - **Phase 1 — Character Editor v2**: *Stand Straight When Taller* (`0x048ADB00`, `0x048AB3F0`), *Clothes Fit + Arm Length* (`gm_*`), animated-DOF echo skip, localized status toasts.
 - **Phase 2 — UX, Input & Capture Safety**: WASD pass-through with menu open, runner-aware hotkeys (`larp`/`Vodka`/`darner`/`MiniXS`), *Hide From Capture* (`WDA_EXCLUDEFROMCAPTURE`), *Clean Recording Mode*, *Ghost Observer (1-click)*, plus **Palmline** Rust tabs (`Q/E`, `LB/RB`), Favorites, Profiles, 1-key presets (`Drive`/`Chaos`/`Calm`), and live FPS/RAM footer.
 - **Phase 3 — World, Police & Teleport Parity**: *Reveal Map*, *6 Stars + Lock Wanted*, *Clear police attention* (`larp-trainer`), *Lock Cash/Bank* + *Maintain minimum balance*, *Stealth*, *Hunger & Fatigue* + *Live gym sets*, *No Key Needed*, *Infinite Fuel*, *Undo Last Teleport*, *Safe Ground Landing*, *Named Bookmarks*, optional CC BY 4.0 landmarks.

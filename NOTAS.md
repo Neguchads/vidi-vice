@@ -1,23 +1,31 @@
 # Notas — Vidi Vice
 
 ## Feito
-- Character Editor v1 (`core/src/character_editor.rs`) portado do Chiev VI / Modmee e integrado ao menu (`en`, `ru`, `tr`, `zh-CN`).
-- Autodrive Agressivo & Fuga da Polícia (`core/src/car.rs`, ações `420..=423`): modos Solo (você dirige), Ghost driver (motorista invisível para atirar sozinho) e Partner (parceiro dirige); modos `To waypoint`, `Evade police` e `Wander`; estilos `Normal`, `Fast (skip lights)` e `Aggressive (cut traffic)`; velocidade `72`–`324 km/h` e anti-travamento (ré curta após 3 s parado).
-- Mapeamento completo de lacunas vs. Chiev VI (`docs/CHIEV_VI_GAP_MAP.md`) e vs. Kerosene (`docs/KEROSENE_GAP_MAP.md`).
-- Blueprint mestre de integração (`docs/INTEGRATION_BLUEPRINT.md`) cobrindo:
-  - Arquitetura unificada por thread (Worker / Game / Script / Pose / Background Log).
-  - Sistema de log em background (`bg_log.rs` com canal limitado não-bloqueante, rotação 2 MiB e redação de caminhos).
-  - Teste de conflito estático + guarda em runtime (`conflict_guard.rs` com tabela de RVAs `1.0.2.1`, matriz de hotkeys por runner e quarentena de DLL estrangeira).
-  - Protocolo de bug-check em 4 camadas (`cargo test`, harness offline, `selftest.run`, circuit breaker 3-em-30s).
-  - Roadmap ordenado em 7 fases (Fases 0–6), incluindo fontes secundárias mapeadas (**Palmline** abas/favoritos/perfis/presets/FPS/PL, **WorldSmith upstream** flying car/teleport gun/train, **larp-trainer** fome/fadiga/clear police attention/saldo mínimo/stealth, **VISE** `pad_merge.hpp` e **ScriptHook VI** NativeDB).
-- Guia fácil de instalação e remoção (`docs/INSTALL.md`) + scripts `tools/install.cmd` e `tools/uninstall.cmd` prontos para Vodka/Larp/custom.
-- O guia e os READMEs registram o atalho correto: `F8` no teclado ou segurar `RB` + `D-pad esquerda` no controle (`core/src/padmenu.rs`). A primeira revisão confundiu o atalho de primeira pessoa (`D-pad baixo`) com o de abrir o menu; corrigido após revisão do código.
+- Logger do core em `core/src/bg_log.rs`: fila limitada de 1.024 eventos, envio `try_send`, escritor em background, flush periódico, contagem de descartes e rotação em 2 MiB.
+- `vidi-vice.log` recebe eventos do core; `vidi-vice-crash.log` recebe panics Rust capturados. Os dois redigem o caminho do perfil do usuário e têm um arquivo de rotação anterior.
+- Captura integrada ao `guard`, ao worker principal e ao hook de teclado; o encerramento descarrega a fila por até 500 ms e junta o writer antes do unload.
+- `core/src/log.rs` encaminha os logs existentes para a fila; o `worldsmith.log` do loader continua separado para mensagens de carga.
+- Fase 0 completa: `core/src/conflict_guard.rs` (registro de RVA build 1.0.2.1, testes estáticos de sobreposição/IDs/hotkeys/Regra 2/Regra 3, pré-voo de hook estrangeiro e quarentena em runtime), circuit breaker de 3 falhas em 30 s em `crate::guard`, `core/src/selftest.rs` (self-test opt-in via `selftest.run` com checagens de somente-leitura).
+- Documentação atualizada em READMEs, guia de instalação, blueprint, decisões, roadmap e handoff.
 
 ## Falta
-- Teste ao vivo no jogo (build `1.0.2.1`) do Character Editor e do autopilot; testes Rust e cópia dos DLLs não validam execução visual.
-- Confirmar instalador com pacote de release (DLL único) e com build local (DLL + core); os dois layouts passaram em pasta de teste, incluindo caminho com espaços e `!`.
-- Implementação da **Fase 0** (`bg_log.rs`, `conflict_guard.rs`, `selftest.rs`) e fases seguintes (1–6).
+- Validar os arquivos de log e o self-test em uma sessão real de jogo.
+- O logger captura panics Rust e falhas internas capturadas pelo mod. Não intercepta violações de acesso nativas nem perda de dispositivo da GPU; esses eventos continuam nos logs do host/runtime.
+- Rebuild e reinstalação dos DLLs após as mudanças da Fase 0.
+
+## Instalação no VODKA (feita)
+- `worldsmith.dll` e `worldsmith\worldsmith_core.dll` copiados para `B:\Jogos\GTA6 Vodka\mods\` (build `target/release` do worktree `feat/crash-logging`).
+- Backup dos DLLs anteriores em `B:\Jogos\GTA6 Vodka\mods\_backup-vodka-20261211-192101\`.
+- `bin\launch.ps1` define `WORLDSMITH_DATA_DIR = data\worldsmith` (modo portable; logs e presets ficam dentro da pasta do VODKA).
+
+## Verificação
+- `cargo test --release --locked`: 101 testes core passaram, 2 ignorados; 2 testes loader passaram.
+- `cargo test --release --locked --features skills`: 103 testes core passaram, 2 ignorados; 2 loader passaram.
+- `cargo test --release --locked --features experiments`: 125 testes core passaram, 2 ignorados; 2 loader passaram.
+- `cargo build --release --locked` passou. `cargo fmt --all -- --check` passou apenas para arquivos novos; arquivos pré-existentes têm diffs de formatação anteriores (não introduzidos por esta mudança).
 
 ## Decisões
-- Fase 0 (log em background + conflict guard + selftest) vem antes de novos recursos do Kerosene para evitar conflitos de RVA/hotkey e travamentos em hooks.
-- Nenhuma tabela estática de jogo será importada do Kerosene ou Chiev VI (Regra 2 do `AGENTS.md`).
+- Usar `try_send` em uma fila limitada para que logs de erro não esperem espaço na fila nem façam I/O de arquivo no thread do jogo.
+- Não instalar handler global de exceções do Windows: ele poderia substituir o handler do processo hospedeiro. O crash log registra panics Rust capturados, não todo tipo de crash nativo.
+- Não instalar o novo build por cima dos DLLs existentes sem autorização explícita.
+

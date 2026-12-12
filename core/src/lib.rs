@@ -2,39 +2,59 @@
 #![allow(dead_code)]
 
 pub(crate) fn guard<R: Default>(what: &'static str, f: impl FnOnce() -> R) -> R {
+    // 4-Layer Bug-Check, Layer 4: if this subsystem is quarantined, skip it.
+    if conflict_guard::circuit_breaker_enabled() && conflict_guard::is_quarantined(what) {
+        return R::default();
+    }
+    let location = std::panic::Location::caller();
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|e| {
+        bg_log::record_panic(what, e.as_ref(), Some(location));
+        // Record the fault for the circuit breaker; 3 faults in 30 s
+        // auto-quarantines this subsystem.
+        let quarantined = conflict_guard::record_fault(what);
+        if quarantined {
+            let _ = bg_log::try_push(
+                bg_log::Level::Quarantine,
+                "guard",
+                format!("circuit breaker: `{what}` quarantined (3 faults in 30 s)"),
+            );
+        }
         static SEEN: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
-        let mut seen = SEEN.lock().unwrap_or_else(|p| p.into_inner());
+        let mut seen = SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if !seen.contains(&what) {
             seen.push(what);
-            let msg = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+            let msg = e
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
+                .unwrap_or_default();
             log!("error: {what} panicked (caught, the game keeps running): {msg}");
         }
         R::default()
     })
 }
 
+mod bg_log;
 mod blips;
+mod conflict_guard;
+mod selftest;
 mod body;
 mod build;
 mod capturekey;
 mod car;
 mod character;
 mod character_editor;
+#[cfg(feature = "experiments")]
+mod dive;
+#[cfg(feature = "experiments")]
+mod dive_scan;
 mod dualsense;
 mod esp;
 mod focus;
 mod game;
-mod garage;
 mod gamethread;
+mod garage;
 mod hotkey;
-#[cfg(feature = "experiments")]
-mod scene;
-#[cfg(feature = "experiments")]
-mod scenewatch;
-mod scriptthread;
-mod settings;
-mod scriptspawn;
 mod jiggle;
 mod lang;
 mod locate;
@@ -46,20 +66,23 @@ mod natives;
 mod outfit;
 mod pace;
 mod pad;
-#[cfg(feature = "skills")]
-mod progress;
-#[cfg(feature = "experiments")]
-mod dive;
-#[cfg(feature = "experiments")]
-mod dive_scan;
-mod prone;
-mod prone_lab;
-mod prone_probe;
 mod padmenu;
 mod people;
 mod player;
 mod positions;
+#[cfg(feature = "skills")]
+mod progress;
+mod prone;
+mod prone_lab;
+mod prone_probe;
 mod props;
+#[cfg(feature = "experiments")]
+mod scene;
+#[cfg(feature = "experiments")]
+mod scenewatch;
+mod scriptspawn;
+mod scriptthread;
+mod settings;
 mod shot;
 #[cfg(feature = "experiments")]
 mod smoke;
@@ -76,7 +99,9 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_F5, VK_F11, VK_F12, VK_SHIFT};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, VK_CONTROL, VK_F5, VK_F11, VK_F12, VK_SHIFT,
+};
 
 static STOP: AtomicBool = AtomicBool::new(false);
 static WORKER: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
@@ -87,7 +112,9 @@ pub(crate) fn pressed(vk: u16) -> bool {
 
 pub(crate) fn game_focused() -> bool {
     use windows_sys::Win32::System::Threading::GetCurrentProcessId;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId,
+    };
     let mut pid = 0u32;
     unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
     pid == unsafe { GetCurrentProcessId() }
@@ -107,39 +134,67 @@ pub(crate) fn nap(d: Duration) -> bool {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ws_start(dir: *const u16) -> i32 {
     let len = (0..).take_while(|&i| unsafe { *dir.add(i) } != 0).count();
-    let dir = PathBuf::from(String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(dir, len) }));
+    let dir = PathBuf::from(String::from_utf16_lossy(unsafe {
+        std::slice::from_raw_parts(dir, len)
+    }));
     log::init(dir);
-    STOP.store(false, Ordering::Relaxed);
-    *WORKER.lock().unwrap() = Some(std::thread::spawn(run));
-    1
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = bg_log::try_push(
+            bg_log::Level::Info,
+            "lifecycle",
+            format!("core started; version={}", env!("CARGO_PKG_VERSION")),
+        );
+        STOP.store(false, Ordering::Relaxed);
+        *WORKER.lock().unwrap() = Some(std::thread::spawn(|| {
+            if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)) {
+                bg_log::record_panic("core worker", payload.as_ref(), None);
+            }
+        }));
+        1
+    }));
+    result.unwrap_or_else(|payload| {
+        bg_log::record_panic("ws_start", payload.as_ref(), None);
+        0
+    })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ws_stop() {
-    STOP.store(true, Ordering::Relaxed);
-    if let Some(worker) = WORKER.lock().unwrap().take() {
-        let _ = worker.join();
+    let _ = bg_log::try_push(
+        bg_log::Level::Info,
+        "lifecycle",
+        "core shutdown requested".to_owned(),
+    );
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        STOP.store(true, Ordering::Relaxed);
+        if let Some(worker) = WORKER.lock().unwrap().take() {
+            let _ = worker.join();
+        }
+        wallet::restore();
+        toggles::shutdown();
+        prone::shutdown();
+        #[cfg(feature = "experiments")]
+        dive::shutdown();
+        blips::shutdown();
+        toggles::vignette_off();
+        padmenu::stop();
+        dualsense::stop();
+        menu::remove();
+        esp::remove();
+        spawn::cancel();
+        spawn::release_all();
+        outfit::release_kits();
+        scriptthread::remove();
+        gamethread::remove();
+        jiggle::remove();
+        car::shutdown();
+        character_editor::shutdown();
+        vmhook::remove();
+    }));
+    if let Err(payload) = result {
+        bg_log::record_panic("ws_stop", payload.as_ref(), None);
     }
-    wallet::restore();
-    toggles::shutdown();
-    prone::shutdown();
-    #[cfg(feature = "experiments")]
-    dive::shutdown();
-    blips::shutdown();
-    toggles::vignette_off();
-    padmenu::stop();
-    dualsense::stop();
-    menu::remove();
-    esp::remove();
-    spawn::cancel();
-    spawn::release_all();
-    outfit::release_kits();
-    scriptthread::remove();
-    gamethread::remove();
-    jiggle::remove();
-    car::shutdown();
-    character_editor::shutdown();
-    vmhook::remove();
+    bg_log::shutdown();
 }
 
 fn run() {
@@ -152,7 +207,19 @@ fn run() {
             return;
         }
     };
-    log!("game build {} at {:#x}; F8 = menu, F6 = act on its prompt (dev: F5 = player snapshot, F11 = spawn the selected prop, Ctrl+F11 = remove the last spawn, F12 / Shift+F12 = next / previous prop)", g.build.name, g.base);
+    log!(
+        "game build {} at {:#x}; F8 = menu, F6 = act on its prompt (dev: F5 = player snapshot, F11 = spawn the selected prop, Ctrl+F11 = remove the last spawn, F12 / Shift+F12 = next / previous prop)",
+        g.build.name,
+        g.base
+    );
+    // Phase 0: runtime conflict preflight before any patching installs hooks.
+    for (id, safe) in conflict_guard::preflight_all(&g) {
+        if !safe {
+            log!(
+                "conflict_guard: {id} — foreign hook detected, subsystem quarantined"
+            );
+        }
+    }
     gamethread::install(&g);
     scriptthread::install(&g);
     menu::install();
@@ -161,12 +228,22 @@ fn run() {
     esp::install(&g);
     let mut steady = 0;
     while steady < 10 {
-        steady = if game::player_ped(&g).ok().and_then(game::world_position).is_some_and(|p| p[0] != 0.0) { steady + 1 } else { 0 };
+        steady = if game::player_ped(&g)
+            .ok()
+            .and_then(game::world_position)
+            .is_some_and(|p| p[0] != 0.0)
+        {
+            steady + 1
+        } else {
+            0
+        };
         if !nap(Duration::from_secs(1)) {
             return;
         }
     }
     settings::load(&g);
+    // Phase 0: opt-in in-game self-test when `selftest.run` sits beside the log.
+    let _ = selftest::run_if_requested();
     character_editor::load();
     prone::start();
     props::load();
@@ -191,7 +268,9 @@ fn run() {
             settings::save();
         });
         #[cfg(feature = "experiments")]
-        guard("scene watch", || scenewatch::tick(g.base, scene::own_number(), |key| scene::known(g.base, key)));
+        guard("scene watch", || {
+            scenewatch::tick(g.base, scene::own_number(), |key| scene::known(g.base, key))
+        });
         let now_fp = guard("first person hotkey", hotkey::down);
         if now_fp && !fp {
             toggles::toggle(toggles::FIRST_PERSON);
@@ -204,7 +283,11 @@ fn run() {
         let dev = log::dev();
         let (n5, n11) = (dev && pressed(VK_F5), dev && pressed(VK_F11));
         if n11 && !f11 {
-            if pressed(VK_CONTROL) { props::remove_last() } else { props::spawn(&g) }
+            if pressed(VK_CONTROL) {
+                props::remove_last()
+            } else {
+                props::spawn(&g)
+            }
         }
         f11 = n11;
         let n12 = dev && pressed(VK_F12);
