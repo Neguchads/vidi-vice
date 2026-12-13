@@ -2,7 +2,7 @@
 
 ## Estado real
 
-- **Implementado e compilado (PR #5, branch `fix/bodyguard-ped-spawn`, ainda não mergeado):** diagnóstico de spawn com motivo (`create_detailed`), dump de tipos de tarefa via `warn!`, pool de peds correto em `peds_near`, row 8 = `Go to last saved position`, `vehicle-names.txt` (340 nomes) nos dois data dirs, seletor de entrada do menu (`core/src/input.rs`, row 240) e gaps portados em `core/src/gaps.rs` (rows 241-270, `SECTIONS` com 40 entradas, submenus `Player status` e `Coordinates`). Testes: base 116+2, skills 118+2, experiments 140+2; build release OK; DLL instalada SHA256 `E60FDFF59730967D0ABADAC03BF3C44C4B640E43D8C890196E65D2A78E374107`; 5 traduções copiadas para os dois data dirs.
+- **Implementado e compilado (PR #5, branch `fix/bodyguard-ped-spawn`, ainda não mergeado):** diagnóstico de spawn com motivo (`create_detailed`), dump de tipos de tarefa via `warn!`, pool de peds correto em `peds_near`, row 8 = `Go to last saved position`, `vehicle-names.txt` (340 nomes) nos dois data dirs, seletor de entrada do menu (`core/src/input.rs`, row 240) e gaps portados em `core/src/gaps.rs` (rows 241-270, `SECTIONS` com 40 entradas, submenus `Player status` e `Coordinates`). Testes: base 116+2, skills 118+2, experiments 140+2; build release OK; DLL instalada SHA256 `93D06FFC195C22127D50881476B90D34886C1CD088504122FC8F5DAFEEA8D8A6`; 5 traduções copiadas para os dois data dirs.
 - **Portado do Kerosene/chiev-vi:** emotes (mãos para cima, encolher, queda livre, parar), suicídio com dupla pressão, ghost, sem gravidade, limpar sangue, apagar fogo, status do player (vida, armadura, move rate, precisão), 6 estrelas travadas, desativar procurado, hop e pulo grande, sem chave (trava + bits do imobilizador, re-check), desfazer teleporte, coordenadas X/Y/Z + ir, revelar mapa (grid FOW incremental de 420.009 pontos), velocidade do jogo, chuva, vento (força e direção). O que o jogo reseta por frame é reaplicado em `gaps::tick`; todo teleporte chama `gaps::remember`.
 - **Implementado e compilado:** ações assíncronas, reset de emergência teclado/controle, 340 veículos, 863 peds, 1.424 animações por cenário, 4 idiomas (+ pt-BR no PR #4), logger/crash log e autopilot com anti-stuck.
 - **Testado localmente:**
@@ -11,7 +11,7 @@
   - Experiments: 140 testes core + 2 loader.
   - Build release passou.
   - 340 veículos, 863 peds, 1.424 animações e 340 nomes de veículo (`vehicle-names.txt`) gerados e instalados nos dois data dirs.
-  - Core final SHA256 `E60FDFF59730967D0ABADAC03BF3C44C4B640E43D8C890196E65D2A78E374107`.
+  - Core final SHA256 `93D06FFC195C22127D50881476B90D34886C1CD088504122FC8F5DAFEEA8D8A6`.
 - **Testado ao vivo pelo usuário:** o menu e os recursos foram confirmados como instalados, mas a conversa não registra logs ou um checklist final verificável por cada bug. Portanto, não declarar que spawn, Give weapons, tunagem, animações e autopilot passaram em runtime sem evidência.
 
 ## Falta
