@@ -83,3 +83,9 @@
 - **Decision:** Extend the `gaps.rs` row range instead of scattering the new player, clock, vehicle and nearby-person actions across `menu.rs`. Persist only reversible state (opacity, drunk, sweat, collision, clock-follow, headlight level and vehicle gravity); reapply effects that the game clears from `gaps::tick`.
 - **Why:** The menu has one routing surface for labels, sliders, help, actions and translations. Centralizing new state avoids mismatched row handling; keeping each effect reversible lets reset/unload return the player and current vehicle to normal.
 - **Reversal:** Split `gaps.rs` by feature area only if later parity work makes the single module hard to maintain; keep the same menu-facing routing contract.
+
+## 15. Inspect Script Task Types Only on a Script Thread
+
+- **Decision:** `scriptspawn::run_task` and `run_tasks` dispatch task-availability checks, task-type diagnostics, and polling through `scriptthread::call_in`; worker threads must not read the script program from thread-local state.
+- **Why:** The spawn log showed a false “no script program is open” result because menu actions run on a worker thread, not a game script thread. Checking in the correct context allows ped and bodyguard creation to reach the registered task.
+- **Reversal:** Use a thread-independent task registry only if the runtime exposes one with equivalent validity guarantees.

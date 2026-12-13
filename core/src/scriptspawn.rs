@@ -141,16 +141,19 @@ fn create(g: &Game, cell0: impl FnOnce() -> u64 + Send + 'static, pos: [f32; 3],
     })
 }
 
+fn any_script_thread() -> bool {
+    true
+}
+
 pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOnce(u32) -> Vec<u64> + Send + 'static) -> Option<([u64; 2], u64)> {
     let base = g.base;
     BASE.store(base, std::sync::atomic::Ordering::Relaxed);
     let epoch = CANCEL.load(std::sync::atomic::Ordering::SeqCst);
-    if !want() {
-        dump_types(ty);
-       crate::warn!("scriptspawn: no task type {ty:x} in this script program");
-        return None;
-    }
-    let started = st::call_in(0, want, Duration::from_secs(2), move || {
+    let started = st::call_in(0, any_script_thread, Duration::from_secs(2), move || {
+        if !want() {
+            dump_types(ty);
+            return Err("no such task type in this script program");
+        }
         let token = token_for(ty);
         if token == 0 {
             return Err("no such task type in this script program");
@@ -171,20 +174,19 @@ pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOn
     let (holder, thread) = match started {
         Some((Ok(h), t)) => (h, t),
         Some((Err(e), _)) => { crate::warn!("scriptspawn: {e}"); return None }
-        None => { crate::warn!("scriptspawn: no script thread with task type {ty:x} ran the call"); return None }
+        None => { crate::warn!("scriptspawn: no script thread ran the create call"); return None }
     };
     let t0 = std::time::Instant::now();
     let mut misses = 0;
     while t0.elapsed() < LIMIT {
         if CANCEL.load(std::sync::atomic::Ordering::SeqCst) != epoch {
-           crate::warn!("scriptspawn: {id:x} cancelled");
+            crate::warn!("scriptspawn: {id:x} cancelled");
             return None;
         }
-        if !want() {
-           crate::warn!("scriptspawn: task type {ty:x} is gone; {id:x} abandoned");
-            return None;
-        }
-        let done = st::call_in(thread, want, POLL, move || {
+        let done = st::call_in(thread, any_script_thread, POLL, move || {
+            if !want() {
+                return Some(Err("task type is gone"));
+            }
             let at = resolve(holder[0] as u32);
             let q = crate::mem::read_bytes(at, 0x40)?;
             LAST.store(u64::from(q[0x12]) | (at << 8), std::sync::atomic::Ordering::Relaxed);
@@ -196,18 +198,18 @@ pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOn
             unsafe { unpin(h.as_mut_ptr()) };
             let err = u64::from_le_bytes(q[0x20..0x28].try_into().unwrap());
             let e = [u64::from_le_bytes(q[0x28..0x30].try_into().unwrap()), u64::from_le_bytes(q[0x30..0x38].try_into().unwrap())];
-            Some(if err != 0 { None } else { Some(e) })
+            Some(if err != 0 { Err("the game refused the task") } else { Ok(e) })
         })
         .and_then(|(r, _)| r);
-        if let Some(r) = done {
-            if r.is_none() {
-               crate::warn!("scriptspawn: the game refused the task ({id:x})");
-            }
-            return r.map(|h| (h, thread));
+        if let Some(result) = done {
+            return match result {
+                Ok(handle) => Some((handle, thread)),
+                Err(reason) => { crate::warn!("scriptspawn: {reason} ({id:x})"); None }
+            };
         }
         match done_is_miss(&mut misses) {
             true => {
-               crate::warn!("scriptspawn: no script thread answered for {id:x}; giving up");
+                crate::warn!("scriptspawn: no script thread answered for {id:x}; giving up");
                 return None;
             }
             false => {}
@@ -217,7 +219,7 @@ pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOn
         }
     }
     let l = LAST.load(std::sync::atomic::Ordering::Relaxed);
-   crate::warn!("scriptspawn: {id:x} not done in time (task {:#x} status {})", l >> 8, l & 0xff);
+    crate::warn!("scriptspawn: {id:x} not done in time (task {:#x} status {})", l >> 8, l & 0xff);
     None
 }
 
@@ -295,14 +297,13 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
     BASE.store(base, std::sync::atomic::Ordering::Relaxed);
     let n = cells.len();
     let epoch = CANCEL.load(std::sync::atomic::Ordering::SeqCst);
-    if !want() {
-        dump_types(ty);
-       crate::warn!("scriptspawn: no task type {ty:x} in this script program");
-        return (vec![None; n], 0);
-    }
-    let started = st::call_in(0, want, Duration::from_secs(2), move || {
+    let started = st::call_in(0, any_script_thread, Duration::from_secs(2), move || {
+        if !want() {
+            dump_types(ty);
+            return Err("no such task type in this script program");
+        }
         let token = token_for(ty);
-        cells
+        let holders = cells
             .into_iter()
             .map(|c| {
                 if token == 0 {
@@ -315,11 +316,19 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
                 unsafe { pin(holder.as_mut_ptr(), task) };
                 (holder[0] as u32 != 0).then_some(holder)
             })
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>();
+        Ok(holders)
     });
-    let Some((holders, thread)) = started else {
-       crate::warn!("scriptspawn: no script thread with task type {ty:x} ran the calls");
-        return (vec![None; n], 0);
+    let (holders, thread) = match started {
+        Some((Ok(holders), thread)) => (holders, thread),
+        Some((Err(e), _)) => {
+            crate::warn!("scriptspawn: {e}");
+            return (vec![None; n], 0);
+        }
+        None => {
+            crate::warn!("scriptspawn: no script thread ran the create calls");
+            return (vec![None; n], 0);
+        }
     };
     let mut out: Vec<Option<Option<[u64; 2]>>> = holders.iter().map(|h| if h.is_some() { None } else { Some(None) }).collect();
     let t0 = std::time::Instant::now();
@@ -330,15 +339,15 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
             break;
         }
         if CANCEL.load(std::sync::atomic::Ordering::SeqCst) != epoch {
-           crate::warn!("scriptspawn: {id:x} cancelled");
+            crate::warn!("scriptspawn: {id:x} cancelled");
             break;
         }
-        if !want() {
-           crate::warn!("scriptspawn: task type {ty:x} is gone; {id:x} abandoned");
-            break;
-        }
-        let done = st::call_in(thread, want, POLL, move || {
-            open.into_iter()
+        let done = st::call_in(thread, any_script_thread, POLL, move || {
+            if !want() {
+                return Err("task type is gone");
+            }
+            Ok(open
+                .into_iter()
                 .filter_map(|(i, holder)| {
                     let q = crate::mem::read_bytes(resolve(holder[0] as u32), 0x40)?;
                     if q[0x12] != 5 {
@@ -351,18 +360,22 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
                     let e = [u64::from_le_bytes(q[0x28..0x30].try_into().unwrap()), u64::from_le_bytes(q[0x30..0x38].try_into().unwrap())];
                     Some((i, (err == 0).then_some(e)))
                 })
-                .collect::<Vec<_>>()
+                .collect::<Vec<_>>())
         });
         match done {
-            Some((d, _)) => {
+            Some((Ok(d), _)) => {
                 misses = 0;
                 for (i, r) in d {
                     out[i] = Some(r);
                 }
             }
+            Some((Err(e), _)) => {
+                crate::warn!("scriptspawn: {e}; {id:x} abandoned");
+                break;
+            }
             None => {
                 if done_is_miss(&mut misses) {
-                   crate::warn!("scriptspawn: no script thread answered for {id:x}; giving up");
+                    crate::warn!("scriptspawn: no script thread answered for {id:x}; giving up");
                     break;
                 }
             }

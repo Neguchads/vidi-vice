@@ -228,11 +228,6 @@ fn create(g: &Game, model: u64, at: [f32; 3], heading: f32, setup: fn([u64; 2], 
 }
 
 fn create_detailed(g: &Game, model: u64, at: [f32; 3], heading: f32, setup: fn([u64; 2], [u64; 2])) -> Result<([u64; 2], u64), String> {
-    if !has_ped_task() {
-        crate::scriptspawn::diagnose(PED_TASK);
-       crate::warn!("people: the ped spawn task is not in this script program");
-        return Err(tr("Ped spawn task unavailable").to_string());
-    }
     let v = crate::scriptthread::v3(at);
     let Some((ped, thread)) = crate::scriptspawn::run_task(g, has_ped_task, PED_TASK, CREATE_PED, move |token| {
         vec![model, v[0], v[1], f(heading), 0, 1, 0, 0, 0, 1, 0, 0, u64::from(token)]
@@ -240,7 +235,7 @@ fn create_detailed(g: &Game, model: u64, at: [f32; 3], heading: f32, setup: fn([
         return Err(tr("Ped spawn failed").to_string());
     };
     if ped[0] == 0 {
-       crate::warn!("people: no ped from model {model:016x}");
+        crate::warn!("people: no ped from model {model:016x}");
         return Err(tr("Game returned no ped").to_string());
     }
     crate::scriptthread::call_in(thread, has_ped_task, std::time::Duration::from_secs(5), move || {
