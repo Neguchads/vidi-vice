@@ -363,7 +363,7 @@ pub(crate) const SECTIONS: [(&str, &str, &[usize]); 38] = [
     ("People", "Spawn people and enemies, copy someone, saved people, bodyguards, nearby", &[64, 45, 46, 44, 88, 89, 63, 47, 66, 48, 61, 54]),
     ("World", "ESP, enemy map blips, weather, time, slow motion, traffic and people, riot, anyone can die, spawn props", &[55, 56, TOGGLE + 47, 41, TOGGLE + 22, 31, TOGGLE + 15, TOGGLE + 14, SUB + 21, SUB + 22, TOGGLE + 40, TOGGLE + 41]),
     ("Police", "Wanted level, heat, suspect stars", &[23, 24, 87, 25, TOGGLE + 9, TOGGLE + 17, 52, TOGGLE + 26]),
-    ("Teleport", "Waypoint, mission objective, nuke, forward, up, 10 saved positions", &[9, 53, 74, 5, 6, 7]),
+    ("Teleport", "Waypoint, mission objective, nuke, forward, up, 10 saved positions", &[9, 53, 74, 5, 6, 7, 8]),
     ("Money & Jason & Lucia", "Money; relationship status; Jason's and Lucia's criminal profile", &[SUB + 23, 50, 65, 79]),
     ("Story", "Skip checkpoint, auto-skip on fail, skip cutscenes", &[62, TOGGLE + 28, TOGGLE + 27]),
     ("Camera & GUI", "First person, free camera, hide HUD, see-through me, no black bars, vignette off or a colour", &[TOGGLE + 29, TOGGLE + 35, TOGGLE + 36, TOGGLE + 33, TOGGLE + 42, TOGGLE + 43]),
@@ -427,7 +427,7 @@ fn var_group(v: &(String, u32, bool)) -> &'static str {
 }
 
 const ROOT: [&str; 100] = [
-    "Props", "Buildings", "Spawn a vehicle", "Bring nearest vehicle", "Remove last spawn", "50 m forward", "20 m up", "Saved positions", "(retired: Go to saved position)", "To map waypoint", "Get in last spawned vehicle", "Remove spawned vehicles", "Dirt colour", "Give cash (fill wallet)", "Paint (next colour)", "Paint finish (next)", "Respawn as next variant", "Respawn with next upgrade", "Unique look (next)", "Randomize looks", "Copy an owned car to a free garage", "Remove an owned car", "Make this vehicle mine", "Clear wanted level and heat", "Wanted level +1", "Never wanted",
+    "Props", "Buildings", "Spawn a vehicle", "Bring nearest vehicle", "Remove last spawn", "50 m forward", "20 m up", "Saved positions", "Go to last saved position", "To map waypoint", "Get in last spawned vehicle", "Remove spawned vehicles", "Dirt colour", "Give cash (fill wallet)", "Paint (next colour)", "Paint finish (next)", "Respawn as next variant", "Respawn with next upgrade", "Unique look (next)", "Randomize looks", "Copy an owned car to a free garage", "Remove an owned car", "Make this vehicle mine", "Clear wanted level and heat", "Wanted level +1", "Never wanted",
     "Invincible (god mode)", "Infinite ammo", "Infinite stamina", "Heal", "Fix vehicle", "Time of day",
     "Remove tracker", "Max out upgrades", "Call a vehicle from a garage", "Fill the bank",
     "Flip upright", "Boost forward", "Refuel", "Make vehicle filthy",
@@ -1876,6 +1876,10 @@ fn activate(g: &Game, m: &mut Menu, row: Row, right: bool) -> Option<Box<dyn FnO
             m.sel.push(0);
             rebuild(m);
         }
+        Row::Action(8) => {
+            let g = *g;
+            job = Some(Box::new(move || crate::positions::go_last(&g)));
+        }
         Row::Slot(k) => {
             let g = *g;
             job = Some(Box::new(move || crate::positions::activate(&g, k, right)));
@@ -2063,6 +2067,7 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
             27 => "Spare ammo never runs out; you still reload",
             t @ TOGGLE.. => ["The clip never runs dry", "Never fall over", "Falls do not hurt", "Focus meter always full", "Explosions do not hurt you", "People walking around: Left / Right", "Moving cars: Left / Right; parked cars stay", "Nitrous never runs out", "Retired", "The police leave you alone", "Bullets explode", "The car you drive takes no damage", "Repairs the car you drive every second", "Keeps the car you drive spotless", "Everything moves in slow motion", "The clock stops", "Health comes back quickly", "Nobody reacts to you", "Hits, bumps and blasts do not knock you over", "Bullets do not hurt you", "Fire does not hurt you", "The tank of the car you drive stays full", "Clear sky, held", "Fly through anything: WASD or left stick, Space or A up, Ctrl or X down, Shift or L3 faster", "Weapons out where the game holsters them", "Retired: Reputation > Relationship status", "Keeps the suspect stars you have now", "Holds skip while a cutscene plays", "Presses Skip on the mission failed screen (offered from the third fail)", "First-person camera, on foot and in cars", "Cash on hand has no $20,000 cap", "Your speed in km/h and mph while you drive (menu closed)", "Sprint up to half again as fast", "You turn half see-through", "Drivers around you drive fast and hard", "Fly the camera: mouse or right stick turns, WASD or left stick, Space or A up, Ctrl or X down, Shift or L3 faster", "No HUD on screen", "Bullets set people on fire (the game's own cheat)", "Your punches and kicks send people flying", "Real flight: WASD or left stick along the camera, Space or A up, Ctrl or X down, Shift or L3 faster; no key hovers", "People within 40 m arm up and fight each other; off calms them", "Story characters around you can be killed (missions may break); off protects them again", "", "", "Every ammo type refilled to the maximum every second", "", "", "Red blips on the minimap and map for people fighting you, within 200 m; gone when they die or calm down", "Driving focus never runs out: its timer is held while you use it"].get(t - TOGGLE).copied().unwrap_or(""),
             2 => "Pick any vehicle by name",
+            8 => "Teleports you to the position saved last; Saved positions has 10 slots, Right on a slot saves there, Enter goes there",
             10 => "Sit in the vehicle you spawned last",
             3 => "Brings the closest car to you",
             22 => "The car you sit in becomes your active car",
@@ -3100,6 +3105,13 @@ mod tests {
         let people = SECTIONS.iter().find(|section| section.0 == "People").expect("People section exists");
         assert!(people.2.contains(&47));
         assert_eq!(crate::lang::english(|| row_label(&MENU.lock().unwrap(), &Row::Action(47))), "Spawn bodyguards: soldier");
+    }
+
+    #[test]
+    fn go_to_last_saved_position_is_in_the_teleport_section() {
+        let tp = SECTIONS.iter().find(|section| section.0 == "Teleport").expect("Teleport section exists");
+        assert!(tp.2.contains(&7) && tp.2.contains(&8));
+        assert_eq!(crate::lang::english(|| row_label(&MENU.lock().unwrap(), &Row::Action(8))), "Go to last saved position");
     }
 
     #[test]

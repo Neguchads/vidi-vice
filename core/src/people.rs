@@ -151,12 +151,34 @@ fn spot(p: [f32; 3], i: usize) -> ([f32; 2], f32) {
 
 pub(crate) fn peds_near(g: &Game, me: u64, p: [f32; 3], r: f32) -> Vec<u64> {
     let ptr = |a: u64| read::<u64>(a).filter(|&v| crate::mem::ptr_ok(v)).unwrap_or(0);
-    let pool = ptr(g.base + g.build.offsets.entity_pools + 3 * 8);
-    let (storage, elem, n, flags, occ) = (ptr(pool), u64::from(read::<u32>(pool + 8).unwrap_or(0)), read::<u32>(pool + 0xc).unwrap_or(0), ptr(pool + 0x28), read::<u32>(pool + 0x30).unwrap_or(0));
-    (0..u64::from(n.min(4096)))
-        .filter(|i| read::<u32>(flags + i * 4).unwrap_or(0) & occ == occ && occ != 0)
+    let o = &g.build.offsets;
+    // The ped pool is whichever of the known pool globals holds the player's
+    // own ped: entity_pools[3] and ped_pool are tried by player_ped in this
+    // order, and only one of them contains `me`, so this picks the right one
+    // instead of assuming a fixed index.
+    let header = [o.entity_pools + 3 * 8, o.ped_pool].into_iter().find_map(|rva| {
+        let pool = ptr(g.base + rva);
+        if pool == 0 {
+            return None;
+        }
+        let (storage, elem, n, flags, occ) = (ptr(pool), u64::from(read::<u32>(pool + 8).unwrap_or(0)), read::<u32>(pool + 0xc).unwrap_or(0), ptr(pool + 0x28), read::<u32>(pool + 0x30).unwrap_or(0));
+        if storage == 0 || flags == 0 || occ == 0 || !(1..=0x4_0000).contains(&elem) {
+            return None;
+        }
+        let n = n.min(4096);
+        if !(storage..storage + u64::from(n) * elem).contains(&me) {
+            return None;
+        }
+        Some((storage, elem, n, flags, occ))
+    });
+    let Some((storage, elem, n, flags, occ)) = header else {
+       crate::warn!("people: no entity pool holds the player ped {me:#x}; nearby people stay empty");
+        return Vec::new();
+    };
+    (0..u64::from(n))
+        .filter(|i| read::<u32>(flags + i * 4).unwrap_or(0) & occ == occ)
         .map(|i| storage + i * elem)
-        .filter(|&e| e != me && crate::game::world_position(e).is_some_and(|q| (q[0] - p[0]).hypot(q[1] - p[1]) < r))
+        .filter(|&e| e != me && read::<u8>(e + 0x30).is_some_and(|t| t == crate::game::ENTITY_TYPE_PED) && crate::game::world_position(e).is_some_and(|q| (q[0] - p[0]).hypot(q[1] - p[1]) < r))
         .collect()
 }
 
@@ -207,7 +229,8 @@ fn create(g: &Game, model: u64, at: [f32; 3], heading: f32, setup: fn([u64; 2], 
 
 fn create_detailed(g: &Game, model: u64, at: [f32; 3], heading: f32, setup: fn([u64; 2], [u64; 2])) -> Result<([u64; 2], u64), String> {
     if !has_ped_task() {
-        log!("people: the ped spawn task is not in this script program");
+        crate::scriptspawn::diagnose(PED_TASK);
+       crate::warn!("people: the ped spawn task is not in this script program");
         return Err(tr("Ped spawn task unavailable").to_string());
     }
     let v = crate::scriptthread::v3(at);
@@ -217,7 +240,7 @@ fn create_detailed(g: &Game, model: u64, at: [f32; 3], heading: f32, setup: fn([
         return Err(tr("Ped spawn failed").to_string());
     };
     if ped[0] == 0 {
-        log!("people: no ped from model {model:016x}");
+       crate::warn!("people: no ped from model {model:016x}");
         return Err(tr("Game returned no ped").to_string());
     }
     crate::scriptthread::call_in(thread, has_ped_task, std::time::Duration::from_secs(5), move || {
@@ -239,11 +262,9 @@ pub fn spawn(g: &Game) -> String {
         Ok(m) => m,
         Err(e) => return e,
     };
-    let mut n = COUNTS[COUNT.load(Ordering::Relaxed) % COUNTS.len()];
-    let capped = is_story(g, model) && n > STORY_MAX;
-    if capped {
-        n = STORY_MAX;
-    }
+    let asked = COUNTS[COUNT.load(Ordering::Relaxed) % COUNTS.len()];
+    let capped = is_story(g, model) && asked > STORY_MAX;
+    let n = if capped { STORY_MAX } else { asked };
     let mut made = 0;
     let mut first_failure = None;
     for i in 0..n {
@@ -271,7 +292,7 @@ pub fn spawn(g: &Game) -> String {
     }
     if made < n {
         let reason = first_failure.unwrap_or_else(|| tr("Ped spawn failed").to_string());
-        return spawn_failure_status(made, n, &name, &reason);
+        return spawn_failure_status(made, asked, &name, &reason);
     }
     if capped {
         format!("spawned {made}/{n} {name} (story characters: {STORY_MAX} at a time, they are heavy)")
@@ -545,7 +566,10 @@ pub fn enemy(g: &Game, ahead: f32) -> String {
     let fw = read::<[f32; 2]>(me + 0x50).unwrap_or([0.0, 1.0]);
     let (x, y) = (p[0] + fw[0] * ahead, p[1] + fw[1] * ahead);
     let z = crate::spawn::ground_z(g, x, y, p[2] + 3.0).map_or(p[2], |z| z + 1.0);
-    let Some((ped, thread)) = create(g, model, [x, y, z], 0.0, hostile) else { return "no enemy".into() };
+    let (ped, thread) = match create_detailed(g, model, [x, y, z], 0.0, hostile) {
+        Ok(v) => v,
+        Err(reason) => return format!("no enemy: {reason}"),
+    };
     loadout(g, ped, "lo_mission_default_assault");
     let st = crate::scriptthread::call_in(thread, has_ped_task, std::time::Duration::from_secs(5), move || {
         let me = native(PLAYER_PED_ID, &[]).map_or([0, 0], |r| [r[0], r[1]]);
@@ -577,22 +601,33 @@ pub fn spawn_enemies(g: &Game) -> String {
     let n = if is_story(g, model) { n.min(STORY_MAX) } else { n };
     let turn = (crate::spawn::random() % 360) as f32;
     let mut peds = Vec::new();
+    let mut first_failure = None;
     for i in 0..n {
         let a = (turn + i as f32 * 360.0 / n as f32).to_radians();
         let r = ENEMY_RANGE + (crate::spawn::random() % 9) as f32 - 4.0;
         let (x, y) = (p[0] + r * a.cos(), p[1] + r * a.sin());
         let z = crate::spawn::ground_z(g, x, y, p[2] + 10.0).map_or(p[2], |z| z + 1.0);
         let heading = (p[1] - y).atan2(p[0] - x).to_degrees() - 90.0;
-        let Some((ped, thread)) = create(g, model, [x, y, z], heading, hostile) else { continue };
-        if peds.is_empty() && crate::scriptthread::call(move || native(IS_PED_A_COP, &ped).is_some_and(|r| r[0] & 0xff != 0)) == Some(true) {
-            delete(ped);
-            let Some(k) = nearby_model(g, me, p) else { return format!("{name} is law (won't attack) and nobody around to copy") };
-            (model, name) = (k, "a local (law won't attack)".into());
-            let Some(made) = create(g, model, [x, y, z], heading, hostile) else { continue };
-            peds.push((made.0, made.1, i));
-            continue;
+        match create_detailed(g, model, [x, y, z], heading, hostile) {
+            Err(reason) => {
+                first_failure.get_or_insert(reason);
+            }
+            Ok((ped, thread)) => {
+                if peds.is_empty() && crate::scriptthread::call(move || native(IS_PED_A_COP, &ped).is_some_and(|r| r[0] & 0xff != 0)) == Some(true) {
+                    delete(ped);
+                    let Some(k) = nearby_model(g, me, p) else { return format!("{name} is law (won't attack) and nobody around to copy") };
+                    (model, name) = (k, "a local (law won't attack)".into());
+                    match create_detailed(g, model, [x, y, z], heading, hostile) {
+                        Ok(made) => peds.push((made.0, made.1, i)),
+                        Err(reason) => {
+                            first_failure.get_or_insert(reason);
+                        }
+                    }
+                } else {
+                    peds.push((ped, thread, i));
+                }
+            }
         }
-        peds.push((ped, thread, i));
     }
     for &(ped, _, i) in &peds {
         loadout(g, ped, GUARD_LOADOUTS[i % GUARD_LOADOUTS.len()]);
@@ -612,6 +647,11 @@ pub fn spawn_enemies(g: &Game) -> String {
     for &(ped, thread, _) in &peds {
         crate::scriptthread::call_in(thread, has_ped_task, std::time::Duration::from_secs(5), move || let_go(ped));
         log!("people: enemy {name} {ped:x?}");
+    }
+    let made = peds.len();
+    if made < n {
+        let reason = first_failure.unwrap_or_else(|| tr("Ped spawn failed").to_string());
+        return spawn_failure_status(made, n, &format!("enemies ({name})"), &reason);
     }
     format!("{} of {n} enemies ({name}) ~{ENEMY_RANGE:.0} m away", peds.len())
 }
@@ -1160,7 +1200,10 @@ pub fn spawn_copy(g: &Game, model: u64, outfit: u32) -> String {
         native(SET_PED_KEEP_TASK, &[ped[0], ped[1], 1]);
         let_go(ped);
     };
-    let Some((ped, _)) = create(g, model, [x, y, z], heading, setup) else { return format!("{name}: spawn failed") };
+    let (ped, _) = match create_detailed(g, model, [x, y, z], heading, setup) {
+        Ok(v) => v,
+        Err(reason) => return format!("{name}: {reason}"),
+    };
     *LAST.lock().unwrap() = Some(ped);
     let dressed = outfit != 0 && crate::outfit::wear_hash(g, ped, outfit);
     log!("people: copy of {name} {ped:x?}, outfit {outfit:08x} {dressed}");

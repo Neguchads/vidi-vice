@@ -147,7 +147,7 @@ pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOn
     let epoch = CANCEL.load(std::sync::atomic::Ordering::SeqCst);
     if !want() {
         dump_types(ty);
-        log!("scriptspawn: no task type {ty:x} in this script program");
+       crate::warn!("scriptspawn: no task type {ty:x} in this script program");
         return None;
     }
     let started = st::call_in(0, want, Duration::from_secs(2), move || {
@@ -170,18 +170,18 @@ pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOn
     });
     let (holder, thread) = match started {
         Some((Ok(h), t)) => (h, t),
-        Some((Err(e), _)) => { log!("scriptspawn: {e}"); return None }
-        None => { log!("scriptspawn: no script thread with task type {ty:x} ran the call"); return None }
+        Some((Err(e), _)) => { crate::warn!("scriptspawn: {e}"); return None }
+        None => { crate::warn!("scriptspawn: no script thread with task type {ty:x} ran the call"); return None }
     };
     let t0 = std::time::Instant::now();
     let mut misses = 0;
     while t0.elapsed() < LIMIT {
         if CANCEL.load(std::sync::atomic::Ordering::SeqCst) != epoch {
-            log!("scriptspawn: {id:x} cancelled");
+           crate::warn!("scriptspawn: {id:x} cancelled");
             return None;
         }
         if !want() {
-            log!("scriptspawn: task type {ty:x} is gone; {id:x} abandoned");
+           crate::warn!("scriptspawn: task type {ty:x} is gone; {id:x} abandoned");
             return None;
         }
         let done = st::call_in(thread, want, POLL, move || {
@@ -201,13 +201,13 @@ pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOn
         .and_then(|(r, _)| r);
         if let Some(r) = done {
             if r.is_none() {
-                log!("scriptspawn: the game refused the task ({id:x})");
+               crate::warn!("scriptspawn: the game refused the task ({id:x})");
             }
             return r.map(|h| (h, thread));
         }
         match done_is_miss(&mut misses) {
             true => {
-                log!("scriptspawn: no script thread answered for {id:x}; giving up");
+               crate::warn!("scriptspawn: no script thread answered for {id:x}; giving up");
                 return None;
             }
             false => {}
@@ -217,17 +217,17 @@ pub fn run_task(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: impl FnOn
         }
     }
     let l = LAST.load(std::sync::atomic::Ordering::Relaxed);
-    log!("scriptspawn: {id:x} not done in time (task {:#x} status {})", l >> 8, l & 0xff);
+   crate::warn!("scriptspawn: {id:x} not done in time (task {:#x} status {})", l >> 8, l & 0xff);
     None
 }
 
 /// Where a task type keeps a readable name, if it keeps one: the record is a
-/// script function, so the first pointer that reads as text is a good guess.
+/// script function, so a pointer that reads as an identifier is a good guess.
 fn name_at(rec: u64) -> String {
-    for off in [0x18u64, 0x20, 0x08, 0x00, 0x28, 0x30] {
-        let Some(p) = read::<u64>(rec + off).filter(|&p| p >= 0x1_0000) else { continue };
+    for off in [0x18u64, 0x20, 0x28, 0x30] {
+        let Some(p) = read::<u64>(rec + off).filter(|&p| crate::mem::ptr_ok(p)) else { continue };
         let Some(b) = crate::mem::read_bytes(p, 64) else { continue };
-        let s: String = b.iter().take_while(|&&c| (0x20..0x7f).contains(&c)).map(|&c| c as char).collect();
+        let s: String = b.iter().take_while(|&&c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b':' | b'-')).map(|&c| c as char).collect();
         if s.len() >= 3 {
             return s;
         }
@@ -237,13 +237,16 @@ fn name_at(rec: u64) -> String {
 
 /// Lists the task types the script program registers, once per program. A task
 /// type the mod asks for and the game does not have is otherwise invisible in
-/// the log, and this list is what tells which one spawns people.
+/// the log, and this list is what tells which one spawns people. The lines go
+/// through `warn!`: a plain `log!` line is dropped outside a dev folder, and
+/// this dump is only asked for when something already failed.
 fn dump_types(ty: u64) {
     static DONE: std::sync::Mutex<Option<u64>> = std::sync::Mutex::new(None);
     let prog = program();
     if prog == 0 {
-        return log!("scriptspawn: no script program is open; the task types cannot be listed");
+        return crate::warn!("scriptspawn: no script program is open; the task types cannot be listed");
     }
+    let (Some(tab), Some(count)) = (read::<u64>(prog + 0x148), read::<u32>(prog + 0x144)) else { return };
     {
         let Ok(mut seen) = DONE.lock() else { return };
         if *seen == Some(prog) {
@@ -251,13 +254,16 @@ fn dump_types(ty: u64) {
         }
         *seen = Some(prog);
     }
-    let (Some(tab), Some(count)) = (read::<u64>(prog + 0x148), read::<u32>(prog + 0x144)) else { return };
+    let epoch = CANCEL.load(std::sync::atomic::Ordering::SeqCst);
     let (mut listed, mut total, mut have) = (0u32, 0u32, [false; 3]);
     let wanted = [VEHICLE_TASK, crate::people::PED_TASK, crate::people::INT_TASK];
     for i in 0..u64::from(count.min(64)) {
         let (Some(m), Some(first), Some(end)) = (read::<u64>(tab + i * 24), read::<u32>(tab + i * 24 + 16), read::<u32>(tab + i * 24 + 20)) else { continue };
         let Some(recs) = read::<u64>(m + 0x30) else { continue };
-        for k in first..end {
+        for k in first..first + end.saturating_sub(first).min(4096) {
+            if CANCEL.load(std::sync::atomic::Ordering::SeqCst) != epoch {
+                return crate::warn!("scriptspawn: task type listing cancelled");
+            }
             let rec = recs + u64::from(k - first) * 136;
             let Some(hash) = read::<u64>(rec + 0x10) else { continue };
             total += 1;
@@ -266,14 +272,22 @@ fn dump_types(ty: u64) {
             }
             if listed < 400 {
                 listed += 1;
-                log!("scriptspawn: type {k} {hash:016x} {}", name_at(rec));
+               crate::warn!("scriptspawn: type {k} {hash:016x} {}", name_at(rec));
             }
         }
     }
-    log!(
+   crate::warn!(
         "scriptspawn: {total} task type(s) in {prog:#x}, {listed} listed; vehicle {} person {} inventory {}; asked for {ty:016x}",
         have[0], have[1], have[2]
     );
+}
+
+/// Runs the task type listing for a caller that does not go through
+/// `run_task`, so the diagnosis also runs when the wanted type is missing
+/// before any task was started.
+pub fn diagnose(ty: u64) {
+    BASE.store(crate::scriptthread::game_base(), std::sync::atomic::Ordering::Relaxed);
+    dump_types(ty);
 }
 
 pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<dyn FnOnce(u32) -> Vec<u64> + Send>>) -> (Vec<Option<[u64; 2]>>, u64) {
@@ -283,7 +297,7 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
     let epoch = CANCEL.load(std::sync::atomic::Ordering::SeqCst);
     if !want() {
         dump_types(ty);
-        log!("scriptspawn: no task type {ty:x} in this script program");
+       crate::warn!("scriptspawn: no task type {ty:x} in this script program");
         return (vec![None; n], 0);
     }
     let started = st::call_in(0, want, Duration::from_secs(2), move || {
@@ -304,7 +318,7 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
             .collect::<Vec<_>>()
     });
     let Some((holders, thread)) = started else {
-        log!("scriptspawn: no script thread with task type {ty:x} ran the calls");
+       crate::warn!("scriptspawn: no script thread with task type {ty:x} ran the calls");
         return (vec![None; n], 0);
     };
     let mut out: Vec<Option<Option<[u64; 2]>>> = holders.iter().map(|h| if h.is_some() { None } else { Some(None) }).collect();
@@ -316,11 +330,11 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
             break;
         }
         if CANCEL.load(std::sync::atomic::Ordering::SeqCst) != epoch {
-            log!("scriptspawn: {id:x} cancelled");
+           crate::warn!("scriptspawn: {id:x} cancelled");
             break;
         }
         if !want() {
-            log!("scriptspawn: task type {ty:x} is gone; {id:x} abandoned");
+           crate::warn!("scriptspawn: task type {ty:x} is gone; {id:x} abandoned");
             break;
         }
         let done = st::call_in(thread, want, POLL, move || {
@@ -348,7 +362,7 @@ pub fn run_tasks(g: &Game, want: fn() -> bool, ty: u64, id: u64, cells: Vec<Box<
             }
             None => {
                 if done_is_miss(&mut misses) {
-                    log!("scriptspawn: no script thread answered for {id:x}; giving up");
+                   crate::warn!("scriptspawn: no script thread answered for {id:x}; giving up");
                     break;
                 }
             }
