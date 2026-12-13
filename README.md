@@ -76,7 +76,7 @@ We mapped every feature of [Lechefdev/chiev-vi](https://github.com/Lechefdev/chi
 | Player emotes, scenario animations, hop/jump, player-status editor, world controls | **Ported** in `core/src/gaps.rs` and the Animations section (see the PR #5 note below) |
 | Vehicle stunts, squad tactics, WCUT gameplay | Mapped in [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) |
 
-> **On PR #5 (built, pending a live in-game test):** menu input-device selection (Auto / keyboard-mouse / controller, with the open key always working on both), player stunts and emotes, a player-status editor (health, armour, move rate, accuracy), police rows (six stars held, disable wanted level), vehicle rows (hop, big jump, no key needed), undo last teleport and manual coordinates, and world rows (reveal map, game speed, rain, wind). Hash-checked against the game's native table; runtime behaviour still needs the user's in-game check.
+> **On PR #5 (installed locally, live test pending):** menu input-device selection; player status, stunts and emotes; wanted-level controls; teleport undo and coordinates; map reveal, game speed and weather; plus launch, opacity, drunk/sweat/water, collision, shockwave, clock, lightning, headlights, vehicle gravity, ammo controls, nearby-person commands and bodyguard orders. Remaining parity gaps are still being implemented; runtime behaviour needs an in-game check.
 
 ---
 

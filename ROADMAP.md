@@ -22,7 +22,9 @@ Master integration plan unifying **WorldSmith + Zyder Prone Edition**, **Chiev V
 
 ## In Progress
 
+- **Expanded gaps (2026-12-13):** rows 271-285 add player/world actions, nearby-person commands and bodyguard Follow/Hold orders. The implementation and all five translation files pass base, skills and experiments tests plus release build. Installed core SHA256 `ADFC39A29326F0F7752EC41B1216C0697267392E44552148D044DA9DD7C0CC55`; live test pending. Snow, siren, dash/side jump and catalog-dependent parity remain open.
 - **PR #5 (`fix/bodyguard-ped-spawn`, open, stacked on PR #4)**: spawn diagnosis with reason, `scriptspawn` task-type dump via `warn!`, correct ped pool for nearby people, row 8 = `Go to last saved position`, `vehicle-names.txt` (340 names) in both data dirs, plus the gap ports above. Not merged: waiting for live in-game test + `vidi-vice.log`.
+- **Remaining Kerosene/chiev parity:** continue implementing the unported features with runtime/catalog-safe designs, then validate each slice in the actual game before updating the installed build.
 - **PR #2 review and merge**: includes the autopilot feature plus install guide/scripts; run local tests and CI, then address review findings.
 - **Live in-game QA on build `1.0.2.1`** for Character Editor v1, Aggressive Autodrive, 340 vehicle spawns, 1,424 scenario animations, menu/weapon/tuning responsiveness and both emergency resets; the automated tests do not verify runtime hooks or visuals.
 - **Live log verification:** The final core is installed in `B:\Jogos\GTA6 Vodka\mods\`. Confirm post-install evidence in `data\worldsmith\vidi-vice.log` and `vidi-vice-crash.log`, including each observable action result. Native exceptions and GPU device removal remain host/runtime diagnostics.

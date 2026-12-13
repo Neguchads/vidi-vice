@@ -356,12 +356,12 @@ const SKILLS_ROWS: &[usize] = &PROGRESS_ROWS;
 const SKILLS_ROWS: &[usize] = &[];
 
 pub(crate) const SECTIONS: [(&str, &str, &[usize]); 40] = [
-    ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 12, 28, TOGGLE + 3, TOGGLE + 48, TOGGLE + 45, TOGGLE + 32, TOGGLE + 38, TOGGLE + 1, SUB + 26, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16, 245, 246, 247, 250, 251, SUB + 38]),
-    ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 13, TOGGLE + 24]),
+    ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 12, 28, TOGGLE + 3, TOGGLE + 48, TOGGLE + 45, TOGGLE + 32, TOGGLE + 38, TOGGLE + 1, SUB + 26, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16, 245, 246, 247, 250, 251, SUB + 38, 271, 272, 273, 274, 275, 276, 277]),
+    ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 13, TOGGLE + 24, 283, 284]),
     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 14, SUB + 15, SUB + 16, SUB + 17, 2, 10, 3, 40, 4, 11]),
     ("Character & body", CHARACTER_ABOUT, CHARACTER_ROWS),
-    ("People", "Spawn people and enemies, copy someone, saved people, bodyguards, nearby", &[64, 45, 46, 44, 88, 89, 63, 47, 66, 48, 61, 54]),
-    ("World", "ESP, enemy map blips, weather, time, slow motion, traffic and people, riot, anyone can die, spawn props", &[55, 56, TOGGLE + 47, 41, TOGGLE + 22, 31, TOGGLE + 15, TOGGLE + 14, SUB + 21, SUB + 22, TOGGLE + 40, TOGGLE + 41, 266, 267, 268, 269, 270]),
+    ("People", "Spawn people and enemies, copy someone, saved people, bodyguards, nearby", &[64, 45, 46, 44, 88, 89, 63, 47, 66, 48, 61, 54, 285]),
+    ("World", "ESP, enemy map blips, weather, time, slow motion, traffic and people, riot, anyone can die, spawn props", &[55, 56, TOGGLE + 47, 41, TOGGLE + 22, 31, TOGGLE + 15, TOGGLE + 14, SUB + 21, SUB + 22, TOGGLE + 40, TOGGLE + 41, 266, 267, 268, 269, 270, 278, 279, 280]),
     ("Police", "Wanted level, heat, suspect stars", &[23, 24, 87, 25, TOGGLE + 9, TOGGLE + 17, 52, TOGGLE + 26, 256, 257]),
     ("Teleport", "Waypoint, mission objective, nuke, forward, up, 10 saved positions", &[9, 53, 74, 5, 6, 7, 8, 261, SUB + 39]),
     ("Money & Jason & Lucia", "Money; relationship status; Jason's and Lucia's criminal profile", &[SUB + 23, 50, 65, 79]),
@@ -373,7 +373,7 @@ pub(crate) const SECTIONS: [(&str, &str, &[usize]); 40] = [
     ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72, 420, 421, 422, 423]),
     ("Vehicle tuning", "Repair, flip, max out, boost, refuel, fuel, invincible, auto-repair, nitrous", &[30, 36, 33, 37, 38, TOGGLE + 21, TOGGLE + 11, TOGGLE + 12, TOGGLE + 7]),
     ("Vehicle looks", "Clean or filthy, random looks, paint, finish, unique looks, variants, dirt colour", &[TOGGLE + 13, 39, 19, 14, 15, 18, 16, 17, 12]),
-    ("Controls", "Engine, lights, doors, hazard lights, speedometer, hop, jump, no key", &[67, 68, 69, 70, TOGGLE + 31, 258, 259, 260]),
+    ("Controls", "Engine, lights, doors, hazard lights, speedometer, hop, jump, no key", &[67, 68, 69, 70, TOGGLE + 31, 258, 259, 260, 281, 282]),
     ("Playable characters", "Play as Vicki, Mandy, or back to yourself", &[81, 82, 78]),
     ("Clothes", "Take off / put back; outfit next, remove piece, put piece back", &[60, 90, 57, 58, 59]),
     ("Body", "Chest and butt jiggle, muscle, weight, body type, apply", &[83, 84, 95, 94, 96, 97]),
@@ -810,7 +810,7 @@ fn row_label(m: &Menu, r: &Row) -> String {
             433 => format!("{}: {}", tr("Replay last animation"), crate::anim::last_label()),
             POPUPS_ROW => format!("{}: {}", tr("Pop-up messages"), if popups() { "on" } else { "off" }),
             240 => format!("{}: {}", tr("Menu input"), crate::input::label()),
-            k @ 241..=270 => crate::gaps::label(k),
+            k @ 241..=crate::gaps::LAST => crate::gaps::label(k),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
             41 => format!("{}: {}", tr(ROOT[41]), tr(crate::toggles::WEATHERS[crate::toggles::WEATHER.load(Ordering::Relaxed) as usize % crate::toggles::WEATHERS.len()].0)),
@@ -948,7 +948,7 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
     if i == 240 {
         return crate::input::step(true);
     }
-    if (241..=270).contains(&i) {
+    if (241..=crate::gaps::LAST).contains(&i) {
         return crate::gaps::dispatch(g, i);
     }
     if i == 98 {
@@ -1367,7 +1367,7 @@ fn slider(i: usize) -> Option<(Option<usize>, usize)> {
         422 => Some((Some(crate::car::ap_speed_index()), crate::car::AP_SPEEDS.len())),
         423 => Some((Some(crate::car::ap_driver_index()), crate::car::AP_DRIVERS.len())),
         240 => Some((Some(crate::input::choice()), crate::input::CHOICES.len())),
-        k @ 241..=270 => crate::gaps::slider(k),
+        k @ 241..=crate::gaps::LAST => crate::gaps::slider(k),
         _ => None,
     }
 }
@@ -1423,7 +1423,7 @@ fn slide_back(g: &Game, i: usize) -> String {
         422 => crate::car::step_ap_speed(false),
         423 => crate::car::step_ap_driver(false),
         240 => format!("{}: {}", tr("Menu input"), crate::input::step(false)),
-        k @ 241..=270 => crate::gaps::slide(g, k, false),
+        k @ 241..=crate::gaps::LAST => crate::gaps::slide(g, k, false),
         _ => String::new(),
     }
 }
@@ -1982,7 +1982,7 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
     match r {
         Row::Section(k) => SECTIONS[*k].1,
         Row::Action(i) => match *i {
-            k @ 240..=270 => crate::gaps::help(k),
+            k @ 240..=crate::gaps::LAST => crate::gaps::help(k),
             143 => "Left / Right: the game's own, off, or a black, red, pink, cyan or orange edge (saved)",
             145 => "Left / Right: how far time slows while Focus is active (saved); it can only slow more than the game does",
             200 => {
@@ -3199,9 +3199,10 @@ mod tests {
         v.extend(crate::car::AP_DRIVERS.iter().copied());
         v.extend(crate::gaps::TITLES);
         v.extend(crate::input::CHOICES);
+        v.extend(["Squad order"].into_iter().chain(crate::people::SQUAD_ORDERS));
         {
             let m = MENU.lock().unwrap();
-            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410, 420, 421, 422, 423, 430, 431, 432, 433]).chain(240..=270).map(Row::Action));
+            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410, 420, 421, 422, 423, 430, 431, 432, 433]).chain(240..=crate::gaps::LAST).map(Row::Action));
             for r in rows.chain([Row::Search, Row::Slot(0), Row::Saved(0), Row::Pick(0, 0), Row::Pick(0, 1)]) {
                 v.push(help_en(&m, &r));
             }

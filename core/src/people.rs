@@ -490,6 +490,41 @@ pub fn cycle_squad() -> String {
     squad_label()
 }
 
+pub const SQUAD_ORDERS: [&str; 2] = ["Follow me", "Hold position"];
+pub static SQUAD_ORDER: AtomicUsize = AtomicUsize::new(0);
+const TASK_GO_TO_ENTITY: u64 = 0x14F2_E77D_95F8_EDBA;
+
+pub fn squad_order_label() -> String {
+    format!("{}: {}", tr("Squad order"), tr(SQUAD_ORDERS[SQUAD_ORDER.load(Ordering::Relaxed) % SQUAD_ORDERS.len()]))
+}
+
+pub fn cycle_squad_order(g: &Game) -> String {
+    let guards = guards();
+    if guards.is_empty() {
+        return "spawn bodyguards first".into();
+    }
+    let Ok(me) = crate::game::player_ped(g) else { return "no player".into() };
+    let k = (SQUAD_ORDER.load(Ordering::Relaxed) + 1) % SQUAD_ORDERS.len();
+    SQUAD_ORDER.store(k, Ordering::Relaxed);
+    let base = g.base;
+    crate::scriptthread::call(move || {
+        let me = crate::scriptthread::handle_of(base, me);
+        for h in guards {
+            if h[0] == 0 {
+                continue;
+            }
+            native(CLEAR_PED_TASKS, &[h[0], h[1], 1, 0]);
+            if k == 0 {
+                native(TASK_GO_TO_ENTITY, &[h[0], h[1], me[0], me[1], u64::from(u32::MAX), f(1.0), f(2.0)]);
+            } else {
+                native(TASK_STAND_STILL, &[h[0], h[1], u64::from(u32::MAX)]);
+            }
+            native(SET_PED_KEEP_TASK, &[h[0], h[1], 1]);
+        }
+    });
+    squad_order_label()
+}
+
 pub fn bodyguards(g: &Game) -> String {
     let Ok(me) = crate::game::player_ped(g) else { return "no player".into() };
     let Some(p) = crate::game::world_position(me) else { return "no player".into() };
@@ -796,7 +831,23 @@ pub fn give_weapons(g: &Game) -> String {
     format!("{owned}/{} weapons, ammo full", WEAPONS.len())
 }
 
-pub const NEAR_ACTIONS: [&str; 8] = ["Freeze", "Invincible", "Flee", "Calm", "Angry", "Release", "Take clothes off", "Put clothes back"];
+pub const NEAR_ACTIONS: [&str; 15] = [
+    "Freeze",
+    "Invincible",
+    "Flee",
+    "Calm",
+    "Angry",
+    "Release",
+    "Hands up",
+    "Attack me",
+    "Handcuff",
+    "Release handcuffs",
+    "Surrender",
+    "Launch",
+    "Delete",
+    "Take clothes off",
+    "Put clothes back",
+];
 pub static NEAR_ACT: AtomicUsize = AtomicUsize::new(0);
 const NEAR_RADIUS: f32 = 30.0;
 const FREEZE_ENTITY_POSITION: u64 = 0x294E_68AB_8261_0485;
@@ -804,6 +855,11 @@ const SET_ENTITY_INVINCIBLE: u64 = 0x3BD9_0347_5A3C_78C9;
 const CLEAR_PED_TASKS: u64 = 0xE950_0D32_1E10_C3ED;
 const TASK_STAND_STILL: u64 = 0x126C_E6A6_6E64_1EC1;
 const TASK_FLEE_PED: u64 = 0x9202_8316_02BA_E8A5;
+const TASK_HANDS_UP: u64 = 0x8658_06EF_0D15_4CE6;
+const TASK_COWER: u64 = 0x716F_71EA_C14E_0161;
+const SET_ENABLE_HANDCUFFS: u64 = 0x2A9A_BD05_20E5_074A;
+const DELETE_ENTITY: u64 = 0x42E6_5B68_B32C_7387;
+const APPLY_FORCE_CENTRE: u64 = 0xACCB_24C8_CE25_8313;
 const SET_PED_KEEP_TASK: u64 = 0xF043_FD10_68E2_C789;
 const SET_BLOCKING_OF_NON_TEMPORARY_EVENTS: u64 = 0x9268_240B_6075_56B2;
 const SET_PED_RELATIONSHIP_GROUP_HASH: u64 = 0x7D62_226D_37F5_8B53;
@@ -812,6 +868,8 @@ const SET_PED_COMBAT_INFO: u64 = 0x6590_6998_C42C_E8FF;
 const TASK_COMBAT_PED: u64 = 0xF845_3B7B_0E99_1B7B;
 const IS_PED_DEAD_OR_DYING: u64 = 0x7736_AFC7_CCE8_2124;
 const IS_PED_HUMAN: u64 = 0x566D_8862_467F_F9E2;
+const IS_PED_A_PLAYER: u64 = 0x7393_4974_EDAC_B3CB;
+const IS_ENTITY_A_MISSION_ENTITY: u64 = 0xB24B_442E_EC7E_6F09;
 
 pub fn near_label() -> String {
     format!("{}: {}", tr("Nearby people"), tr(NEAR_ACTIONS[NEAR_ACT.load(Ordering::Relaxed) % NEAR_ACTIONS.len()]))
@@ -827,8 +885,8 @@ pub fn act_on_nearby(g: &Game) -> String {
     let Some(p) = crate::game::world_position(me) else { return "no player".into() };
     let peds = peds_near(g, me, p, NEAR_RADIUS);
     let (base, act) = (g.base, NEAR_ACT.load(Ordering::Relaxed) % NEAR_ACTIONS.len());
-    if act >= 6 {
-        return clothes_nearby(g, peds, act == 6);
+    if act >= 13 {
+        return clothes_nearby(g, peds, act == 13);
     }
     let n = crate::scriptthread::call(move || {
         let Some(r) = native(PLAYER_PED_ID, &[]) else { return 0 };
@@ -838,6 +896,9 @@ pub fn act_on_nearby(g: &Game) -> String {
             let ped = crate::scriptthread::handle_of(base, e);
             let yes = |id: u64, rest: &[u64]| native(id, &[&ped[..], rest].concat()).is_some_and(|r| r[0] & 0xff != 0);
             if ped[0] == 0 || !yes(DOES_ENTITY_EXIST, &[]) || yes(IS_PED_DEAD_OR_DYING, &[1]) || !yes(IS_PED_HUMAN, &[]) {
+                continue;
+            }
+            if act == 12 && (yes(IS_PED_A_PLAYER, &[]) || yes(IS_ENTITY_A_MISSION_ENTITY, &[])) {
                 continue;
             }
             let c = |id: u64, rest: &[u64]| {
@@ -865,6 +926,38 @@ pub fn act_on_nearby(g: &Game) -> String {
                     c(SET_PED_COMBAT_INFO, &[h("aggressive")]);
                     c(TASK_COMBAT_PED, &[me[0], me[1], 0, 0, 0xffff_ffff, 0]);
                     c(SET_PED_KEEP_TASK, &[1]);
+                }
+                6 => {
+                    c(CLEAR_PED_TASKS, &[1, 0]);
+                    c(TASK_HANDS_UP, &[10000, me[0], me[1], u64::from(u32::MAX), 0]);
+                    c(SET_PED_KEEP_TASK, &[1]);
+                }
+                7 => {
+                    c(CLEAR_PED_TASKS, &[1, 0]);
+                    c(SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, &[0]);
+                    c(TASK_COMBAT_PED, &[me[0], me[1], 0, 0, 0xffff_ffff, 0]);
+                    c(SET_PED_KEEP_TASK, &[1]);
+                }
+                8 => {
+                    c(CLEAR_PED_TASKS, &[1, 0]);
+                    c(SET_ENABLE_HANDCUFFS, &[1, 1]);
+                    c(TASK_HANDS_UP, &[10000, me[0], me[1], u64::from(u32::MAX), 0]);
+                    c(SET_PED_KEEP_TASK, &[1]);
+                }
+                9 => {
+                    c(CLEAR_PED_TASKS, &[1, 0]);
+                    c(SET_ENABLE_HANDCUFFS, &[0, 0]);
+                    c(SET_PED_KEEP_TASK, &[0]);
+                }
+                10 => {
+                    c(CLEAR_PED_TASKS, &[1, 0]);
+                    c(TASK_COWER, &[10000, me[0], me[1], 0]);
+                    c(SET_PED_KEEP_TASK, &[1]);
+                }
+                11 => c(APPLY_FORCE_CENTRE, &[1, 0, 0, f(12.0), 0, 0, 1, 0]),
+                12 => {
+                    c(SET_ENTITY_AS_MISSION_ENTITY, &[1, 1]);
+                    c(DELETE_ENTITY, &[]);
                 }
                 _ => {
                     c(FREEZE_ENTITY_POSITION, &[0]);

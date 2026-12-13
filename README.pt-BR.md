@@ -50,7 +50,7 @@ Acesse **Character & body -> Character editor** no menu (`F8`, ou segure `RB` e 
 
 Mapeamos todas as funções de [Lechefdev/chiev-vi](https://github.com/Lechefdev/chiev-vi) frente ao Vidi Vice em [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md).
 
-> **No PR #5 (compilado, falta o teste ao vivo no jogo):** seletor de entrada do menu (automático / teclado-mouse / controle, com a tecla de abrir sempre funcionando nos dois), emotes e ações do personagem, editor de status do player (vida, armadura, move rate, precisão), linhas de polícia (seis estrelas travadas, desativar procurado), de veículo (hop, pulo grande, sem chave) e de teleporte (desfazer último teleporte, coordenadas manuais), e de mundo (revelar mapa, velocidade do jogo, chuva, vento). Hashes conferidos na tabela nativa do jogo; o comportamento em jogo ainda depende do seu teste.
+> **No PR #5 (instalado localmente; teste ao vivo pendente):** seletor de entrada; status, emotes e acrobacias do personagem; procurado; desfazer teleporte e coordenadas; mapa, velocidade e clima; lançar para cima, opacidade, drunk/suor/água, colisão, shockwave, relógio, relâmpago, faróis, gravidade do veículo, munição, ações em pessoas próximas e ordens dos guarda-costas. As demais lacunas continuam em implementação; o comportamento depende do teste no jogo.
 
 ---
 
