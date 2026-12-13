@@ -2,7 +2,9 @@
 
 ## Current State
 
-- **Branch:** `fix/bodyguard-ped-spawn`, stacked on `feat/pt-br-full-translation` (PR #4, open against `development`).
+- **Branch:** `fix/bodyguard-ped-spawn`, stacked on `feat/pt-br-full-translation` (PR #4, open against `development`). PR #5 is open with commits `444c7fc`, `c92fad9` and the gap-port commit; local tests green (base 116+2, skills 118+2, experiments 140+2), `cargo build --release --locked` green, DLL installed in `B:\Jogos\GTA6 Vodka\mods\worldsmith\worldsmith_core.dll` (SHA256 `E60FDFF59730967D0ABADAC03BF3C44C4B640E43D8C890196E65D2A78E374107`). Not merged yet: needs a live in-game test.
+- **Gap ports done (2026-12-13, same branch):** (a) **Menu input device switch**: `core/src/input.rs` (mode Auto / Keyboard-mouse / Controller, `keyboard_nav()` / `pad_nav()`), row 240 in the `Menu` section, keyboard hook and `padmenu::run` gated, saved as `menu_input=`; F8 and `RB + D-pad left` still open/close in every mode. (b) Row 241-270 ported in `core/src/gaps.rs` (see the row map below) plus two appended sub-sections (`SECTIONS` is now 40 entries): index 38 `Player status` (health, armour, move rate, accuracy) linked as `SUB+38` from `Player`, index 39 `Coordinates` (X, Y, Z, Go) linked as `SUB+39` from `Teleport`. `gaps::tick` re-applies ghost, no gravity, move rate, no-key, six stars, locked wanted and the incremental map reveal; `gaps::remember` runs before every teleport (waypoint, saved slot, coordinates) so `Undo last teleport` goes back. Confirmed native hashes from chiev's nativedb (build `1794606036`): TASK_HANDS_UP `0x8658_06EF_0D15_4CE6`, TASK_COWER `0x716F_71EA_C14E_0161`, TASK_SKY_DIVE `0x1AC9_4F5F_9FE8_C930`, CLEAR_PED_TASKS `0xE950_0D32_1E10_C3ED`, SET_ENTITY_HEALTH `0x7420_54EA_53D8_9812`, SET_PED_MOVE_RATE_OVERRIDE `0x5AF5_C62E_F7A4_07F0`, SET_PED_ACCURACY `0xE2B6_2149_8510_47A3`, SET_PED_GRAVITY `0x4952_69F5_600B_B849`, CLEAR_PED_BLOOD_DAMAGE `0x5A5B_A7E8_701D_D98A`, STOP_FIRE_IN_RANGE `0x42BD_E8F7_24C7_0DB8`, APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS `0xACCB_24C8_CE25_8313`, SET_TIME_SCALE `0xAF7A_B7A9_697D_509F`, SET_RAIN `0xD97C_F029_E6C2_03FA`, SET_WIND_SPEED `0x23FB_5660_2FF3_D27D`, SET_WIND_DIRECTION `0xA0A8_2DD5_D52B_BF6E`, SET_MINIMAP_FOW_REVEAL_COORDINATE `0xA991_3491_8CCB_7BFD`, _SET_MINIMAP_FOW_SHOULD_UPDATE `0x0815_AC2C_9CD5_5EF4` (FOW hash `0x36548962`), _SET_DISABLE_PLAYER_WANTED_LEVEL `0xC6E0_04E4_798B_2EC7`, SET_MAX_WANTED_LEVEL `0x11DC_91E6_D75B_42D3`, SET_VEHICLE_DOORS_LOCKED `0xF8A2_AA26_6908_7595`, no-key immobilizers `0xE0EF_4FFB_6A7C_23C7` / `0xEF71_85CF_3B34_C7C6` (Kerosene `nokey.cpp`). Map reveal grid matches the other menu's extents (-10,500..3,800 x, -8,700..9,600 y, 25 m steps, 420,009 points, ~2,500 points per 50 ms tick). New strings are in `en`, `pt-BR`, `ru`, `tr`, `zh-CN`.
+  - Row map: 240 Menu input; 241 Hands up; 242 Cower; 243 Skydive; 244 Stop emote; 245 Suicide; 246 Ghost mode; 247 No gravity; 250 Clean blood; 251 Extinguish fire; 252 Health; 253 Armor; 254 Move rate; 255 Accuracy; 256 Six stars, locked; 257 Disable wanted level; 258 Hop; 259 Big jump; 260 No key needed; 261 Undo last teleport; 262-264 X/Y/Z; 265 Go to coordinates; 266 Reveal map; 267 Game speed; 268 Rain; 269 Wind speed; 270 Wind direction.
 - **Person & bodyguard spawn diagnosis (2026-12-13):** a failed spawn used to print only the count (`0/1 soldier`). `people::create_detailed` now returns the reason (`task unavailable`, `spawn failed`, `game returned no ped`), `spawn`/`bodyguards`/`spawn_enemies` print it with `spawn_failure_status`, the menu row is `Spawn bodyguards` (it creates; it never was a settings row), and `scriptspawn::dump_types` lists every script task type with its hash and best-effort name the first time a wanted type is missing. Failure-path lines go through `warn!` so they survive in a release log (plain `log!` drops them outside a dev folder).
 - **Nearby people & play as nearest (2026-12-13):** `peds_near` assumed `entity_pools[3]` is the ped pool; it now picks whichever known pool global (`entity_pools[3]`, `ped_pool`) actually contains the player ped and filters slots by entity type 3, so "nobody within 10 m" only appears when nobody is really there.
 - **Teleport (2026-12-13):** row 8 was a retired placeholder; it is now `Go to last saved position` (teleports to the slot saved last, or the highest filled slot). The 10-slot submenu is unchanged: Right on a slot saves, Enter goes.
@@ -32,10 +34,10 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
 ## What Is Verified vs. Pending
 
 - **Verified locally:**
-  - `cargo test --release --locked` (112 core passed, 2 ignored; 2 loader passed), including menu reset and animation parser tests.
-  - `cargo test --release --locked --features skills` (114 core passed, 2 ignored; 2 loader passed).
-  - `cargo test --release --locked --features experiments` (136 core passed, 2 ignored; 2 loader passed).
-  - `cargo build --release --locked`; final core SHA256 `76C388765EC7415435CD1729C0B1DD0404D172B2C497C03CAC4E3818B0249960`, installed in `B:\Jogos\GTA6 Vodka\mods\worldsmith\`.
+  - `cargo test --release --locked` (116 core passed, 2 ignored; 2 loader passed), including menu reset, gap rows, coordinate grid and reveal grid tests.
+  - `cargo test --release --locked --features skills` (118 core passed, 2 ignored; 2 loader passed).
+  - `cargo test --release --locked --features experiments` (140 core passed, 2 ignored; 2 loader passed).
+  - `cargo build --release --locked`; final core SHA256 `E60FDFF59730967D0ABADAC03BF3C44C4B640E43D8C890196E65D2A78E374107`, installed in `B:\Jogos\GTA6 Vodka\mods\worldsmith\`; the 5 translation files copied to `%LOCALAPPDATA%\worldsmith` and `B:\Jogos\GTA6 Vodka\data\worldsmith`.
   - `tools/make_spawn_data.py` produced 340 vehicles and 863 ped models.
   - `tools/make_anim_data.py` produced 1,424 scenario animations; data installed in both data dirs.
   - SVG XML well-formedness (11 SVGs), local link integrity, and Rule 3 compliance.
@@ -54,8 +56,8 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
 
 ## Next Steps
 
-1. Rebuild `target/release/worldsmith.dll` + `worldsmith_core.dll` (build already green) and reinstall into `B:\Jogos\GTA6 Vodka\mods\`.
-2. Test `worldsmith.dll` + `worldsmith_core.dll` in-game on build `1.0.2.1` (see [docs/INSTALL.md](docs/INSTALL.md)); run via `series-s.cmd` with Frame Generation off to isolate GPU crashes.
-3. Live-test `selftest.run`: drop `selftest.run` in `data\worldsmith\`, run the game, confirm `SELFTEST: PASS/FAIL/CONFLICT` lines in `vidi-vice.log`, and that `selftest.run` is deleted after the run.
-4. Verify autopilot: arrive at a waypoint (no reverse loop), then test Evade police and confirm the drive task is not reset every 1.5 s.
+1. Push the gap-port commit on `fix/bodyguard-ped-spawn` and update PR #5. Do not merge before live testing.
+2. Live-test in game (Series S, Frame Generation OFF, one change at a time): menu input (Auto / keyboard / controller), emotes, Player status sliders, Six stars, Hop, No key needed, Undo last teleport, Reveal map, Game speed, Rain/Wind; inspect `C:\Users\Desktop\AppData\Local\worldsmith\vidi-vice.log`.
+3. Live-test `Spawn bodyguards` / `Spawn person` and inspect `scriptspawn:` / `people:` log lines to diagnose the spawn failure.
+4. Live-test `selftest.run` and autopilot (arrival without reverse loop; Evade police without repeated task reset).
 5. Proceed sequentially through **Phase 1** (Character Editor v2: Stand Straight, Clothes Fit).

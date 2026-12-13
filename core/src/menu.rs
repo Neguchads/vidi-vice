@@ -165,7 +165,7 @@ unsafe extern "system" fn keyboard(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
 }
 
 unsafe fn keyboard_inner(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    if code == HC_ACTION as i32 && OPEN.load(Ordering::Relaxed) && crate::game_focused() {
+    if code == HC_ACTION as i32 && OPEN.load(Ordering::Relaxed) && crate::game_focused() && crate::input::keyboard_nav() {
         let k = unsafe { &*(lp as *const KBDLLHOOKSTRUCT) };
         let (vk, down, typing) = (k.vkCode as u16, wp == WM_KEYDOWN as usize || wp == WM_SYSKEYDOWN as usize, TYPING.load(Ordering::Relaxed));
         let alt = k.flags & LLKHF_ALTDOWN != 0;
@@ -355,25 +355,25 @@ const SKILLS_ROWS: &[usize] = &PROGRESS_ROWS;
 #[cfg(not(feature = "skills"))]
 const SKILLS_ROWS: &[usize] = &[];
 
-pub(crate) const SECTIONS: [(&str, &str, &[usize]); 38] = [
-    ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 12, 28, TOGGLE + 3, TOGGLE + 48, TOGGLE + 45, TOGGLE + 32, TOGGLE + 38, TOGGLE + 1, SUB + 26, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16]),
+pub(crate) const SECTIONS: [(&str, &str, &[usize]); 40] = [
+    ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 12, 28, TOGGLE + 3, TOGGLE + 48, TOGGLE + 45, TOGGLE + 32, TOGGLE + 38, TOGGLE + 1, SUB + 26, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16, 245, 246, 247, 250, 251, SUB + 38]),
     ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 13, TOGGLE + 24]),
     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 14, SUB + 15, SUB + 16, SUB + 17, 2, 10, 3, 40, 4, 11]),
     ("Character & body", CHARACTER_ABOUT, CHARACTER_ROWS),
     ("People", "Spawn people and enemies, copy someone, saved people, bodyguards, nearby", &[64, 45, 46, 44, 88, 89, 63, 47, 66, 48, 61, 54]),
-    ("World", "ESP, enemy map blips, weather, time, slow motion, traffic and people, riot, anyone can die, spawn props", &[55, 56, TOGGLE + 47, 41, TOGGLE + 22, 31, TOGGLE + 15, TOGGLE + 14, SUB + 21, SUB + 22, TOGGLE + 40, TOGGLE + 41]),
-    ("Police", "Wanted level, heat, suspect stars", &[23, 24, 87, 25, TOGGLE + 9, TOGGLE + 17, 52, TOGGLE + 26]),
-    ("Teleport", "Waypoint, mission objective, nuke, forward, up, 10 saved positions", &[9, 53, 74, 5, 6, 7, 8]),
+    ("World", "ESP, enemy map blips, weather, time, slow motion, traffic and people, riot, anyone can die, spawn props", &[55, 56, TOGGLE + 47, 41, TOGGLE + 22, 31, TOGGLE + 15, TOGGLE + 14, SUB + 21, SUB + 22, TOGGLE + 40, TOGGLE + 41, 266, 267, 268, 269, 270]),
+    ("Police", "Wanted level, heat, suspect stars", &[23, 24, 87, 25, TOGGLE + 9, TOGGLE + 17, 52, TOGGLE + 26, 256, 257]),
+    ("Teleport", "Waypoint, mission objective, nuke, forward, up, 10 saved positions", &[9, 53, 74, 5, 6, 7, 8, 261, SUB + 39]),
     ("Money & Jason & Lucia", "Money; relationship status; Jason's and Lucia's criminal profile", &[SUB + 23, 50, 65, 79]),
     ("Story", "Skip checkpoint, auto-skip on fail, skip cutscenes", &[62, TOGGLE + 28, TOGGLE + 27]),
     ("Camera & GUI", "First person, free camera, hide HUD, see-through me, no black bars, vignette off or a colour", &[TOGGLE + 29, TOGGLE + 35, TOGGLE + 36, TOGGLE + 33, TOGGLE + 42, TOGGLE + 43]),
-    ("Menu", "Menu position, language, keys, reset everything, unload worldsmith", &[42, POPUPS_ROW, 98, SUB + 24, 80, 91, 229]),
+    ("Menu", "Menu position, language, keys, reset everything, unload worldsmith", &[42, 240, POPUPS_ROW, 98, SUB + 24, 80, 91, 229]),
     ("Damage proofs", "Bullets, fire, blasts, staggers, falls", &[TOGGLE + 19, TOGGLE + 20, TOGGLE + 4, TOGGLE + 18, TOGGLE + 2]),
     ("Bullets", "Fire bullets, explosive bullets", &[TOGGLE + 37, TOGGLE + 10]),
     ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72, 420, 421, 422, 423]),
     ("Vehicle tuning", "Repair, flip, max out, boost, refuel, fuel, invincible, auto-repair, nitrous", &[30, 36, 33, 37, 38, TOGGLE + 21, TOGGLE + 11, TOGGLE + 12, TOGGLE + 7]),
     ("Vehicle looks", "Clean or filthy, random looks, paint, finish, unique looks, variants, dirt colour", &[TOGGLE + 13, 39, 19, 14, 15, 18, 16, 17, 12]),
-    ("Controls", "Engine, lights, doors, hazard lights, speedometer", &[67, 68, 69, 70, TOGGLE + 31]),
+    ("Controls", "Engine, lights, doors, hazard lights, speedometer, hop, jump, no key", &[67, 68, 69, 70, TOGGLE + 31, 258, 259, 260]),
     ("Playable characters", "Play as Vicki, Mandy, or back to yourself", &[81, 82, 78]),
     ("Clothes", "Take off / put back; outfit next, remove piece, put piece back", &[60, 90, 57, 58, 59]),
     ("Body", "Chest and butt jiggle, muscle, weight, body type, apply", &[83, 84, 95, 94, 96, 97]),
@@ -393,7 +393,9 @@ pub(crate) const SECTIONS: [(&str, &str, &[usize]); 38] = [
     ("Body: Neck & head", "Neck fat and muscle sliders", &[344, 345]),
     ("Face sculpt", "Head, jaw, chin, cheeks, eyes, ears, teeth and neck bone sliders", &[360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389]),
     ("Character presets", "Save or load up to 5 character editor presets", &[400, 401, 402, 403, 404, 410, 411, 412, 413, 414]),
-    ("Animations", "Scenario animations: dance, sit, lean, smoke, phone, workout; played on you or the nearest person", &[430, 431, 432, 433]),
+    ("Animations", "Scenario animations: dance, sit, lean, smoke, phone, workout; played on you or the nearest person", &[430, 431, 432, 433, 241, 242, 243, 244]),
+    ("Player status", "Health, armour, move rate and accuracy of your character", &[252, 253, 254, 255]),
+    ("Coordinates", "Read where you stand, set X, Y and Z, then go there", &[262, 263, 264, 265]),
 ];
 
 fn parent(k: usize) -> Option<usize> {
@@ -807,6 +809,8 @@ fn row_label(m: &Menu, r: &Row) -> String {
             432 => format!("{}: {}", tr("Play on"), crate::anim::target_label()),
             433 => format!("{}: {}", tr("Replay last animation"), crate::anim::last_label()),
             POPUPS_ROW => format!("{}: {}", tr("Pop-up messages"), if popups() { "on" } else { "off" }),
+            240 => format!("{}: {}", tr("Menu input"), crate::input::label()),
+            k @ 241..=270 => crate::gaps::label(k),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
             41 => format!("{}: {}", tr(ROOT[41]), tr(crate::toggles::WEATHERS[crate::toggles::WEATHER.load(Ordering::Relaxed) as usize % crate::toggles::WEATHERS.len()].0)),
@@ -940,6 +944,12 @@ fn bring_nearest_vehicle(g: &Game, ped: u64, p: [f32; 3], f: [f32; 2]) -> String
 pub(crate) fn run_action(g: &Game, i: usize) -> String {
     if i == 229 {
         return "Modified edition (9 Dec 2026): prone by Zyder. WorldSmith by worldsmithh.".into();
+    }
+    if i == 240 {
+        return crate::input::step(true);
+    }
+    if (241..=270).contains(&i) {
+        return crate::gaps::dispatch(g, i);
     }
     if i == 98 {
         return crate::lang::step(true);
@@ -1356,6 +1366,8 @@ fn slider(i: usize) -> Option<(Option<usize>, usize)> {
         421 => Some((Some(crate::car::ap_style_index()), crate::car::AP_STYLES.len())),
         422 => Some((Some(crate::car::ap_speed_index()), crate::car::AP_SPEEDS.len())),
         423 => Some((Some(crate::car::ap_driver_index()), crate::car::AP_DRIVERS.len())),
+        240 => Some((Some(crate::input::choice()), crate::input::CHOICES.len())),
+        k @ 241..=270 => crate::gaps::slider(k),
         _ => None,
     }
 }
@@ -1410,6 +1422,8 @@ fn slide_back(g: &Game, i: usize) -> String {
         421 => crate::car::step_ap_style(false),
         422 => crate::car::step_ap_speed(false),
         423 => crate::car::step_ap_driver(false),
+        240 => format!("{}: {}", tr("Menu input"), crate::input::step(false)),
+        k @ 241..=270 => crate::gaps::slide(g, k, false),
         _ => String::new(),
     }
 }
@@ -1421,6 +1435,7 @@ pub(crate) fn teleport_waypoint(g: &Game, ped: u64) -> String {
 
 fn teleport_xy(g: &Game, ped: u64, x: f32, y: f32, what: &str) -> String {
     let z = crate::spawn::ground_z(g, x, y, 1000.0).unwrap_or(100.0);
+    crate::gaps::remember(g);
     let (e, car) = carried(g, ped);
     if !crate::spawn::teleport(g, e, [x, y, z + 2.0]) {
         return "teleport failed".into();
@@ -1814,6 +1829,7 @@ fn activate(g: &Game, m: &mut Menu, row: Row, right: bool) -> Option<Box<dyn FnO
         Row::Section(k) => {
             m.section = Some(k);
             m.sel.push(0);
+            crate::gaps::section_entered(g, k);
             rebuild(m);
         }
         Row::Group(t, _) => {
@@ -1966,6 +1982,7 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
     match r {
         Row::Section(k) => SECTIONS[*k].1,
         Row::Action(i) => match *i {
+            k @ 240..=270 => crate::gaps::help(k),
             143 => "Left / Right: the game's own, off, or a black, red, pink, cyan or orange edge (saved)",
             145 => "Left / Right: how far time slows while Focus is active (saved); it can only slow more than the game does",
             200 => {
@@ -3180,9 +3197,11 @@ mod tests {
         v.extend(crate::car::AP_MODES.iter().copied());
         v.extend(crate::car::AP_STYLES.iter().map(|s| s.0));
         v.extend(crate::car::AP_DRIVERS.iter().copied());
+        v.extend(crate::gaps::TITLES);
+        v.extend(crate::input::CHOICES);
         {
             let m = MENU.lock().unwrap();
-            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410, 420, 421, 422, 423, 430, 431, 432, 433]).map(Row::Action));
+            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410, 420, 421, 422, 423, 430, 431, 432, 433]).chain(240..=270).map(Row::Action));
             for r in rows.chain([Row::Search, Row::Slot(0), Row::Saved(0), Row::Pick(0, 0), Row::Pick(0, 1)]) {
                 v.push(help_en(&m, &r));
             }

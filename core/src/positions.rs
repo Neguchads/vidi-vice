@@ -52,6 +52,7 @@ pub fn activate(g: &Game, k: usize, over: bool) -> String {
     let saved = SLOTS.lock().unwrap().get(k).copied().flatten();
     match saved {
         Some(s) if !over => {
+            crate::gaps::remember(g);
             if !crate::spawn::teleport(g, e, s.p) {
                 return "teleport failed".into();
             }

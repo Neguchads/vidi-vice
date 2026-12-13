@@ -50,6 +50,8 @@ Acesse **Character & body -> Character editor** no menu (`F8`, ou segure `RB` e 
 
 Mapeamos todas as funções de [Lechefdev/chiev-vi](https://github.com/Lechefdev/chiev-vi) frente ao Vidi Vice em [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md).
 
+> **No PR #5 (compilado, falta o teste ao vivo no jogo):** seletor de entrada do menu (automático / teclado-mouse / controle, com a tecla de abrir sempre funcionando nos dois), emotes e ações do personagem, editor de status do player (vida, armadura, move rate, precisão), linhas de polícia (seis estrelas travadas, desativar procurado), de veículo (hop, pulo grande, sem chave) e de teleporte (desfazer último teleporte, coordenadas manuais), e de mundo (revelar mapa, velocidade do jogo, chuva, vento). Hashes conferidos na tabela nativa do jogo; o comportamento em jogo ainda depende do seu teste.
+
 ---
 
 ## Instalação
@@ -65,6 +67,7 @@ Veja o [Guia Fácil de Instalação e Remoção](docs/INSTALL.md) (Vodka, Larp, 
 - **Abrir menu:** `F8` (controle: segure `RB` e aperte `D-pad esquerda`)
 - **Navegar:** Setas / Numpad (`8/2/4/6/5`) ou D-pad; `Esquerda / Direita` ajusta sliders
 - **Agir no aviso:** `F6`
+- **Reset de emergência:** `Ctrl + Shift + F8` (ou segurar `B` quando o controle navega o menu) fecha o menu travado, cancela a ação em curso e devolve os controles
 - **Deitar (prone):** `F3` (controle: `X (A) + L3`, configurável em **Player -> Prone**)
 
 <a id="plugin-vise"></a>

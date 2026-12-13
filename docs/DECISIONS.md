@@ -59,3 +59,21 @@
 - **Decision:** `tools/make_spawn_data.py` converts public name lists (Kerosene `data/vehicles.txt`, chiev-vi `nativedb/names/*.tsv`) into `vehicles.txt` and `ped-models.tsv` in the player's data folder. The key is the low 64 bits of MurmurHash3 x64 128 (seed 0) of the lower-case model name; a row is written only when chiev's `mm3_lo64` table confirms that key. `menu::load` accepts names with spaces and a missing/zero size, asking `spawn::model_size` at run time.
 - **Why:** Both the upstream and this core ship no catalogue, so the spawn sections were empty. `AGENTS.md` rule 2 forbids committing game catalogues, so the generated files stay in the data folder beside the log. Confirmed keys avoid spawning arbitrary models from guessed hashes.
 - **Reversal:** If a build ever exposes a runtime model-pool enumeration, drop the files and read the pool instead.
+
+## 11. Menu Input Device Setting Gates Navigation, Not the Open Key
+
+- **Decision:** `core/src/input.rs` stores one of three modes (Auto / Keyboard-mouse / Controller). The keyboard hook only queues menu keys while `keyboard_nav()` is true, and `padmenu::run` only drives the menu (and only takes the pad away from the game) while `pad_nav()` is true. F8 and `RB + D-pad left` still open and close the menu in every mode. The setting is saved as `menu_input=` in `settings.txt`.
+- **Why:** A controller resting on the table moved the selection while the user typed in the search box. Gating only the open key would let the wrong device trap the player or leave the menu unopenable for the device in hand; gating only navigation keeps an escape hatch always available.
+- **Reversal:** If a future device (e.g. a wheel or a second pad) needs its own gate, extend `CHOICES` and the two predicates instead of adding another boolean.
+
+## 12. All Ported Gaps Live in `gaps.rs`, Re-Applied From One Tick
+
+- **Decision:** Rows 241-270 are labelled, slid, helped, dispatched, saved and reset from `core/src/gaps.rs`; `menu.rs` only routes the row to it. Anything the game resets between frames (ghost, no gravity, move rate, no-key immobilizer bits, a locked wanted level, the incremental map reveal) is re-applied from `gaps::tick` on the worker loop. Every teleport path calls `gaps::remember` before moving.
+- **Why:** The alternative was ~30 more match arms spread through `menu.rs::row_label`, `slider`, `slide_back`, `run_action`, `help_en` and `english_keys`, where it is easy to update five of six. One module keeps the state next to the code that reads it, and one tick keeps the game and the menu agreeing.
+- **Reversal:** If the port count grows enough to need categories, split `gaps.rs` by area (player, world), keeping the same `label`/`slider`/`dispatch` surface.
+
+## 13. Map Reveal Grid Matches the Other Menu's Extents
+
+- **Decision:** The reveal map row sends `SET_MINIMAP_FOW_REVEAL_COORDINATE` over the extents -10,500..3,800 (x) and -8,700..9,600 (y) in 25 m steps (573 × 733 = 420,009 points, about 2,500 points per 50 ms tick, ~8 s), with fog map `0x36548962` and a second press as confirmation.
+- **Why:** The other menu measured those extents from the game's own location list and a coarser or narrower grid leaves fog at the edges; a hash the fog manager does not know does nothing at all. The game can only restore fog for the whole map, so a confirmation press protects the player's exploration.
+- **Reversal:** If a future build exposes the real map bounds, compute the grid from them instead of constants.

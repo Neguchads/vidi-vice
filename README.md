@@ -40,10 +40,10 @@ Independent, open-source story-mode mod menu for build `1.0.2.1` written in Rust
 | **Character & body** | Native Character Editor (55 body controls, 30 face sculpt bones, height scale, compare toggle, 5 presets), lead switch, playable characters (Vicki, Mandy, nearest), outfit controls, chest & butt jiggle physics |
 | **Player & combat** | Prone & firing while prone, invincible, damage proofs, infinite stamina, focus slow-mo, fast run, strength, no ragdoll, noclip, fly, heal, armor |
 | **Weapons** | Give all weapons, infinite ammo / reserve ammo, no reload, fire & explosive bullets, weapons anywhere |
-| **Vehicles** | Spawn by class & search, claim & garage management, repair, flip, max upgrades, boost, autopilot to waypoint, liveries, clean/filthy |
-| **World & people** | ESP, enemy map blips, weather, time of day, slow motion, traffic/ped controls, riot, bodyguards, saved people, prop & building spawner |
+| **Vehicles** | Spawn by class & search, claim & garage management, repair, flip, max upgrades, boost, autopilot to waypoint (with Evade police & anti-stuck), liveries, clean/filthy |
+| **World & people** | ESP, enemy map blips, weather, time of day, slow motion, traffic/ped controls, riot, bodyguards, saved people, prop & building spawner, go to last saved position |
 | **Police & story** | Clear wanted, wanted +1, never wanted, suspect stars, skip checkpoint, auto-skip on fail, skip cutscenes |
-| **Menu & languages** | Built-in search with synonyms, controller support (including DualSense extra buttons), English, Russian, Turkish, Simplified Chinese |
+| **Menu & languages** | Built-in search with synonyms, controller support (including DualSense extra buttons), English, Russian, Turkish, Simplified Chinese (+ PT-BR in PR #4) |
 
 </details>
 
@@ -73,7 +73,10 @@ We mapped every feature of [Lechefdev/chiev-vi](https://github.com/Lechefdev/chi
 | Character Editor (body controls, size, face sculpt, presets) | **Ported** in `core/src/character_editor.rs` |
 | Prone & firing while prone + VISE plugin | **Exclusive** to Vidi Vice (`core/src/prone.rs`, `vise-plugin/`) |
 | Runtime wardrobe/tattoo browser, ped look collection | Planned (requires runtime memory enumeration per Rule 2) |
-| Player stunts/emotes, vehicle stunts, 1,424 animations, squad tactics, PT-BR/FR/ES/AR menu | Mapped in [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) |
+| Player emotes, scenario animations, hop/jump, player-status editor, world controls | **Ported** in `core/src/gaps.rs` and the Animations section (see the PR #5 note below) |
+| Vehicle stunts, squad tactics, WCUT gameplay | Mapped in [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) |
+
+> **On PR #5 (built, pending a live in-game test):** menu input-device selection (Auto / keyboard-mouse / controller, with the open key always working on both), player stunts and emotes, a player-status editor (health, armour, move rate, accuracy), police rows (six stars held, disable wanted level), vehicle rows (hop, big jump, no key needed), undo last teleport and manual coordinates, and world rows (reveal map, game speed, rain, wind). Hash-checked against the game's native table; runtime behaviour still needs the user's in-game check.
 
 ---
 
@@ -90,6 +93,7 @@ See the full [Easy Install & Uninstall Guide](docs/INSTALL.md) (Vodka, Larp, Dar
 - **Open menu:** `F8` (controller: hold `RB` + press `D-pad left`)
 - **Navigate:** Arrow keys / Numpad (`8/2/4/6/5`) or controller D-pad; `Left / Right` adjusts sliders
 - **Act on prompt:** `F6`
+- **Emergency reset:** `Ctrl + Shift + F8` (or hold `B` while the controller drives the menu) closes a stuck menu, cancels the running action, and gives controls back
 - **Prone:** `F3` (controller: `Cross (A) + L3`, configurable in **Player -> Prone**)
 
 <a id="prone-and-vise-plugin"></a>
