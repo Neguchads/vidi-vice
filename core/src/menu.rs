@@ -432,7 +432,7 @@ const ROOT: [&str; 100] = [
     "Remove tracker", "Max out upgrades", "Call a vehicle from a garage", "Fill the bank",
     "Flip upright", "Boost forward", "Refuel", "Make vehicle filthy",
     "Lock", "Weather", "Menu position", "Fly speed",
-    "Spawn person", "Person", "Count", "Bodyguards", "Dismiss bodyguards", "Give weapons",
+    "Spawn person", "Person", "Count", "Spawn bodyguards", "Dismiss bodyguards", "Give weapons",
     "Relationship status", "Armor", "Suspect stars", "To mission objective", "Nearby people", "ESP", "ESP range",
     "Outfit: next", "Clothes: remove next piece", "Clothes: put back",
     "Take off all clothes", "Bodyguards: no clothes",
@@ -835,7 +835,7 @@ fn row_label(m: &Menu, r: &Row) -> String {
             45 => format!("{}: {}  \u{25b8}  ({})", tr(ROOT[45]), crate::people::model_name(), m.cats[3].len()),
             46 => crate::people::count_label(),
             54 => crate::people::near_label(),
-            47 => crate::people::squad_label(),
+            47 => format!("{}: {}", tr(ROOT[47]), crate::people::squad_choice_label()),
             66 => crate::people::guard_count_label(),
             55 => crate::esp::label(),
             60 => format!("{}: {}", tr(ROOT[60]), if crate::outfit::active() { "on" } else { "off" }),
@@ -3093,6 +3093,13 @@ mod tests {
         assert!([43, 105, 106, 143, 41, 55, 56, 46, 66, 83, 84, 52, 31, 12, 64].iter().all(|i| all.contains(i) || *i == 42));
         assert_eq!((step1(0, 4, true), step1(0, 4, false), step1(4, 4, true), step1(1, 4, false), step1(3, 4, false)), (1, 4, 1, 4, 2));
         assert!(slider(29).is_none() && slider(31) == Some((None, 4)));
+    }
+
+    #[test]
+    fn bodyguard_spawn_action_is_visible_in_people_section() {
+        let people = SECTIONS.iter().find(|section| section.0 == "People").expect("People section exists");
+        assert!(people.2.contains(&47));
+        assert_eq!(crate::lang::english(|| row_label(&MENU.lock().unwrap(), &Row::Action(47))), "Spawn bodyguards: soldier");
     }
 
     #[test]

@@ -9,8 +9,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const CREATE_PED: u64 = 0xC3A8_018F_37C8_3A00;
-const PED_TASK: u64 = 0x50C4_00F3_3D4A_0D55;
-const INT_TASK: u64 = 0x8DD8_5191_8FCD_CCA4;
+pub(crate) const PED_TASK: u64 = 0x50C4_00F3_3D4A_0D55;
+pub(crate) const INT_TASK: u64 = 0x8DD8_5191_8FCD_CCA4;
 const GIVE_WEAPON: u64 = 0xF6B9_0B9A_3B4F_8493;
 const IS_MODEL_VALID: u64 = 0xF848_F103_C6D3_7271;
 const GIVE_LOADOUT: u64 = 0xCAC8_B3FE_410D_B19E;
@@ -202,20 +202,34 @@ pub fn spawn_story(g: &Game, key: u64) -> Result<[u64; 2], String> {
 }
 
 fn create(g: &Game, model: u64, at: [f32; 3], heading: f32, setup: fn([u64; 2], [u64; 2])) -> Option<([u64; 2], u64)> {
+    create_detailed(g, model, at, heading, setup).ok()
+}
+
+fn create_detailed(g: &Game, model: u64, at: [f32; 3], heading: f32, setup: fn([u64; 2], [u64; 2])) -> Result<([u64; 2], u64), String> {
+    if !has_ped_task() {
+        log!("people: the ped spawn task is not in this script program");
+        return Err(tr("Ped spawn task unavailable").to_string());
+    }
     let v = crate::scriptthread::v3(at);
-    let (ped, thread) = crate::scriptspawn::run_task(g, has_ped_task, PED_TASK, CREATE_PED, move |token| {
+    let Some((ped, thread)) = crate::scriptspawn::run_task(g, has_ped_task, PED_TASK, CREATE_PED, move |token| {
         vec![model, v[0], v[1], f(heading), 0, 1, 0, 0, 0, 1, 0, 0, u64::from(token)]
-    })?;
+    }) else {
+        return Err(tr("Ped spawn failed").to_string());
+    };
     if ped[0] == 0 {
         log!("people: no ped from model {model:016x}");
-        return None;
+        return Err(tr("Game returned no ped").to_string());
     }
     crate::scriptthread::call_in(thread, has_ped_task, std::time::Duration::from_secs(5), move || {
         let me = native(PLAYER_PED_ID, &[]).map_or([0, 0], |r| [r[0], r[1]]);
         native(FREEZE_WAITING_ON_COLLISION, &[ped[0], ped[1], 1]);
         setup(ped, me);
     });
-    Some((ped, thread))
+    Ok((ped, thread))
+}
+
+fn spawn_failure_status(made: usize, requested: usize, subject: &str, reason: &str) -> String {
+    format!("{made}/{requested} {subject}: {reason}")
 }
 
 pub fn spawn(g: &Game) -> String {
@@ -230,26 +244,35 @@ pub fn spawn(g: &Game) -> String {
     if capped {
         n = STORY_MAX;
     }
-    let made = (0..n)
-        .filter(|&i| {
-            let (xy, heading) = spot(p, i);
-            let z = crate::spawn::ground_z(g, xy[0], xy[1], p[2] + 3.0).map_or(p[2], |z| z + 1.0);
-            let setup = |ped: [u64; 2], _| {
-                native(TASK_STAND_STILL, &[ped[0], ped[1], 0xffff_ffff]);
-                native(SET_PED_KEEP_TASK, &[ped[0], ped[1], 1]);
-                if native(IS_PED_A_COP, &ped).is_some_and(|r| r[0] & 0xff != 0) {
-                    armed(ped, "lo_mission_default_assault");
-                } else {
-                    let_go(ped);
-                }
-            };
-            create(g, model, [xy[0], xy[1], z], heading, setup).inspect(|(ped, _)| {
+    let mut made = 0;
+    let mut first_failure = None;
+    for i in 0..n {
+        let (xy, heading) = spot(p, i);
+        let z = crate::spawn::ground_z(g, xy[0], xy[1], p[2] + 3.0).map_or(p[2], |z| z + 1.0);
+        let setup = |ped: [u64; 2], _| {
+            native(TASK_STAND_STILL, &[ped[0], ped[1], 0xffff_ffff]);
+            native(SET_PED_KEEP_TASK, &[ped[0], ped[1], 1]);
+            if native(IS_PED_A_COP, &ped).is_some_and(|r| r[0] & 0xff != 0) {
+                armed(ped, "lo_mission_default_assault");
+            } else {
+                let_go(ped);
+            }
+        };
+        match create_detailed(g, model, [xy[0], xy[1], z], heading, setup) {
+            Ok((ped, _)) => {
                 log!("people: {name} {ped:x?}");
-                *LAST.lock().unwrap() = Some(*ped);
-            })
-            .is_some()
-        })
-        .count();
+                *LAST.lock().unwrap() = Some(ped);
+                made += 1;
+            }
+            Err(reason) => {
+                first_failure.get_or_insert(reason);
+            }
+        }
+    }
+    if made < n {
+        let reason = first_failure.unwrap_or_else(|| tr("Ped spawn failed").to_string());
+        return spawn_failure_status(made, n, &name, &reason);
+    }
     if capped {
         format!("spawned {made}/{n} {name} (story characters: {STORY_MAX} at a time, they are heavy)")
     } else {
@@ -405,9 +428,13 @@ pub static SQUAD_MIX: AtomicUsize = AtomicUsize::new(0);
 const MANDY_VICKI: [(u64, &str); 2] = [(0x9546_0bfd_b390_7738, "cs_mandy"), (0x6307_3d1e_e4a0_783a, "cs_vicki")];
 
 pub fn squad_label() -> String {
+    format!("{}: {}", tr("Bodyguards"), squad_choice_label())
+}
+
+pub fn squad_choice_label() -> String {
     match SQUAD_MIX.load(Ordering::Relaxed) % 2 {
-        0 => format!("{}: {}", tr("Bodyguards"), model_name()),
-        _ => format!("{}: Mandy & Vicki", tr("Bodyguards")),
+        0 => model_name(),
+        _ => "Mandy & Vicki".into(),
     }
 }
 
@@ -454,27 +481,38 @@ pub fn bodyguards(g: &Game) -> String {
         Err(e) if !mix => return e,
         Err(_) => (0, String::new()),
     };
+    let requested = guard_size();
     let mut made = 0;
-    for i in 0..guard_size() {
+    let mut first_failure = None;
+    for i in 0..requested {
         let ((model, name), nth) = if mix { ((MANDY_VICKI[i % 2].0, MANDY_VICKI[i % 2].1.to_string()), i / 2) } else { (chosen.clone(), i) };
         let (xy, heading) = spot(p, i);
         let z = crate::spawn::ground_z(g, xy[0], xy[1], p[2] + 3.0).map_or(p[2], |z| z + 1.0);
-        if let Some((ped, thread)) = create(g, model, [xy[0], xy[1], z], heading, guard) {
-            log!("people: bodyguard {name} {ped:x?} (thread {thread})");
-            passenger_index(ped, thread, i);
-            crate::outfit::wear_outfit(g, ped, model, nth);
-            let l = GUARD_LOADOUTS[i % GUARD_LOADOUTS.len()];
-            loadout(g, ped, l);
-            crate::scriptthread::call(move || draw(ped));
-            log!("people: guard {i} {l}");
-            crate::outfit::new_guard(g, ped);
-            let mut gs = GUARDS.lock().unwrap();
-            gs.0.push(ped);
-            gs.1 = thread;
-            made += 1;
+        match create_detailed(g, model, [xy[0], xy[1], z], heading, guard) {
+            Ok((ped, thread)) => {
+                log!("people: bodyguard {name} {ped:x?} (thread {thread})");
+                passenger_index(ped, thread, i);
+                crate::outfit::wear_outfit(g, ped, model, nth);
+                let l = GUARD_LOADOUTS[i % GUARD_LOADOUTS.len()];
+                loadout(g, ped, l);
+                crate::scriptthread::call(move || draw(ped));
+                log!("people: guard {i} {l}");
+                crate::outfit::new_guard(g, ped);
+                let mut gs = GUARDS.lock().unwrap();
+                gs.0.push(ped);
+                gs.1 = thread;
+                made += 1;
+            }
+            Err(reason) => {
+                first_failure.get_or_insert(reason);
+            }
         }
     }
     RIDE.lock().unwrap().game = Some(*g);
+    if made < requested {
+        let reason = first_failure.unwrap_or_else(|| tr("Ped spawn failed").to_string());
+        return spawn_failure_status(made, requested, &squad_label(), &reason);
+    }
     format!("{made} {}", squad_label().to_lowercase())
 }
 
@@ -1181,5 +1219,11 @@ mod tests {
         assert_eq!(super::parse_saved("0,1"), None);
         assert_eq!(super::parse_saved("zz,1"), None);
         assert_eq!(super::parse_saved("12"), None);
+    }
+
+    #[test]
+    fn spawn_failure_status_reports_count_and_reason() {
+        assert_eq!(crate::lang::english(|| super::spawn_failure_status(0, 1, "soldier", "Ped spawn task unavailable")), "0/1 soldier: Ped spawn task unavailable");
+        assert_eq!(crate::lang::english(|| super::spawn_failure_status(2, 3, "Bodyguards: soldier", "Ped spawn failed")), "2/3 Bodyguards: soldier: Ped spawn failed");
     }
 }

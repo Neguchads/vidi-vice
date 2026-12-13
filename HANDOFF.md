@@ -2,7 +2,8 @@
 
 ## Current State
 
-- **Branch:** `feat/crash-logging` in a separate worktree based on `feat/character-editor-and-landing-page` (PR #2 remains open; this branch is stacked on it).
+- **Branch:** `fix/bodyguard-ped-spawn`, stacked on `feat/pt-br-full-translation` (PR #4, open against `development`).
+- **Person & bodyguard spawn diagnosis (2026-12-13):** a failed spawn used to print only the count (`0/1 soldier`). `people::create_detailed` now returns the reason (`task unavailable`, `spawn failed`, `game returned no ped`), `spawn`/`bodyguards` print it with `spawn_failure_status`, the menu row is `Spawn bodyguards` (it creates; it never was a settings row), and `scriptspawn::dump_types` lists every script task type with its hash and best-effort name the first time a wanted type is missing. Translation keys added to `en`, `pt-BR`, `ru`, `tr`, `zh-CN`.
 - **Menu stability (2026-12-12):** `menu::start_job` runs one action at a time on its own thread and `tick` only polls `Menu::status`; `scriptspawn::run_task`/`run_tasks` pre-check `want()`, abort after 4 unanswered 750 ms polls or 12 s, and stop on a cancellation epoch; `menu::reset` (Ctrl+Shift+F8, or holding B while the pad drives the menu) closes the menu, clears queued keys/search, cancels the task and calls `padmenu::unlock` to give the controller back.
 - **Spawn lists:** `tools/make_spawn_data.py` writes `vehicles.txt` and `ped-models.tsv` into the data folder from public name lists (Kerosene MIT, chiev-vi nativedb), key = low 64 bits of MurmurHash3 x64 128 (seed 0) of the lower-case name, accepted only when chiev's `mm3_lo64` agrees. Installed in `%LOCALAPPDATA%\worldsmith` and `B:\Jogos\GTA6 Vodka\data\worldsmith`; `menu::load` accepts names with spaces and size `0` (size read from `spawn::model_size` at run time).
 - **Implemented:** `core/src/character_editor.rs` (v1) integrated into `core/src/lib.rs` and `core/src/menu.rs` (`Character & body -> Character editor`, action IDs `300..=414`, sections `27..=36`), Aggressive Autodrive & Police Evasion in `core/src/car.rs` (`My vehicles`, action IDs `420..=423`: Solo / Ghost / Partner driver, `Evade police` / `To waypoint` / `Wander`, `Aggressive (cut traffic)` style, anti-stuck watchdog), 4-language translations (`en`, `ru`, `tr`, `zh-CN`), Neguchads landing page (`README.md`, `README.pt-BR.md`, 11 SVGs), and `NOTICE.md` (§7(b)).
@@ -28,10 +29,10 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
 ## What Is Verified vs. Pending
 
 - **Verified locally:**
-  - `cargo test --release --locked` (108 core passed, 2 ignored; 2 loader passed), including menu reset and animation parser tests.
-  - `cargo test --release --locked --features skills` (110 core passed, 2 ignored; 2 loader passed).
-  - `cargo test --release --locked --features experiments` (132 core passed, 2 ignored; 2 loader passed).
-  - `cargo build --release --locked` (`worldsmith.dll` + `worldsmith_core.dll`); final core SHA256 `3C68D6C9917355999AADB68856EFA52FB0ACCA2877B521494B4C13B7C63DB5F6`, installed in `B:\Jogos\GTA6 Vodka\mods\worldsmith\`.
+  - `cargo test --release --locked` (110 core passed, 2 ignored; 2 loader passed), including menu reset and animation parser tests.
+  - `cargo test --release --locked --features skills` (112 core passed, 2 ignored; 2 loader passed).
+  - `cargo test --release --locked --features experiments` (134 core passed, 2 ignored; 2 loader passed).
+  - `cargo build --release --locked` (`worldsmith.dll` + `worldsmith_core.dll`); final core SHA256 `D476B1CC1D485D28955CFFEF23CB5D2E241332656437558BF0B0C216BFCF9C53`, installed in `B:\Jogos\GTA6 Vodka\mods\worldsmith\`.
   - `tools/make_spawn_data.py` produced 340 vehicles and 863 ped models.
   - `tools/make_anim_data.py` produced 1,424 scenario animations; data installed in both data dirs.
   - SVG XML well-formedness (11 SVGs), local link integrity, and Rule 3 compliance.
@@ -39,6 +40,7 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
   - Installer tested with source-build layout (two DLLs) and release layout (single self-contained DLL), including a destination path with spaces and `!`; uninstall removed only the mod DLLs.
 - **Pending (requires live game environment):**
   - Record evidence for spawning one of the 340 vehicles and run `Give weapons` plus tuning while observing that the menu stays responsive.
+  - Confirm `Spawn person` and `Spawn bodyguards`: press once, note the menu message, then read `vidi-vice.log` for `people:` / `scriptspawn:` lines (the type dump lists which task types this build registers).
   - Confirm `Ctrl+Shift+F8` and holding B close a stuck action and restore game movement.
   - Confirm an animation: open `Character & body -> Animations`, choose Dance, Stop and Replay; verify the scenario is visible and no crash log appears.
   - Runtime injection and visual verification of Character Editor v1 and Aggressive Autodrive on build `1.0.2.1`.

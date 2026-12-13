@@ -4,16 +4,17 @@
 
 - **Implementado e compilado:** ações assíncronas, reset de emergência teclado/controle, 340 veículos, 863 peds, 1.424 animações por cenário, 4 idiomas, logger/crash log e autopilot com anti-stuck.
 - **Testado localmente:**
-  - Base: 108 testes core + 2 loader.
-  - Skills: 110 testes core + 2 loader.
-  - Experiments: 132 testes core + 2 loader.
+  - Base: 110 testes core + 2 loader.
+  - Skills: 112 testes core + 2 loader.
+  - Experiments: 134 testes core + 2 loader.
   - Build release passou.
   - 340 veículos, 863 peds e 1.424 animações gerados e instalados nos dois data dirs.
-  - Core final SHA256 `3C68D6C9917355999AADB68856EFA52FB0ACCA2877B521494B4C13B7C63DB5F6`.
+  - Core final SHA256 `D476B1CC1D485D28955CFFEF23CB5D2E241332656437558BF0B0C216BFCF9C53`.
 - **Testado ao vivo pelo usuário:** o menu e os recursos foram confirmados como instalados, mas a conversa não registra logs ou um checklist final verificável por cada bug. Portanto, não declarar que spawn, Give weapons, tunagem, animações e autopilot passaram em runtime sem evidência.
 
 ## Falta
 
+- Teste ao vivo de `Criar guarda-costas` e `Spawn person` com a mensagem nova: `0/1 soldier: <motivo>` e a lista `scriptspawn: type ...` no log dizem se falta o tipo de tarefa ou se o comando recusou. Sem log do jogo não há como afirmar a causa.
 - Evidência pós-instalação: arquivos de log novos, resultado de spawn/arma/tuning e mensagem final de cada ação.
 - Evidência da tecla de emergência: Ctrl+Shift+F8 e segurar B com movimento recuperado.
 - Evidência das animações: escolher Dance, começar cenário, Stop e Replay.
