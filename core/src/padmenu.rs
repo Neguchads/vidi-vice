@@ -213,7 +213,7 @@ fn run() {
         } else {
             b_since = None;
         }
-        if held & PAD_RB != 0 && down & PAD_DPAD_LEFT != 0 {
+        if crate::input::pad_nav() && held & PAD_RB != 0 && down & PAD_DPAD_LEFT != 0 {
             if open && active() {
                 crate::menu::remote("close");
                 log!("pad: RB + D-pad left closes the menu");
@@ -227,7 +227,7 @@ fn run() {
             grace_until = now + GRACE;
             continue;
         }
-        if active() && !open {
+        if active() && (!open || !crate::input::pad_nav()) {
             ACTIVE.store(false, Ordering::Relaxed);
             grace_until = now + GRACE;
         }

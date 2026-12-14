@@ -38,13 +38,14 @@ Comprehensive feature mapping between **[Lechefdev/chiev-vi](https://github.com/
 | Invincible / God mode, Damage proofs, Heal, Armor | Yes | Yes (`player.rs`, `toggles.rs`) | Parity |
 | Infinite stamina, Focus / Special ability, Noclip, Fly | Yes | Yes (`focus.rs`, `toggles.rs`) | Parity |
 | Prone & Firing while prone (custom stance + controller) | No | **Yes (`prone.rs`)** | Vidi Vice exclusive |
-| Continuous Move Rate float slider (`0.2x`–`5.0x`) | Yes | Only fixed fast-run toggle | **Gap** |
-| Super punch, Shockwave, Force field | Yes | No | **Gap** |
-| Skydive (180 m up), Launch upwards | Yes | No | **Gap** |
-| Emotes (`Hands up`, `Cower`, `Nearest scenario`, `Stop emote`) | Yes | No | **Gap** |
-| Opacity slider, Ghost mode, Drunk toggle, Sweat slider, Accuracy slider | Yes | Only see-through self toggle | **Gap** |
-| No gravity (ped/entity), No collision | Yes | No | **Gap** |
-| Clean blood & water, Extinguish fire, Suicide | Yes | No | **Gap** |
+| Continuous Move Rate float slider (`0.2x`–`5.0x`) | Yes | Discrete move-rate choices | **Partial** |
+| Super punch / strength, Shockwave, Force field | Yes | Super strength and Shockwave | **Partial** (force field missing) |
+| Skydive, Launch upwards | Yes | Yes (`gaps.rs`, rows 243 and 271) | Ported |
+| Emotes (`Hands up`, `Cower`, `Nearest scenario`, `Stop emote`) | Yes | Hands up, Cower, Stop; scenario catalog in Animations | **Partial** (check equivalent scenario selection) |
+| Opacity, Ghost, Drunk, Sweat, Accuracy | Yes | Yes (`gaps.rs`, rows 246, 272-274, 255) | Ported |
+| No gravity, No collision | Yes | Yes (`gaps.rs`, rows 247 and 276) | Ported |
+| Clean blood & water, Extinguish fire, Suicide | Yes | Yes (`gaps.rs`, rows 250, 275, 251, 245) | Ported |
+| Minute, follow PC clock, lightning | Yes | Yes (`gaps.rs`, rows 278-280) | Ported |
 
 ---
 
@@ -53,8 +54,8 @@ Comprehensive feature mapping between **[Lechefdev/chiev-vi](https://github.com/
 | Feature | Chiev VI | Vidi Vice | Status |
 | --- | --- | --- | --- |
 | Clear wanted, Wanted +1, Never wanted, Max wanted, Suspect stars | Yes | Yes (`wanted.rs`) | Parity |
-| Six-star wanted level | Yes | No | **Gap** |
-| Police ignore player, Everyone ignores player, Disable wanted system | Yes | No | **Gap** |
+| Six-star wanted level | Yes | Yes, with lock (`gaps.rs`, row 256) | Ported |
+| Police ignore player, Everyone ignores player, Disable wanted system | Yes | Ignore-player toggles plus disable wanted (`toggles.rs`, `gaps.rs`, row 257) | Ported |
 
 ---
 
@@ -64,8 +65,8 @@ Comprehensive feature mapping between **[Lechefdev/chiev-vi](https://github.com/
 | --- | --- | --- | --- |
 | Give all weapons, Infinite ammo / reserve ammo, No reload | Yes | Yes (`toggles.rs`, `player.rs`) | Parity |
 | Fire bullets, Explosive bullets, Weapons anywhere | Yes | Yes (`toggles.rs`) | Parity |
-| Single-weapon spawner by category | Yes | No | **Gap** |
-| Empty weapon slots, Refill single ammo type | Yes | No | **Gap** |
+| Single-weapon spawner by category | Yes | Give-weapons action only | **Gap** |
+| Empty weapon slots, Refill single ammo type | Yes | Refill/empty ammo actions (`gaps.rs`, rows 283-284) | **Partial** (not per slot/type) |
 | Fun guns (gravity gun, launch gun) | Yes | No | **Gap** |
 | Save & load weapon loadout | Yes | No | **Gap** |
 
@@ -76,12 +77,13 @@ Comprehensive feature mapping between **[Lechefdev/chiev-vi](https://github.com/
 | Feature | Chiev VI | Vidi Vice | Status |
 | --- | --- | --- | --- |
 | Spawn by class, Search, Bring, Claim, Garage, Repair, Flip, Boost, Max upgrades, Lock, Clean/Filthy, Autopilot to waypoint | Yes | Yes (`spawn.rs`, `garage.rs`, `car.rs`, `toggles.rs`) | Parity |
-| Speedometer | Yes (`km/h` and `mph`) | Yes (`km/h` only) | Partial (`mph` gap) |
+| Speedometer | Yes (`km/h` and `mph`) | Yes (`km/h` and `mph`) | Partial (no `m/s` or peak speed) |
+| Live RGB paint matcher | Yes | Yes (`Vehicle looks`, RGB sliders 437-439; nearest runtime-catalog colour applied on every change) | Partial (in-game validation pending) |
 | Police / service factory presets | Yes | No | **Gap** |
-| Vehicle stunts (`Hop`, `Dash`, `Big jump`, `Side jump`) | Yes | No | **Gap** |
-| Autopilot speed slider & Wander mode | Yes | Fixed waypoint autopilot | **Gap** |
-| No key needed (immobilizers off), Uses no fuel toggle | Yes | Refuel action & fuel toggle | **Gap** |
-| Siren toggle, Headlight multiplier, Vehicle gravity slider | Yes | Lights on/off, Hazards | **Gap** |
+| Vehicle stunts (`Hop`, `Dash`, `Big jump`, `Side jump`) | Yes | Player Hop/Big jump; vehicle Dash and Side jump added as actions 435/436; live behavior unverified | **Partial** |
+| Autopilot speed slider & Wander mode | Yes | Yes (`car.rs`, modes and speed slider) | Ported |
+| No key needed (immobilizers off), Uses no fuel toggle | Yes | Yes (`gaps.rs`, row 260; fuel toggle) | Ported |
+| Siren, Headlight multiplier, Vehicle gravity | Yes | Police siren parts can be fitted; horn use still needs live validation. Headlight multiplier and vehicle-gravity toggle | **Partial** |
 
 ---
 
@@ -89,9 +91,13 @@ Comprehensive feature mapping between **[Lechefdev/chiev-vi](https://github.com/
 
 | Category | Missing in Vidi Vice (Chiev VI has) |
 | --- | --- |
-| **Teleport** | Named location presets, Coordinate entry, Step nudges, Undo last teleport |
-| **Time & Weather** | Minute control, Follow PC clock, Freeze clock, Game speed up to `2x`, Rain/snow/wind sliders, Lightning strike, Full 166 weather types |
-| **World & Map** | Reveal full map (FOW), Night/thermal vision, Sea level offset, Clear area sparing mission peds |
-| **NPCs & Squad** | Full 1,424-animation player (self/nearest/nearby), Handcuff/release/surrender/launch/freeze NPCs, Gang war / Zombie horde / Survival waves, Squad tactical commands (follow/hold/bring/ride/defend/keep up/loadout), Freeze traffic, No random police/trains/boats |
+| **Teleport** | Named location presets, step nudges, safe ground/water landing |
+| **Time & Weather** | Snow and full weather catalog; current menu has minute, PC clock, game speed, rain/wind controls and lightning, but not every weather type |
+| **World & Map** | Night/thermal vision, sea-level offset, persistent Keep Area Clear; mission-safe Clear Area behavior still needs verification |
+| **NPCs & Squad** | NPC Inspector/3D marker, freeze/clone, gang war / zombie horde / survival waves, remaining advanced squad orders, Freeze Traffic and per-entity no-random-spawn controls. Saved people now have 20 slots. |
 | **Story / Misc** | Fast-forward opening scenes (new game) |
-| **Localization** | Chiev VI has EN, FR, ES, PT, ZH, AR; Vidi Vice has EN, RU, TR, ZH-CN (PT-BR, FR, ES, AR missing in-menu) |
+| **Localization** | French, Spanish and Arabic menu translations (Vidi Vice currently has EN, PT-BR, RU, TR and ZH-CN) |
+
+### Status note (2026-12-13)
+
+This map now reflects rows 241-285 and the source state on PR #5. The spawn-thread fix in commit `e7f0a87` is not installed or runtime-verified. “Ported” means present in source, not confirmed working in a live session.

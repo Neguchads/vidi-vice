@@ -1518,6 +1518,12 @@ pub fn paint_colours(g: &Game) -> Vec<(u16, u32, [u8; 3])> {
     out
 }
 
+pub fn nearest_paint_colour(colors: &[(u16, u32, [u8; 3])], target: [u8; 3]) -> Option<(u16, u32, [u8; 3])> {
+    colors.iter().copied().min_by_key(|(_, _, rgb)| {
+        (0..3).map(|channel| u32::from(rgb[channel].abs_diff(target[channel])).pow(2)).sum::<u32>()
+    })
+}
+
 fn paint_defs_by_colour(g: &Game, rgba: [u8; 4]) -> Vec<u32> {
     let (Some(reg), Some(pool)) = (read::<u64>(g.base + 0x0a92_2f70).filter(|&r| ptr_ok(r)), read::<u64>(g.base + 0x0ab8_3ec0)) else { return Vec::new() };
     let (Some(n), Some(arr)) = (read::<u32>(reg + 0x14), read::<u64>(reg + 0x18)) else { return Vec::new() };
@@ -1735,4 +1741,17 @@ pub fn nearest_vehicle(g: &Game, r: f32) -> Option<u64> {
         .filter(|x| x.1 < r)
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|x| x.0)
+}
+
+#[cfg(test)]
+mod paint_tests {
+    use super::nearest_paint_colour;
+
+    #[test]
+    fn rgb_matcher_selects_the_nearest_runtime_paint() {
+        let paints = [(0, 10, [255, 0, 0]), (1, 20, [0, 255, 0]), (2, 30, [0, 0, 255])];
+        assert_eq!(nearest_paint_colour(&paints, [4, 240, 10]), Some((1, 20, [0, 255, 0])));
+        assert_eq!(nearest_paint_colour(&paints, [0, 0, 255]), Some((2, 30, [0, 0, 255])));
+        assert_eq!(nearest_paint_colour(&[], [1, 2, 3]), None);
+    }
 }

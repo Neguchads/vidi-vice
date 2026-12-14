@@ -54,8 +54,10 @@ mod esp;
 mod focus;
 mod game;
 mod gamethread;
+mod gaps;
 mod garage;
 mod hotkey;
+mod input;
 mod jiggle;
 mod lang;
 mod locate;
@@ -264,6 +266,7 @@ fn run() {
             world::traffic_tick(&g);
             world::chaos_tick(&g);
             player::tick(&g);
+            gaps::tick(&g);
             car::tick(&g);
             character_editor::tick(&g);
             settings::save();

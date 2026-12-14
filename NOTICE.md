@@ -56,7 +56,16 @@ general focus). It takes from:
   corroborated build `1.0.2.1` native hashes for aggressive driving, police evasion, and vehicle seat
   switching (`SET_DRIVER_ABILITY`, `SET_DRIVER_AGGRESSIVENESS`, `SET_DRIVER_RACING_MODIFIER`,
   `TASK_VEHICLE_MISSION_COORS_TARGET`, `TASK_VEHICLE_MISSION_PED_TARGET`, `TASK_VEHICLE_DRIVE_WANDER`,
-  `TASK_VEHICLE_TEMP_ACTION`, `SET_PED_INTO_VEHICLE`) used in `core/src/car.rs`.
+  `TASK_VEHICLE_TEMP_ACTION`, `SET_PED_INTO_VEHICLE`) used in `core/src/car.rs`; and its sample
+  trainer's flat-forward velocity method and action strengths for vehicle Dash and Side jump,
+  re-implemented in `core/src/car.rs` with build-corroborated `GET_ENTITY_FORWARD_VECTOR` and
+  `SET_ENTITY_VELOCITY` hashes; and its nearest-RGB-paint matching method, implemented through this
+  fork's existing runtime paint catalog and respray path in `core/src/menu.rs` and `core/src/spawn.rs`.
+- **Police siren research:** the four shared vehicle-part hashes and the horn-driven siren method are
+  credited to Gamen0ut's #70, as documented and ported by **Kerosene contributors**
+  (<https://github.com/ACDevkit/Kerosene>, MIT, `src/siren.cpp`). This build has no
+  `SET_VEHICLE_SIREN` native; `core/src/car.rs` fits those parts through the existing runtime item
+  catalog instead.
 
 ## Additional term (GPL-3.0 section 7(b): preservation of author attributions)
 

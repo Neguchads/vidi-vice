@@ -28,7 +28,7 @@ Mod menu open-source para modo história na build `1.0.2.1`, escrito em Rust 202
   <a href="#plugin-vise"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/feature-prone-combat-dark.svg"><img src="docs/assets/readme/feature-prone-combat.svg" alt="Prone e Combate — deitar, rastejar, atirar deitado, modo deus, câmera lenta" width="49%"></picture></a>
 </p>
 <p align="center">
-  <a href="docs/CHIEV_VI_GAP_MAP.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/feature-world-vehicles-dark.svg"><img src="docs/assets/readme/feature-world-vehicles.svg" alt="Mundo e Veículos — garagem, piloto automático, tuning, ESP, guarda-costas" width="49%"></picture></a>
+  <a href="docs/CHIEV_VI_GAP_MAP.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/feature-world-vehicles-dark.svg"><img src="docs/assets/readme/feature-world-vehicles.svg" alt="Mundo e Veículos — garagem, piloto automático, pintura RGB ao vivo, sirene policial, dash, salto lateral, tuning, ESP, guarda-costas e 20 vagas para pessoas" width="49%"></picture></a>
   <a href="docs/DECISIONS.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/feature-architecture-qa-dark.svg"><img src="docs/assets/readme/feature-architecture-qa.svg" alt="Arquitetura Rust e QA — RVAs validados por bytes, 4 idiomas, testes travados" width="49%"></picture></a>
 </p>
 
@@ -50,6 +50,8 @@ Acesse **Character & body -> Character editor** no menu (`F8`, ou segure `RB` e 
 
 Mapeamos todas as funções de [Lechefdev/chiev-vi](https://github.com/Lechefdev/chiev-vi) frente ao Vidi Vice em [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md).
 
+> **PR #5 (`e7f0a87`, correção ainda não instalada):** a checagem da tarefa de spawn agora roda na thread de script, não na thread de trabalho do menu; isso corrige o falso “no script program” registrado no log. O seletor `Person` define o modelo usado em `Spawn person` e `Spawn bodyguards`. O core instalado continua na versão anterior; falta validar os spawns ao vivo.
+
 ---
 
 ## Instalação
@@ -65,6 +67,7 @@ Veja o [Guia Fácil de Instalação e Remoção](docs/INSTALL.md) (Vodka, Larp, 
 - **Abrir menu:** `F8` (controle: segure `RB` e aperte `D-pad esquerda`)
 - **Navegar:** Setas / Numpad (`8/2/4/6/5`) ou D-pad; `Esquerda / Direita` ajusta sliders
 - **Agir no aviso:** `F6`
+- **Reset de emergência:** `Ctrl + Shift + F8` (ou segurar `B` quando o controle navega o menu) fecha o menu travado, cancela a ação em curso e devolve os controles
 - **Deitar (prone):** `F3` (controle: `X (A) + L3`, configurável em **Player -> Prone**)
 
 <a id="plugin-vise"></a>

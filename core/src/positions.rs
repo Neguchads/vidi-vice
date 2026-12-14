@@ -16,6 +16,7 @@ struct Slot {
 }
 
 static SLOTS: Mutex<[Option<Slot>; COUNT]> = Mutex::new([None; COUNT]);
+static LAST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(usize::MAX);
 
 pub fn to_settings() -> String {
     SLOTS.lock().unwrap().iter().enumerate().filter_map(|(k, s)| s.map(|s| format!("slot{}={},{},{},{},{}\n", k + 1, s.p[0], s.p[1], s.p[2], s.heading, u8::from(s.car)))).collect()
@@ -51,6 +52,7 @@ pub fn activate(g: &Game, k: usize, over: bool) -> String {
     let saved = SLOTS.lock().unwrap().get(k).copied().flatten();
     match saved {
         Some(s) if !over => {
+            crate::gaps::remember(g);
             if !crate::spawn::teleport(g, e, s.p) {
                 return "teleport failed".into();
             }
@@ -64,8 +66,27 @@ pub fn activate(g: &Game, k: usize, over: bool) -> String {
             let Some(p) = crate::game::world_position(e) else { return "no position".into() };
             let heading = crate::scriptthread::entity_cmd(g.base, e, GET_ENTITY_HEADING, &[]).map_or(0.0, |r| f32::from_bits(r[0] as u32));
             SLOTS.lock().unwrap()[k] = Some(Slot { p, heading, car });
+            LAST.store(k, std::sync::atomic::Ordering::Relaxed);
             format!("saved slot {}: {:.0}, {:.0}, {:.0}", k + 1, p[0], p[1], p[2])
         }
+    }
+}
+
+/// One-press teleport: goes to the slot saved last, or to the highest filled
+/// slot when nothing was saved this session (slots loaded from settings).
+pub fn go_last(g: &Game) -> String {
+    let slots = SLOTS.lock().unwrap();
+    let last = LAST.load(std::sync::atomic::Ordering::Relaxed);
+    let Some(k) = pick_slot(&slots, last) else { return "no saved position".into() };
+    drop(slots);
+    activate(g, k, false)
+}
+
+fn pick_slot(slots: &[Option<Slot>; COUNT], last: usize) -> Option<usize> {
+    if slots.get(last).copied().flatten().is_some() {
+        Some(last)
+    } else {
+        slots.iter().rposition(Option::is_some)
     }
 }
 
@@ -78,5 +99,18 @@ mod tests {
         let s = super::parse("1,2,3,90,1").unwrap();
         assert!(s.car && s.heading == 90.0);
         assert!(super::parse("1,2").is_none() && super::parse("a,b,c").is_none() && super::parse("NaN,1,2").is_none());
+    }
+
+    #[test]
+    fn pick_slot_prefers_last_saved_then_highest_filled() {
+        let slot = || Some(super::Slot { p: [0.0, 0.0, 0.0], heading: 0.0, car: false });
+        let mut slots: [Option<super::Slot>; super::COUNT] = Default::default();
+        assert_eq!(super::pick_slot(&slots, usize::MAX), None);
+        slots[2] = slot();
+        slots[5] = slot();
+        assert_eq!(super::pick_slot(&slots, usize::MAX), Some(5));
+        assert_eq!(super::pick_slot(&slots, 2), Some(2));
+        slots[2] = None;
+        assert_eq!(super::pick_slot(&slots, 2), Some(5));
     }
 }

@@ -3,7 +3,7 @@ use crate::locate::Game;
 use crate::log;
 use crate::mem::{ptr_ok, read, read_bytes};
 
-const ENTITY_TYPE_PED: u8 = 3;
+pub(crate) const ENTITY_TYPE_PED: u8 = 3;
 const HANDLE_IDX: u32 = 0x0001_ffff;
 const PED_DUMP: usize = 0x100;
 const ENTITY_POS: u64 = 0x70;
