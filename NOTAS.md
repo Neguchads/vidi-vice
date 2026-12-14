@@ -8,6 +8,7 @@
 - **Portado do Kerosene/chiev-vi:** emotes (mãos para cima, encolher, queda livre, parar), suicídio com dupla pressão, ghost, sem gravidade, limpar sangue, apagar fogo, status do player (vida, armadura, move rate, precisão), 6 estrelas travadas, desativar procurado, hop e pulo grande, sem chave (trava + bits do imobilizador, re-check), desfazer teleporte, coordenadas X/Y/Z + ir, revelar mapa (grid FOW incremental de 420.009 pontos), velocidade do jogo, chuva, vento (força e direção). O que o jogo reseta por frame é reaplicado em `gaps::tick`; todo teleporte chama `gaps::remember`.
 - **Implementado e compilado:** ações assíncronas, reset de emergência teclado/controle, 340 veículos, 863 peds, 1.424 animações por cenário, cinco idiomas, logger/crash log e autopilot com anti-stuck.
 - **PT-BR revisado (2026-12-13):** arquivo TOML válido, todas as 744 chaves atuais cobertas; quatro descrições que ainda estavam em inglês e erros de concordância corrigidos. Teste de cobertura de idiomas passou.
+- **Pessoas salvas: 20 vagas (2026-12-13):** limite ampliado mantendo o formato de persistência `personN=` e compatibilidade das vagas 1-10. Teste de ida e volta da vaga 20 passou; alteração ainda não instalada nem testada ao vivo.
 - **Testado localmente:**
   - Base: 116 testes core + 2 loader.
   - Skills: 118 testes core + 2 loader.

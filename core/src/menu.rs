@@ -2168,7 +2168,7 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
             93 => "Enter: the next F-key for doing what a prompt offers (saved)",
             99 => "Left / Right: buttons held together flip first person (saved); each still does its own thing in the game",
             98 => "Menu language: Left / Right (saved). Translations are made by players: see the project page",
-            89 => "10 slots: Enter spawns a saved person (empty: saves the closest); Right saves over it",
+            89 => "20 slots: Enter spawns a saved person (empty: saves the closest); Right saves over it",
             _ => "",
         },
         Row::Search => "Enter, or Tab on any page: type to find any row",

@@ -93,7 +93,7 @@ Comprehensive feature mapping between **[Lechefdev/chiev-vi](https://github.com/
 | **Teleport** | Named location presets, step nudges, safe ground/water landing |
 | **Time & Weather** | Snow and full weather catalog; current menu has minute, PC clock, game speed, rain/wind controls and lightning, but not every weather type |
 | **World & Map** | Night/thermal vision, sea-level offset, persistent Keep Area Clear; mission-safe Clear Area behavior still needs verification |
-| **NPCs & Squad** | Freeze/clone NPC actions, gang war / zombie horde / survival waves, remaining advanced squad orders, Freeze Traffic and per-entity no-random-spawn controls |
+| **NPCs & Squad** | NPC Inspector/3D marker, freeze/clone, gang war / zombie horde / survival waves, remaining advanced squad orders, Freeze Traffic and per-entity no-random-spawn controls. Saved people now have 20 slots. |
 | **Story / Misc** | Fast-forward opening scenes (new game) |
 | **Localization** | French, Spanish and Arabic menu translations (Vidi Vice currently has EN, PT-BR, RU, TR and ZH-CN) |
 

@@ -89,3 +89,9 @@
 - **Decision:** `scriptspawn::run_task` and `run_tasks` dispatch task-availability checks, task-type diagnostics, and polling through `scriptthread::call_in`; worker threads must not read the script program from thread-local state.
 - **Why:** The spawn log showed a false “no script program is open” result because menu actions run on a worker thread, not a game script thread. Checking in the correct context allows ped and bodyguard creation to reach the registered task.
 - **Reversal:** Use a thread-independent task registry only if the runtime exposes one with equivalent validity guarantees.
+
+## 16. Expand Saved-Person Slots Without Changing the Settings Format
+
+- **Decision:** Increase `people::SAVED_COUNT` from 10 to 20 while retaining the existing `personN=<model>,<outfit>` settings keys.
+- **Why:** The menu already generates slots and labels from the constant, and settings load/save iterates that same array. Keeping the key shape preserves existing `person1` through `person10` data while adding `person11` through `person20`.
+- **Reversal:** If the settings file later needs versioned collections or unbounded slots, migrate through an explicit backward-compatible parser rather than changing the key format in place.

@@ -45,7 +45,7 @@ Complete comparison between **[ACDevkit/Kerosene](https://github.com/ACDevkit/Ke
 
 ## 3. Shared Kerosene + Chiev VI Features: Current Gaps
 
-- **NPCs:** full NPC Inspector/3D marker and 20-slot saved-NPC parity (this menu has 10 saved-person slots); freeze/clone and advanced gang-war, zombie and survival modes. Nearby actions and basic bodyguard orders already exist.
+- **NPCs:** full NPC Inspector/3D marker; 20 saved-person slots are implemented, but freeze/clone and advanced gang-war, zombie and survival modes remain missing. Nearby actions and basic bodyguard orders already exist.
 - **Animations:** the 1,424-scenario catalog is generated and included; the full experience still needs live validation.
 - **World & Police:** map reveal and six-star lock are implemented. Lock Cash/Bank and persistent Keep Area Clear remain gaps; mission-ped preservation by the one-shot Clear Area action is unverified.
 - **Vehicles:** No Key Needed and Infinite Fuel exist. Speedometer currently has `km/h` and `mph`, but not `m/s` or peak speed. Vehicle Dash/Side jump and siren are missing; player Hop/Big jump are not equivalent to vehicle stunts.

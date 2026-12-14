@@ -28,7 +28,7 @@ Mod menu open-source para modo história na build `1.0.2.1`, escrito em Rust 202
   <a href="#plugin-vise"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/feature-prone-combat-dark.svg"><img src="docs/assets/readme/feature-prone-combat.svg" alt="Prone e Combate — deitar, rastejar, atirar deitado, modo deus, câmera lenta" width="49%"></picture></a>
 </p>
 <p align="center">
-  <a href="docs/CHIEV_VI_GAP_MAP.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/feature-world-vehicles-dark.svg"><img src="docs/assets/readme/feature-world-vehicles.svg" alt="Mundo e Veículos — garagem, piloto automático, tuning, ESP, guarda-costas" width="49%"></picture></a>
+  <a href="docs/CHIEV_VI_GAP_MAP.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/feature-world-vehicles-dark.svg"><img src="docs/assets/readme/feature-world-vehicles.svg" alt="Mundo e Veículos — garagem, piloto automático, tuning, ESP, guarda-costas e 20 vagas para pessoas" width="49%"></picture></a>
   <a href="docs/DECISIONS.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/feature-architecture-qa-dark.svg"><img src="docs/assets/readme/feature-architecture-qa.svg" alt="Arquitetura Rust e QA — RVAs validados por bytes, 4 idiomas, testes travados" width="49%"></picture></a>
 </p>
 

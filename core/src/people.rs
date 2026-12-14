@@ -1303,7 +1303,7 @@ pub fn copy_nearest(g: &Game) -> String {
     spawn_copy(g, model, crate::outfit::equipped(h))
 }
 
-pub const SAVED_COUNT: usize = 10;
+pub const SAVED_COUNT: usize = 20;
 static SAVED: Mutex<[Option<(u64, u32)>; SAVED_COUNT]> = Mutex::new([None; SAVED_COUNT]);
 
 pub fn saved_to_settings() -> String {
@@ -1350,6 +1350,33 @@ mod tests {
         assert_eq!(super::parse_saved("0,1"), None);
         assert_eq!(super::parse_saved("zz,1"), None);
         assert_eq!(super::parse_saved("12"), None);
+    }
+
+    #[test]
+    fn saved_person_slots_persist_through_slot_twenty() {
+        let original = super::SAVED.lock().unwrap().clone();
+        *super::SAVED.lock().unwrap() = [None; super::SAVED_COUNT];
+        {
+            let mut saved = super::SAVED.lock().unwrap();
+            saved[0] = Some((0x1111, 0xaaaa));
+            saved[9] = Some((0x9999, 0xbbbb));
+            saved[19] = Some((0x9546_0bfd_b390_7738, 0x1a2b));
+        }
+        let settings = super::saved_to_settings();
+        assert!(settings.contains("person1=1111,aaaa\n"));
+        assert!(settings.contains("person10=9999,bbbb\n"));
+        assert!(settings.contains("person20=95460bfdb3907738,1a2b\n"));
+        *super::SAVED.lock().unwrap() = [None; super::SAVED_COUNT];
+        super::saved_from_settings(&|key| settings.lines().find_map(|line| {
+            let (name, value) = line.split_once('=')?;
+            (name == key).then(|| value.to_string())
+        }));
+        let saved = super::SAVED.lock().unwrap();
+        assert_eq!(saved[0], Some((0x1111, 0xaaaa)));
+        assert_eq!(saved[9], Some((0x9999, 0xbbbb)));
+        assert_eq!(saved[19], Some((0x9546_0bfd_b390_7738, 0x1a2b)));
+        drop(saved);
+        *super::SAVED.lock().unwrap() = original;
     }
 
     #[test]

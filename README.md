@@ -41,7 +41,7 @@ Independent, open-source story-mode mod menu for build `1.0.2.1` written in Rust
 | **Player & combat** | Prone & firing while prone, emotes, health/armor/move-rate controls, ghost/no-gravity, shockwave, nearby-ped actions and bodyguard orders |
 | **Weapons** | Give all weapons, refill/empty ammo, infinite ammo / reserve ammo, no reload, fire & explosive bullets, weapons anywhere |
 | **Vehicles** | Spawn by class & search, claim & garage management, repair, flip, max upgrades, boost, autopilot (waypoint / police evasion / wander), speedometer, headlight level, no-key and vehicle gravity |
-| **World & people** | ESP, enemy map blips, map reveal, coordinates and undo teleport, time/weather controls, 1,424 scenario animations, nearby-ped actions, bodyguards and saved people |
+| **World & people** | ESP, enemy map blips, map reveal, coordinates and undo teleport, time/weather controls, 1,424 scenario animations, nearby-ped actions, bodyguards and 20 saved-person slots |
 | **Police & story** | Clear wanted, wanted +1, never wanted, suspect stars, skip checkpoint, auto-skip on fail, skip cutscenes |
 | **Menu & languages** | Built-in search with synonyms, input-device selection and controller support (including DualSense extra buttons); English, Brazilian Portuguese, Russian, Turkish and Simplified Chinese |
 
