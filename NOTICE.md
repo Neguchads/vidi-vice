@@ -57,6 +57,11 @@ general focus). It takes from:
   switching (`SET_DRIVER_ABILITY`, `SET_DRIVER_AGGRESSIVENESS`, `SET_DRIVER_RACING_MODIFIER`,
   `TASK_VEHICLE_MISSION_COORS_TARGET`, `TASK_VEHICLE_MISSION_PED_TARGET`, `TASK_VEHICLE_DRIVE_WANDER`,
   `TASK_VEHICLE_TEMP_ACTION`, `SET_PED_INTO_VEHICLE`) used in `core/src/car.rs`.
+- **Police siren research:** the four shared vehicle-part hashes and the horn-driven siren method are
+  credited to Gamen0ut's #70, as documented and ported by **Kerosene contributors**
+  (<https://github.com/ACDevkit/Kerosene>, MIT, `src/siren.cpp`). This build has no
+  `SET_VEHICLE_SIREN` native; `core/src/car.rs` fits those parts through the existing runtime item
+  catalog instead.
 
 ## Additional term (GPL-3.0 section 7(b): preservation of author attributions)
 

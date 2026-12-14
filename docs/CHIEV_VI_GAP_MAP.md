@@ -82,7 +82,7 @@ Comprehensive feature mapping between **[Lechefdev/chiev-vi](https://github.com/
 | Vehicle stunts (`Hop`, `Dash`, `Big jump`, `Side jump`) | Yes | Player Hop/Big jump; no vehicle Dash/Side jump | **Partial** |
 | Autopilot speed slider & Wander mode | Yes | Yes (`car.rs`, modes and speed slider) | Ported |
 | No key needed (immobilizers off), Uses no fuel toggle | Yes | Yes (`gaps.rs`, row 260; fuel toggle) | Ported |
-| Siren, Headlight multiplier, Vehicle gravity | Yes | Headlight multiplier and vehicle-gravity toggle; no siren | **Partial** |
+| Siren, Headlight multiplier, Vehicle gravity | Yes | Police siren parts can be fitted; horn use still needs live validation. Headlight multiplier and vehicle-gravity toggle | **Partial** |
 
 ---
 

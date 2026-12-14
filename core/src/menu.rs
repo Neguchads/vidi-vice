@@ -373,7 +373,7 @@ pub(crate) const SECTIONS: [(&str, &str, &[usize]); 40] = [
     ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72, 420, 421, 422, 423]),
     ("Vehicle tuning", "Repair, flip, max out, boost, refuel, fuel, invincible, auto-repair, nitrous", &[30, 36, 33, 37, 38, TOGGLE + 21, TOGGLE + 11, TOGGLE + 12, TOGGLE + 7]),
     ("Vehicle looks", "Clean or filthy, random looks, paint, finish, unique looks, variants, dirt colour", &[TOGGLE + 13, 39, 19, 14, 15, 18, 16, 17, 12]),
-    ("Controls", "Engine, lights, doors, hazard lights, speedometer, hop, jump, no key", &[67, 68, 69, 70, TOGGLE + 31, 258, 259, 260, 281, 282]),
+    ("Controls", "Engine, lights, doors, hazard lights, police siren, speedometer, hop, jump, no key", &[67, 68, 69, 70, 434, TOGGLE + 31, 258, 259, 260, 281, 282]),
     ("Playable characters", "Play as Vicki, Mandy, or back to yourself", &[81, 82, 78]),
     ("Clothes", "Take off / put back; outfit next, remove piece, put piece back", &[60, 90, 57, 58, 59]),
     ("Body", "Chest and butt jiggle, muscle, weight, body type, apply", &[83, 84, 95, 94, 96, 97]),
@@ -804,6 +804,7 @@ fn row_label(m: &Menu, r: &Row) -> String {
             421 => crate::car::ap_style_label(),
             422 => crate::car::ap_speed_label(),
             423 => crate::car::ap_driver_label(),
+            434 => tr("Police siren").into(),
             430 => format!("{}  \u{25b8}  ({})", tr("Animations"), m.cats[Kind::Anim as usize].len()),
             431 => tr("Stop animation").into(),
             432 => format!("{}: {}", tr("Play on"), crate::anim::target_label()),
@@ -973,6 +974,7 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
         421 => return crate::car::step_ap_style(true),
         422 => return crate::car::step_ap_speed(true),
         423 => return crate::car::step_ap_driver(true),
+        434 => return crate::car::siren(g),
         431 => {
             let g = *g;
             return crate::anim::stop(&g);
@@ -2076,6 +2078,7 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
             421 => "Left / Right: Normal, Fast (skip red lights), or Aggressive (cut traffic & against traffic)",
             422 => "Left / Right: autopilot cruise speed (72 to 324 km/h)",
             423 => "Left / Right: Solo (you drive), Ghost driver (invisible driver, you shoot), or Partner (you shoot)",
+            434 => "Adds a police siren, lights and sound; press the horn to use it",
             430 => "Pick a scenario animation by group: dance, sit, lean, smoke, phone, workout... It plays on whoever Play on points at",
             431 => "Ends the scenario animation that is playing",
             432 => "Who plays the animations you pick: you, or the nearest person",
@@ -3112,6 +3115,8 @@ mod tests {
         assert_eq!(row_label(&MENU.lock().unwrap(), &Row::Action(229)), "Modified edition (9 Dec 2026): prone by Zyder. WorldSmith by worldsmithh.");
         assert!(help_en(&MENU.lock().unwrap(), &Row::Action(229)).contains("worldsmithh") && help_en(&MENU.lock().unwrap(), &Row::Action(229)).contains("Zyder"));
         assert_eq!((SECTIONS[2].0, SECTIONS[6].0), ("Vehicles", "Police"));
+        assert!(all.contains(&434));
+        assert!(help_en(&MENU.lock().unwrap(), &Row::Action(434)).contains("horn"));
         assert!([43, 105, 106, 143, 41, 55, 56, 46, 66, 83, 84, 52, 31, 12, 64].iter().all(|i| all.contains(i) || *i == 42));
         assert_eq!((step1(0, 4, true), step1(0, 4, false), step1(4, 4, true), step1(1, 4, false), step1(3, 4, false)), (1, 4, 1, 4, 2));
         assert!(slider(29).is_none() && slider(31) == Some((None, 4)));
@@ -3202,7 +3207,7 @@ mod tests {
         v.extend(["Squad order"].into_iter().chain(crate::people::SQUAD_ORDERS));
         {
             let m = MENU.lock().unwrap();
-            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410, 420, 421, 422, 423, 430, 431, 432, 433]).chain(240..=crate::gaps::LAST).map(Row::Action));
+            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(PROGRESS_ROWS).chain(PRONE_ROWS).chain([POPUPS_ROW]).chain(300..=310).chain([360, 400, 410, 420, 421, 422, 423, 430, 431, 432, 433, 434]).chain(240..=crate::gaps::LAST).map(Row::Action));
             for r in rows.chain([Row::Search, Row::Slot(0), Row::Saved(0), Row::Pick(0, 0), Row::Pick(0, 1)]) {
                 v.push(help_en(&m, &r));
             }

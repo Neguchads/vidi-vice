@@ -17,6 +17,16 @@ pub const LIGHTS: [(&str, u64); 3] = [("game", 0), ("on", 2), ("off", 1)];
 pub static LIGHT: AtomicUsize = AtomicUsize::new(0);
 pub static HAZARDS: AtomicBool = AtomicBool::new(false);
 
+const SIREN_PARTS: [u32; 4] = [0x4FD2_48B1, 0xE98F_6CA0, 0xECEA_BCD5, 0x8B99_F1D5];
+
+fn siren_parts_needed(installed: &[u32]) -> Vec<u32> {
+    SIREN_PARTS
+        .iter()
+        .copied()
+        .filter(|part| !installed.contains(part))
+        .collect()
+}
+
 fn with_car<R: Send + 'static>(f: impl FnOnce([u64; 2]) -> R + Send + 'static) -> Option<R> {
     crate::scriptthread::call(move || {
         let p = native(PLAYER_PED_ID, &[])?;
@@ -83,6 +93,27 @@ pub fn hazards() -> String {
         }
         None => NO_CAR.into(),
     }
+}
+
+pub fn siren(g: &crate::locate::Game) -> String {
+    let Some(vehicle) = with_car(|v| v[0]) else {
+        return tr("Get in a vehicle first").into();
+    };
+    let installed: Vec<u32> = SIREN_PARTS
+        .iter()
+        .copied()
+        .filter(|&part| crate::spawn::has_item(g, vehicle, part))
+        .collect();
+    let missing = siren_parts_needed(&installed);
+    if missing.is_empty() {
+        return tr("This vehicle already has a siren; use the horn").into();
+    }
+    for part in missing {
+        if !crate::spawn::install_item(g, vehicle, part) {
+            return tr("Could not add siren parts").into();
+        }
+    }
+    tr("Siren added; press the horn to use it").into()
 }
 
 const SET_VEHICLE_ON_GROUND_PROPERLY: u64 = 0xFE1F_80AD_8D9C_CCDA;
@@ -691,5 +722,17 @@ mod tests {
         assert!(!recovery_allowed(0)); // Normal stops for traffic and lights
         assert!(recovery_allowed(1)); // Fast
         assert!(recovery_allowed(2)); // Aggressive
+    }
+
+
+    #[test]
+    fn siren_parts_are_added_only_when_missing() {
+        assert_eq!(SIREN_PARTS, [0x4FD2_48B1, 0xE98F_6CA0, 0xECEA_BCD5, 0x8B99_F1D5]);
+        assert_eq!(siren_parts_needed(&[]), SIREN_PARTS);
+        assert_eq!(
+            siren_parts_needed(&[SIREN_PARTS[0], SIREN_PARTS[2]]),
+            [SIREN_PARTS[1], SIREN_PARTS[3]]
+        );
+        assert!(siren_parts_needed(&SIREN_PARTS).is_empty());
     }
 }

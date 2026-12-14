@@ -3,19 +3,20 @@
 ## Estado real
 
 - **Spawn de peds/guarda-costas corrigido no código, ainda não instalado (2026-12-13):** o log provou que `has_ped_task()` consultava estado local da thread errada e concluía que não havia programa aberto. A checagem e o diagnóstico agora rodam numa thread do jogo; o seletor `Person` existente define o modelo para `Spawn person` e `Spawn bodyguards`. Testes e build passaram; falta instalar e confirmar no jogo.
-- **Rows 271-285 implementadas:** lançar para cima, opacidade, drunk, suor, secar água, sem colisão, shockwave, minuto e relógio do PC, relâmpago, brilho dos faróis, gravidade do veículo, recarregar/esvaziar munição e ordens de guarda-costas; ações próximas incluem mãos para cima, atacar, algemar/soltar, render-se, lançar e excluir. Strings nos cinco idiomas. O core instalado continua com SHA256 `ADFC39A29326F0F7752EC41B1216C0697267392E44552148D044DA9DD7C0CC55`. Faltam testes ao vivo; snow, siren, dash/side jump e lacunas de catálogo seguem abertas.
-- **Implementado e enviado no PR #5 (branch `fix/bodyguard-ped-spawn`, commit `e7f0a87`, ainda aberto):** além dos gaps 240-285, diagnóstico de spawn, pool de peds correto, teleporte ao último slot, `vehicle-names.txt` e seleção de modelo de ped. Correção recente move a checagem de tarefa para a thread de script; passou em base 116, skills 118, experiments 140 (2 testes ignorados em cada) e build release. A correção não está instalada; o core no Vodka mantém o SHA256 acima.
+- **Rows 271-285 implementadas:** lançar para cima, opacidade, drunk, suor, secar água, sem colisão, shockwave, minuto e relógio do PC, relâmpago, brilho dos faróis, gravidade do veículo, recarregar/esvaziar munição e ordens de guarda-costas; ações próximas incluem mãos para cima, atacar, algemar/soltar, render-se, lançar e excluir. Strings nos cinco idiomas. O core instalado continua com SHA256 `ADFC39A29326F0F7752EC41B1216C0697267392E44552148D044DA9DD7C0CC55`. Falta teste ao vivo; snow, dash/side jump e lacunas de catálogo seguem abertas.
+- **Implementado e enviado no PR #5 (branch `fix/bodyguard-ped-spawn`, aberto):** gaps 240-285, diagnóstico de spawn, pool de peds correto, teleporte ao último slot, `vehicle-names.txt`, seleção de modelo, 20 vagas salvas e sirene policial via instalação das peças comuns. A correção de spawn e a sirene ainda não foram testadas no jogo; o core instalado mantém o SHA256 acima.
 - **Portado do Kerosene/chiev-vi:** emotes (mãos para cima, encolher, queda livre, parar), suicídio com dupla pressão, ghost, sem gravidade, limpar sangue, apagar fogo, status do player (vida, armadura, move rate, precisão), 6 estrelas travadas, desativar procurado, hop e pulo grande, sem chave (trava + bits do imobilizador, re-check), desfazer teleporte, coordenadas X/Y/Z + ir, revelar mapa (grid FOW incremental de 420.009 pontos), velocidade do jogo, chuva, vento (força e direção). O que o jogo reseta por frame é reaplicado em `gaps::tick`; todo teleporte chama `gaps::remember`.
 - **Implementado e compilado:** ações assíncronas, reset de emergência teclado/controle, 340 veículos, 863 peds, 1.424 animações por cenário, cinco idiomas, logger/crash log e autopilot com anti-stuck.
 - **PT-BR revisado (2026-12-13):** arquivo TOML válido, todas as 744 chaves atuais cobertas; quatro descrições que ainda estavam em inglês e erros de concordância corrigidos. Teste de cobertura de idiomas passou.
 - **Pessoas salvas: 20 vagas (2026-12-13):** limite ampliado mantendo o formato de persistência `personN=` e compatibilidade das vagas 1-10. Teste de ida e volta da vaga 20 passou; alteração ainda não instalada nem testada ao vivo.
+- **Sirene policial (2026-12-13):** `Vehicles > Controls > Police siren` instala as quatro peças compartilhadas via catálogo de itens em runtime; a buzina controla luz e som. A ação detecta as peças existentes e evita duplicatas. A base nativa do build não contém `SET_VEHICLE_SIREN`; evidência local e crédito estão em `NOTICE.md` e `docs/DECISIONS.md`. Testes automatizados e build passaram; validar no console ainda está pendente e a DLL instalada não mudou.
 - **Testado localmente:**
-  - Base: 116 testes core + 2 loader.
-  - Skills: 118 testes core + 2 loader.
-  - Experiments: 140 testes core + 2 loader.
+  - Base: 118 testes core passaram + 2 ignorados; 2 testes loader passaram.
+  - Skills: 120 testes core passaram + 2 ignorados; 2 testes loader passaram.
+  - Experiments: 142 testes core passaram + 2 ignorados; 2 testes loader passaram.
   - `cargo build --release --locked` passou após as mudanças atuais.
   - 340 veículos, 863 peds, 1.424 animações e 340 nomes de veículo (`vehicle-names.txt`) gerados e instalados nos dois data dirs.
-  - Core instalado SHA256 `ADFC39A29326F0F7752EC41B1216C0697267392E44552148D044DA9DD7C0CC55`; não contém o commit `e7f0a87`.
+  - Core instalado SHA256 `ADFC39A29326F0F7752EC41B1216C0697267392E44552148D044DA9DD7C0CC55`; não contém a branch de trabalho atual.
 - **Testado ao vivo pelo usuário:** o menu e os recursos foram confirmados como instalados, mas a conversa não registra logs ou um checklist final verificável por cada bug. Portanto, não declarar que spawn, Give weapons, tunagem, animações e autopilot passaram em runtime sem evidência.
 
 ## Falta
@@ -24,6 +25,7 @@
 - Instalar o commit `e7f0a87` e testar seleção em `Person`, `Spawn person`, `Spawn bodyguards` e `Spawn enemies`; confirmar o modelo e consultar `scriptspawn:` / `people:` no log.
 - Teste ao vivo de pessoa próxima (`Spawn a copy of the nearest person`, `Play as nearest person`): `peds_near` agora acha o pool certo pelo ped do jogador; se continuar "nobody within 10 m" perto de gente, o log mostra `people: no entity pool holds the player ped`.
 - Teste ao vivo de `Go to last saved position` (Teleport) e de `Make this vehicle mine` num carro da lista (agora com `vehicle-names.txt` instalado; "unknown model" só para carro fora da lista).
+- Teste ao vivo da sirene: instalar as peças uma vez, confirmar buzina com luz e som, repetir a ação e confirmar que não duplica peças.
 - Evidência pós-instalação: arquivos de log novos, resultado de spawn/arma/tuning e mensagem final de cada ação.
 - Evidência da tecla de emergência: Ctrl+Shift+F8 e segurar B com movimento recuperado.
 - Evidência das animações: escolher Dance, começar cenário, Stop e Replay.

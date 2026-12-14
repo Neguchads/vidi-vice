@@ -95,3 +95,9 @@
 - **Decision:** Increase `people::SAVED_COUNT` from 10 to 20 while retaining the existing `personN=<model>,<outfit>` settings keys.
 - **Why:** The menu already generates slots and labels from the constant, and settings load/save iterates that same array. Keeping the key shape preserves existing `person1` through `person10` data while adding `person11` through `person20`.
 - **Reversal:** If the settings file later needs versioned collections or unbounded slots, migrate through an explicit backward-compatible parser rather than changing the key format in place.
+
+## 17. Police Siren Uses Runtime Vehicle Parts, Not a Missing Native
+
+- **Decision:** Add the four shared police-siren parts through the existing vehicle item registry and `install_item`; the horn then controls the siren. Do not call the siren hash from another game's native database.
+- **Why:** The build `1.0.2.1` NativeDB has no `SET_VEHICLE_SIREN`; local vehicle research reports the horn-driven siren comes from the vehicle parts. The action checks for already-installed parts, so repeating it does not add duplicates.
+- **Reversal:** Replace the part-based action only if a native or safer game-supported toggle is confirmed for this exact build. Live behavior remains unverified.
