@@ -28,7 +28,7 @@ Complete comparison between **[ACDevkit/Kerosene](https://github.com/ACDevkit/Ke
 | --- | --- | --- |
 | **Character Editor** | Stand Straight When Taller, Clothes Fit/Arm Length, Animated DOF Skip | Missing; planned for Character Editor v2 |
 | **Appearance** | NPC wardrobe, Dress Like Me/This Ped, saved Character Looks | Missing; requires runtime enumeration, not static catalogs |
-| **Vehicles** | Live RGB paint | Missing; regular paint and preset/part installation are separate features |
+| **Vehicles** | Live RGB paint | RGB sliders match to the nearest colour in the runtime paint catalog and apply on every channel change; in-game validation pending |
 | **Vehicles** | Nitrous | Partial: unlimited nitrous toggle exists; custom tuning is not implemented |
 | **Vehicles** | Smart tracker removal with late re-check | Partial: tracker removal exists, delayed 1.5 s / 5 s re-check is missing |
 | **Peds / Gameplay** | Animal controls | Missing |

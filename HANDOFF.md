@@ -13,6 +13,7 @@
 - **Saved people expanded to 20 slots (2026-12-13):** `people::SAVED_COUNT` is now 20; the existing `personN=` settings format preserves slots 1-10 and also reads/writes 11-20. A regression test round-trips slot 20. Local tests/build pass; not installed or live-tested.
 - **Police Siren (2026-12-13):** `Controls -> Police siren` installs the four shared siren parts from the runtime item catalog; use the vehicle horn to activate the siren. Repeat presses check installed parts and do not duplicate them. The build's native database has no `SET_VEHICLE_SIREN`; the parts-based behavior is credited in `NOTICE.md` to Gamen0ut's #70 and Kerosene's documented port. Automated tests/build pass, but no in-game validation or DLL install occurred.
 - **Vehicle Dash and Side jump (2026-12-13):** `Controls -> Dash forward` applies a strong forward velocity and small lift; `Side jump` combines forward, rightward and upward velocity relative to the vehicle's facing. Actions 435/436 use NativeDB-confirmed direction and velocity hashes, matching the local Chiev VI trainer method; the planar vector calculation is tested. Build/tests pass, but in-game physics remain unverified and the DLL is unchanged.
+- **Live RGB paint (2026-12-14):** `Vehicle looks` now has red/green/blue sliders (437-439); each step applies the closest RGB match from the runtime paint catalog through the existing respray path. Matching and byte-boundary tests pass, and all five translations are covered. This is nearest-catalog paint, not exact arbitrary RGB; live behavior is unverified and the installed DLL was not changed.
 - **Make this vehicle mine (2026-12-13):** `garage::model_name` needs `vehicle-names.txt` beside the data, which was never installed; `tools/make_spawn_data.py` now writes it and it is installed in both data dirs (340 names), so "unknown model" only appears for a car outside the list.
 - **Menu stability (2026-12-12):** `menu::start_job` runs one action at a time on its own thread and `tick` only polls `Menu::status`; `scriptspawn::run_task`/`run_tasks` check task availability and poll on a script thread, abort after 4 unanswered 750 ms polls or 12 s, and stop on a cancellation epoch; `menu::reset` (Ctrl+Shift+F8, or holding B while the pad drives the menu) closes the menu, clears queued keys/search, cancels the task and calls `padmenu::unlock` to give the controller back.
 - **Spawn lists:** `tools/make_spawn_data.py` writes `vehicles.txt` and `ped-models.tsv` into the data folder from public name lists (Kerosene MIT, chiev-vi nativedb), key = low 64 bits of MurmurHash3 x64 128 (seed 0) of the lower-case name, accepted only when chiev's `mm3_lo64` agrees. Installed in `%LOCALAPPDATA%\worldsmith` and `B:\Jogos\GTA6 Vodka\data\worldsmith`; `menu::load` accepts names with spaces and size `0` (size read from `spawn::model_size` at run time).
@@ -39,9 +40,10 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
 ## What Is Verified vs. Pending
 
 - **Verified locally:**
-  - `cargo test --release --locked` (116 core passed, 2 ignored; 2 loader passed), including menu reset, gap rows, coordinate grid and reveal grid tests.
-  - `cargo test --release --locked --features skills` (118 core passed, 2 ignored; 2 loader passed).
-  - `cargo test --release --locked --features experiments` (140 core passed, 2 ignored; 2 loader passed).
+  - `cargo test --release --locked` (121 core passed, 2 ignored; 2 loader passed).
+  - `cargo test --release --locked --features skills` (123 core passed, 2 ignored; 2 loader passed).
+  - `cargo test --release --locked --features experiments` (145 core passed, 2 ignored; 2 loader passed).
+  - `cargo build --release --locked` passed after RGB changes. `cargo fmt --all -- --check` reports widespread formatting differences across existing files; no repository-wide reformat was applied.
   - Current installed core SHA256: `ADFC39A29326F0F7752EC41B1216C0697267392E44552148D044DA9DD7C0CC55`; this is the prior build without commit `e7f0a87`. Old core backup: `C:\Users\Desktop\AppData\Local\Temp\opencode\worldsmith_core_before_271_285.dll`. Five translations are copied to both data dirs.
   - `tools/make_spawn_data.py` produced 340 vehicles and 863 ped models.
   - `tools/make_anim_data.py` produced 1,424 scenario animations; data installed in both data dirs.
@@ -63,7 +65,7 @@ All native/engine calls verify prologue bytes via `site_ok()` before execution:
 
 1. Live-test rows 271-285 and nearby-person actions (Series S, Frame Generation OFF, one action at a time); inspect `C:\Users\Desktop\AppData\Local\worldsmith\vidi-vice.log`.
 2. Install commit `e7f0a87` and live-test `Person` selection, `Spawn person`, and `Spawn bodyguards`; confirm the spawned models and inspect `scriptspawn:` / `people:` log lines. Test one action at a time with Frame Generation off.
-3. Live-test spawn, Police Siren, Dash and Side jump on Series S with Frame Generation off, one action at a time. Siren: fit once, test horn lights/audio, repeat and check no duplicate parts. Stunts: test Dash and Side jump in a safe open area, verify direction/lift, and check the car remains controllable.
+3. Live-test spawn, Police Siren, Dash, Side jump and RGB paint on Series S with Frame Generation off, one action at a time. Siren: fit once, test horn lights/audio, repeat and check no duplicate parts. Stunts: test Dash and Side jump in a safe open area, verify direction/lift, and check the car remains controllable. RGB: adjust each channel and confirm the nearest paint updates; the DLL remains untouched until explicitly authorized.
 4. Do not install or merge PR #5 before live-test evidence; keep the installed DLL unchanged.
 5. Continue parity work in tested slices: RGB paint, appearance, NPC/animal modes, weapon/loadout tools, weather/teleport/world controls, capture/UX, and addon/simulator work.
 6. Live-test `selftest.run` and autopilot (arrival without reverse loop; Evade police without repeated task reset).

@@ -107,3 +107,9 @@
 - **Decision:** Implement vehicle Dash and Side jump with the build-verified `GET_ENTITY_FORWARD_VECTOR` and `SET_ENTITY_VELOCITY` natives. Flatten and normalize the vehicle's XY facing, derive its right vector, and apply the reference forward/side/up speeds; keep the pure vector calculation unit-tested.
 - **Why:** The local Chiev VI trainer documents these actions using this exact movement model, and the NativeDB corroborates both hashes for build `1794606036`. No vehicle stunt native is needed. The source method and native-database attribution are recorded in `NOTICE.md`.
 - **Reversal:** Change the speeds or movement model only after live evidence on this build; automated tests verify vector composition, not the in-game feel or vehicle physics.
+
+## 19. RGB Paint Sliders Match the Runtime Vehicle Catalog
+
+- **Decision:** Add red, green, and blue sliders that repaint the nearest vehicle on every channel change. Match the requested RGB value to the nearest paint entry enumerated from the current runtime catalog, then use the existing `set_paint`/respray path; do not write raw RGB values into renderer offsets.
+- **Why:** The runtime paint catalog and respray path already handle this build's vehicle item records and refresh. The source research warns that direct extension writes may not appear until a vehicle streams again. Catalog matching is immediately testable as pure RGB distance math without adding engine hooks or static game data.
+- **Reversal:** Use exact arbitrary RGB only if a build-verified setter and live evidence prove the renderer updates safely. Current output is limited to the nearest catalog colour, and live behavior remains unverified.

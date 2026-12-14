@@ -78,6 +78,7 @@ Comprehensive feature mapping between **[Lechefdev/chiev-vi](https://github.com/
 | --- | --- | --- | --- |
 | Spawn by class, Search, Bring, Claim, Garage, Repair, Flip, Boost, Max upgrades, Lock, Clean/Filthy, Autopilot to waypoint | Yes | Yes (`spawn.rs`, `garage.rs`, `car.rs`, `toggles.rs`) | Parity |
 | Speedometer | Yes (`km/h` and `mph`) | Yes (`km/h` and `mph`) | Partial (no `m/s` or peak speed) |
+| Live RGB paint matcher | Yes | Yes (`Vehicle looks`, RGB sliders 437-439; nearest runtime-catalog colour applied on every change) | Partial (in-game validation pending) |
 | Police / service factory presets | Yes | No | **Gap** |
 | Vehicle stunts (`Hop`, `Dash`, `Big jump`, `Side jump`) | Yes | Player Hop/Big jump; vehicle Dash and Side jump added as actions 435/436; live behavior unverified | **Partial** |
 | Autopilot speed slider & Wander mode | Yes | Yes (`car.rs`, modes and speed slider) | Ported |
