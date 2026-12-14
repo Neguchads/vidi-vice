@@ -34,7 +34,7 @@ Master integration plan unifying **WorldSmith + Zyder Prone Edition**, **Chiev V
 
 - **Phase 1 — Character Editor v2**: *Stand Straight When Taller* (`0x048ADB00`, `0x048AB3F0`), *Clothes Fit + Arm Length* (`gm_*`), animated-DOF echo skip, localized status toasts.
 - **Phase 2 — UX & Capture Safety**: WASD pass-through with menu open, *Hide From Capture* (`WDA_EXCLUDEFROMCAPTURE`), *Clean Recording Mode*, *Ghost Observer (1-click)*, plus **Palmline** tabs, Favorites, Profiles, one-key presets and a live FPS/RAM footer.
-- **Phase 3 — World & Teleport Parity**: named bookmarks/landmarks, safe ground or water landing, lock cash/bank, maintain minimum balance, and persistent area/traffic controls.
-- **Phase 4 — Vehicles, Weapons & NPCs**: live RGB paint, tracker late re-check, vehicle dash/side jump and factory presets, weapon/loadout builder and fun guns, NPC inspector/3D marker, advanced squad tactics and remaining saved-NPC parity (20 slots are now implemented).
+- **Phase 3 — World & Teleport Parity**: snow and full weather catalog, named bookmarks/landmarks, safe ground or water landing, lock cash/bank, maintain minimum balance, Keep Area Clear and Freeze Traffic.
+- **Phase 4 — Vehicles, Weapons & NPCs**: siren, live RGB paint, tracker late re-check, vehicle dash/side jump and factory presets, per-category weapon picker, weapon/loadout builder and fun guns, NPC inspector/3D marker, advanced squad tactics (20 saved-person slots are implemented).
 - **Phase 5 — Runtime Appearance & Animals**: runtime-enumerated wardrobe/tattoos, collected character looks, clothes fit, stay-undressed toggle and animal controls. The 1,424-scenario animation catalog is already generated; live behavior still needs confirmation.
 - **Phase 6 — Ecosystem & Polish**: remaining translations (Polish, French, Spanish, Arabic), custom `.ini` themes, sandboxed `.asi` Addon API and SHA-256 updater script.
