@@ -50,7 +50,7 @@ Acesse **Character & body -> Character editor** no menu (`F8`, ou segure `RB` e 
 
 Mapeamos todas as funções de [Lechefdev/chiev-vi](https://github.com/Lechefdev/chiev-vi) frente ao Vidi Vice em [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md).
 
-> **No PR #5 (instalado localmente; teste ao vivo pendente):** seletor de entrada; status, emotes e acrobacias do personagem; procurado; desfazer teleporte e coordenadas; mapa, velocidade e clima; lançar para cima, opacidade, drunk/suor/água, colisão, shockwave, relógio, relâmpago, faróis, gravidade do veículo, munição, ações em pessoas próximas e ordens dos guarda-costas. As demais lacunas continuam em implementação; o comportamento depende do teste no jogo.
+> **PR #5 (`e7f0a87`, correção ainda não instalada):** a checagem da tarefa de spawn agora roda na thread de script, não na thread de trabalho do menu; isso corrige o falso “no script program” registrado no log. O seletor `Person` define o modelo usado em `Spawn person` e `Spawn bodyguards`. O core instalado continua na versão anterior; falta validar os spawns ao vivo.
 
 ---
 

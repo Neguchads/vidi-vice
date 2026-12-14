@@ -38,12 +38,12 @@ Independent, open-source story-mode mod menu for build `1.0.2.1` written in Rust
 | Area | Highlights |
 | --- | --- |
 | **Character & body** | Native Character Editor (55 body controls, 30 face sculpt bones, height scale, compare toggle, 5 presets), lead switch, playable characters (Vicki, Mandy, nearest), outfit controls, chest & butt jiggle physics |
-| **Player & combat** | Prone & firing while prone, invincible, damage proofs, infinite stamina, focus slow-mo, fast run, strength, no ragdoll, noclip, fly, heal, armor |
-| **Weapons** | Give all weapons, infinite ammo / reserve ammo, no reload, fire & explosive bullets, weapons anywhere |
-| **Vehicles** | Spawn by class & search, claim & garage management, repair, flip, max upgrades, boost, autopilot to waypoint (with Evade police & anti-stuck), liveries, clean/filthy |
-| **World & people** | ESP, enemy map blips, weather, time of day, slow motion, traffic/ped controls, riot, bodyguards, saved people, prop & building spawner, go to last saved position |
+| **Player & combat** | Prone & firing while prone, emotes, health/armor/move-rate controls, ghost/no-gravity, shockwave, nearby-ped actions and bodyguard orders |
+| **Weapons** | Give all weapons, refill/empty ammo, infinite ammo / reserve ammo, no reload, fire & explosive bullets, weapons anywhere |
+| **Vehicles** | Spawn by class & search, claim & garage management, repair, flip, max upgrades, boost, autopilot (waypoint / police evasion / wander), speedometer, headlight level, no-key and vehicle gravity |
+| **World & people** | ESP, enemy map blips, map reveal, coordinates and undo teleport, time/weather controls, 1,424 scenario animations, nearby-ped actions, bodyguards and saved people |
 | **Police & story** | Clear wanted, wanted +1, never wanted, suspect stars, skip checkpoint, auto-skip on fail, skip cutscenes |
-| **Menu & languages** | Built-in search with synonyms, controller support (including DualSense extra buttons), English, Russian, Turkish, Simplified Chinese (+ PT-BR in PR #4) |
+| **Menu & languages** | Built-in search with synonyms, input-device selection and controller support (including DualSense extra buttons); English, Brazilian Portuguese, Russian, Turkish and Simplified Chinese |
 
 </details>
 
@@ -73,10 +73,10 @@ We mapped every feature of [Lechefdev/chiev-vi](https://github.com/Lechefdev/chi
 | Character Editor (body controls, size, face sculpt, presets) | **Ported** in `core/src/character_editor.rs` |
 | Prone & firing while prone + VISE plugin | **Exclusive** to Vidi Vice (`core/src/prone.rs`, `vise-plugin/`) |
 | Runtime wardrobe/tattoo browser, ped look collection | Planned (requires runtime memory enumeration per Rule 2) |
-| Player emotes, scenario animations, hop/jump, player-status editor, world controls | **Ported** in `core/src/gaps.rs` and the Animations section (see the PR #5 note below) |
-| Vehicle stunts, squad tactics, WCUT gameplay | Mapped in [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) |
+| Player emotes/status, world controls, coordinates and teleport undo | **Ported** in `core/src/gaps.rs` |
+| Vehicle autopilot modes/speed, no-key, weather and bodyguard orders | **Ported in part**; remaining differences are in [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) |
 
-> **On PR #5 (installed locally, live test pending):** menu input-device selection; player status, stunts and emotes; wanted-level controls; teleport undo and coordinates; map reveal, game speed and weather; plus launch, opacity, drunk/sweat/water, collision, shockwave, clock, lightning, headlights, vehicle gravity, ammo controls, nearby-person commands and bodyguard orders. Remaining parity gaps are still being implemented; runtime behaviour needs an in-game check.
+> **PR #5 (`e7f0a87`, source fix not installed):** the spawn task check now runs on a game script thread instead of the menu worker, fixing the logged false “no script program” result. The existing `Person` catalog selection feeds both `Spawn person` and `Spawn bodyguards`. The installed core remains the previous build; live spawn validation is pending.
 
 ---
 
