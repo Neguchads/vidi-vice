@@ -101,3 +101,9 @@
 - **Decision:** Add the four shared police-siren parts through the existing vehicle item registry and `install_item`; the horn then controls the siren. Do not call the siren hash from another game's native database.
 - **Why:** The build `1.0.2.1` NativeDB has no `SET_VEHICLE_SIREN`; local vehicle research reports the horn-driven siren comes from the vehicle parts. The action checks for already-installed parts, so repeating it does not add duplicates.
 - **Reversal:** Replace the part-based action only if a native or safer game-supported toggle is confirmed for this exact build. Live behavior remains unverified.
+
+## 18. Vehicle Stunts Use Flat Facing and Direct Velocity
+
+- **Decision:** Implement vehicle Dash and Side jump with the build-verified `GET_ENTITY_FORWARD_VECTOR` and `SET_ENTITY_VELOCITY` natives. Flatten and normalize the vehicle's XY facing, derive its right vector, and apply the reference forward/side/up speeds; keep the pure vector calculation unit-tested.
+- **Why:** The local Chiev VI trainer documents these actions using this exact movement model, and the NativeDB corroborates both hashes for build `1794606036`. No vehicle stunt native is needed. The source method and native-database attribution are recorded in `NOTICE.md`.
+- **Reversal:** Change the speeds or movement model only after live evidence on this build; automated tests verify vector composition, not the in-game feel or vehicle physics.

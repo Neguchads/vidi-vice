@@ -10,10 +10,11 @@
 - **PT-BR revisado (2026-12-13):** arquivo TOML válido, todas as 744 chaves atuais cobertas; quatro descrições que ainda estavam em inglês e erros de concordância corrigidos. Teste de cobertura de idiomas passou.
 - **Pessoas salvas: 20 vagas (2026-12-13):** limite ampliado mantendo o formato de persistência `personN=` e compatibilidade das vagas 1-10. Teste de ida e volta da vaga 20 passou; alteração ainda não instalada nem testada ao vivo.
 - **Sirene policial (2026-12-13):** `Vehicles > Controls > Police siren` instala as quatro peças compartilhadas via catálogo de itens em runtime; a buzina controla luz e som. A ação detecta as peças existentes e evita duplicatas. A base nativa do build não contém `SET_VEHICLE_SIREN`; evidência local e crédito estão em `NOTICE.md` e `docs/DECISIONS.md`. Testes automatizados e build passaram; validar no console ainda está pendente e a DLL instalada não mudou.
+- **Dash e Side jump veiculares (2026-12-13):** `Controls > Dash forward` aplica impulso para frente com leve elevação; `Side jump` combina velocidades para frente, lado direito e cima, relativas à direção do veículo. Ações 435/436 usam os hashes corroborados no NativeDB local, método do sample trainer Chiev VI e teste puro da composição vetorial. Testes/build passaram; sensação física no jogo não foi validada e a DLL instalada segue intacta.
 - **Testado localmente:**
-  - Base: 118 testes core passaram + 2 ignorados; 2 testes loader passaram.
-  - Skills: 120 testes core passaram + 2 ignorados; 2 testes loader passaram.
-  - Experiments: 142 testes core passaram + 2 ignorados; 2 testes loader passaram.
+  - Base: 119 testes core passaram + 2 ignorados; 2 testes loader passaram.
+  - Skills: 121 testes core passaram + 2 ignorados; 2 testes loader passaram.
+  - Experiments: 143 testes core passaram + 2 ignorados; 2 testes loader passaram.
   - `cargo build --release --locked` passou após as mudanças atuais.
   - 340 veículos, 863 peds, 1.424 animações e 340 nomes de veículo (`vehicle-names.txt`) gerados e instalados nos dois data dirs.
   - Core instalado SHA256 `ADFC39A29326F0F7752EC41B1216C0697267392E44552148D044DA9DD7C0CC55`; não contém a branch de trabalho atual.

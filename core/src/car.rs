@@ -12,6 +12,8 @@ const SET_VEHICLE_INDICATOR_LIGHTS: u64 = 0x1561_A233_A564_614A;
 const SET_VEHICLE_DOOR_OPEN: u64 = 0x5B98_DBED_AAF3_1C6D;
 const SET_VEHICLE_DOORS_SHUT: u64 = 0xA4EE_0DA5_5B00_329B;
 const GET_VEHICLE_DOOR_ANGLE_RATIO: u64 = 0x098A_5D55_219F_EBD4;
+const GET_ENTITY_FORWARD_VECTOR: u64 = 0xA44F_6468_DBED_263F;
+const SET_ENTITY_VELOCITY: u64 = 0x9169_2E90_E366_4484;
 
 pub const LIGHTS: [(&str, u64); 3] = [("game", 0), ("on", 2), ("off", 1)];
 pub static LIGHT: AtomicUsize = AtomicUsize::new(0);
@@ -37,6 +39,56 @@ fn with_car<R: Send + 'static>(f: impl FnOnce([u64; 2]) -> R + Send + 'static) -
 }
 
 const NO_CAR: &str = "get in a car first";
+
+fn stunt_velocity(
+    forward: [f32; 3],
+    forward_speed: f32,
+    side_speed: f32,
+    vertical_speed: f32,
+) -> [f32; 3] {
+    let length = forward[0].hypot(forward[1]);
+    let flat_forward = if length > 0.01 {
+        [forward[0] / length, forward[1] / length]
+    } else {
+        [0.0, 1.0]
+    };
+    let right = [flat_forward[1], -flat_forward[0]];
+    [
+        flat_forward[0] * forward_speed + right[0] * side_speed,
+        flat_forward[1] * forward_speed + right[1] * side_speed,
+        vertical_speed,
+    ]
+}
+
+fn vehicle_stunt(
+    forward_speed: f32,
+    side_speed: f32,
+    vertical_speed: f32,
+    label: &'static str,
+) -> String {
+    with_car(move |vehicle| {
+        let Some(direction) = native(GET_ENTITY_FORWARD_VECTOR, &vehicle)
+            .map(|result| crate::scriptthread::to_v3(&result))
+        else {
+            return tr("Could not read vehicle direction").to_string();
+        };
+        let velocity = crate::scriptthread::v3(stunt_velocity(direction, forward_speed, side_speed, vertical_speed));
+        if native(SET_ENTITY_VELOCITY, &[vehicle[0], vehicle[1], velocity[0], velocity[1]]).is_some() {
+            tr(label).to_string()
+        } else {
+            tr("Could not move vehicle").to_string()
+        }
+    })
+    .unwrap_or_else(|| tr("Get in a vehicle first").into())
+}
+
+pub fn dash() -> String {
+    vehicle_stunt(36.0, 0.0, 1.5, "Dash forward")
+}
+
+pub fn side_jump() -> String {
+    vehicle_stunt(10.0, 18.0, 12.0, "Side jump")
+}
 
 pub fn engine() -> String {
     with_car(|v| {
@@ -734,5 +786,18 @@ mod tests {
             [SIREN_PARTS[1], SIREN_PARTS[3]]
         );
         assert!(siren_parts_needed(&SIREN_PARTS).is_empty());
+    }
+
+    #[test]
+    fn vehicle_stunt_velocity_uses_flat_normalized_forward_and_right() {
+        assert_eq!(stunt_velocity([0.0, 2.0, 1.0], 36.0, 0.0, 1.5), [0.0, 36.0, 1.5]);
+        let diagonal = stunt_velocity([3.0, 4.0, 8.0], 10.0, 18.0, 12.0);
+        assert!((diagonal[0] - 20.4).abs() < 0.0001);
+        assert!((diagonal[1] + 2.8).abs() < 0.0001);
+        assert_eq!(diagonal[2], 12.0);
+        assert_eq!(
+            stunt_velocity([0.0, 0.0, 1.0], 10.0, 18.0, 12.0),
+            [18.0, 10.0, 12.0]
+        );
     }
 }

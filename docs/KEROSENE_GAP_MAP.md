@@ -48,7 +48,7 @@ Complete comparison between **[ACDevkit/Kerosene](https://github.com/ACDevkit/Ke
 - **NPCs:** full NPC Inspector/3D marker; 20 saved-person slots are implemented, but freeze/clone and advanced gang-war, zombie and survival modes remain missing. Nearby actions and basic bodyguard orders already exist.
 - **Animations:** the 1,424-scenario catalog is generated and included; the full experience still needs live validation.
 - **World & Police:** map reveal and six-star lock are implemented. Lock Cash/Bank and persistent Keep Area Clear remain gaps; mission-ped preservation by the one-shot Clear Area action is unverified.
-- **Vehicles:** No Key Needed and Infinite Fuel exist. Police siren is implemented by fitting the four shared siren parts; the game horn should activate it, but this build still needs live validation. Speedometer currently has `km/h` and `mph`, but not `m/s` or peak speed. Vehicle Dash/Side jump remain missing; player Hop/Big jump are not equivalent to vehicle stunts.
+- **Vehicles:** No Key Needed and Infinite Fuel exist. Police siren is implemented by fitting the four shared siren parts; the game horn should activate it, but this build still needs live validation. Vehicle Dash/Side jump now use the build-verified forward-vector and velocity natives; live behavior is unverified. Speedometer currently has `km/h` and `mph`, but not `m/s` or peak speed.
 - **Player & Time:** Move Rate, emotes, Ghost mode, teleport undo/coordinates, minute/PC clock, game speed, rain/wind and lightning are implemented. Snow and the complete weather catalog are missing.
 
 ### Status note (2026-12-13)
