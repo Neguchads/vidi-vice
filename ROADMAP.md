@@ -3,13 +3,13 @@
 ## Active checkpoint — 2026-12-19 (PR #7 feature index, audit, installer)
 
 - Current goal: make the consolidated PR easy to review and install before the next live VODKA test. The published `v0.1.0-beta.1` release remains unchanged.
-- Branch `tests` starts from `e7299b7`; `origin/development` and `origin/main` are `d445d6b` ancestors. PR #7 (`tests` → `development`) remains open; no merge was made. Record the final pushed SHA after the review commit.
+- Branch `tests` contains the audit/docs/installer implementation commit `8a0069c`; `origin/development` and `origin/main` at `d445d6b` are its ancestors. PR #7 (`tests` → `development`) is still open and awaiting this push; no merge was made.
 - Static conflict audit found no concrete menu-action, binding, or registered patch-range collision. `people::tick()` is guarded by `elected()` since `67b0224`. Remaining coverage gaps: submenu reachability/range, global uniqueness of emitted settings keys, external unregistered hooks, and live behavior. See `docs/CONFLICT_AUDIT.md`.
 - README EN/PT-BR now include a full menu/function matrix, current PR/live-validation status, source crosswalk links, and expanded credits. Screenshots remain labeled as renderer previews. Artwork rights and full attribution remain in `NOTICE.md` and `assets/CREDITS.md`.
 - The installation entry point is now `tools/install.cmd` → `tools/install.ps1`; it backs up existing mod DLLs, checks the selected launcher is closed, validates copied hashes, supports release/source layouts, and is included by `tools/package.py`. No DLL installation was performed by this docs/installer block.
 - Rechecked this block: `cargo test --release --locked` (loader 2 passed; core 286 passed/2 ignored), release build, fmt, diff-check, and standard Clippy passed. Targeted conflict guard (5), menu nesting (1), and hotkey (22) tests passed. Clippy retains existing warnings (loader 3; core 71 library/81 test). `tools/package.py` parses; Windows PowerShell installer fixture passed `-WhatIf`, source-pair backup/hash, and one-DLL-release stale-core backup/removal. GitHub Actions still has no reported run/check and is not green evidence.
 - VODKA test DLL pair is installed from `tests` with the original DLLs backed up at `B:\Jogos\GTA6 Vodka\mods\_backup-before-pr7-test-20261219-195456`. The prior attempt stopped at account selection/concurrent input; menu, Appearance, map reveal/restore, and fresh runtime logs remain unverified. No settings or saves were removed.
-- Next: review and commit the staged diff, push the update to PR #7 and refresh its description. Then continue the live VODKA session from the `PLAYER` profile. Do not merge until live UI and CI evidence satisfy the repository gate. Resume broader Kerosene→Chiev parity after that test block.
+- Next: push the reviewed commits to PR #7 and refresh its description. Then continue the live VODKA session from the `PLAYER` profile. Do not merge until live UI and CI evidence satisfy the repository gate. Resume broader Kerosene→Chiev parity after that test block.
 
 ## Historical checkpoint — 2026-12-19 (release publicada; consolidação de branches pendente)
 
