@@ -11,7 +11,7 @@
 
 use crate::lang::tr;
 use crate::locate::Game;
-use crate::scriptthread::{handle_of, native, PLAYER_PED_ID};
+use crate::scriptthread::{PLAYER_PED_ID, handle_of, native};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -55,10 +55,6 @@ const REMOVE_ALL_AMMO: u64 = 0x1434_4DEB_E47C_3F21;
 const SET_RAIN: u64 = 0xD97C_F029_E6C2_03FA;
 const SET_WIND_SPEED: u64 = 0x23FB_5660_2FF3_D27D;
 const SET_WIND_DIRECTION: u64 = 0xA0A8_2DD5_D52B_BF6E;
-const FOW_REVEAL: u64 = 0xA991_3491_8CCB_7BFD;
-const FOW_SHOULD_UPDATE: u64 = 0x0815_AC2C_9CD5_5EF4;
-/// The one fog map the game keeps; a name it doesn't know does nothing.
-const FOG_MAP: u64 = 0x3654_8962;
 
 pub const MOVE_RATES: [f32; 7] = [0.2, 0.5, 1.0, 1.5, 2.0, 3.0, 5.0];
 pub const SPEEDS: [f32; 7] = [1.0, 2.0, 1.5, 0.75, 0.5, 0.25, 0.1];
@@ -98,7 +94,6 @@ static FOLLOW_CLOCK: AtomicBool = AtomicBool::new(false);
 static MINUTE: AtomicU32 = AtomicU32::new(0);
 static LIGHT: AtomicUsize = AtomicUsize::new(LT_DEFAULT);
 static VEH_GRAVITY: AtomicBool = AtomicBool::new(false);
-static REVEAL: AtomicUsize = AtomicUsize::new(usize::MAX);
 static TICKS: AtomicUsize = AtomicUsize::new(0);
 static UNDO: Mutex<Option<[f32; 3]>> = Mutex::new(None);
 static COORD: Mutex<Option<[f32; 3]>> = Mutex::new(None);
@@ -178,7 +173,7 @@ pub const HELP: [&str; 45] = [
     "Left / Right: the Y to go to, in 10 m steps",
     "Left / Right: the Z to go to, in 10 m steps",
     "Teleports you and your car to the X, Y and Z above",
-    "Press twice: clears the fog from the whole map; the game can only put it back all at once",
+    "Toggles the whole-map fog reveal on build 1.0.2.1 and restores the saved fog state when turned off",
     "Left / Right: the game's speed (slow motion overrides it while on)",
     "Left / Right: how hard it rains",
     "Left / Right: how strong the wind blows",
@@ -201,7 +196,11 @@ pub const HELP: [&str; 45] = [
 ];
 
 fn state(f: &AtomicBool) -> &'static str {
-    if f.load(Ordering::Relaxed) { "on" } else { "off" }
+    if f.load(Ordering::Relaxed) {
+        "on"
+    } else {
+        "off"
+    }
 }
 
 fn f32bits(v: f32) -> u64 {
@@ -222,7 +221,10 @@ pub fn label(i: usize) -> String {
         247 => format!("{t}: {}", state(&NO_GRAVITY)),
         252 => format!("{t}: {}%", HEALTH.load(Ordering::Relaxed)),
         253 => format!("{t}: {}%", ARMOUR.load(Ordering::Relaxed)),
-        254 => format!("{t}: {:.2}x", MOVE_RATES[MOVE.load(Ordering::Relaxed) % MOVE_RATES.len()]),
+        254 => format!(
+            "{t}: {:.2}x",
+            MOVE_RATES[MOVE.load(Ordering::Relaxed) % MOVE_RATES.len()]
+        ),
         255 => format!("{t}: {}", ACCURACY.load(Ordering::Relaxed)),
         256 => format!("{t}: {}", state(&SIX_STARS)),
         257 => format!("{t}: {}", state(&WANTED_OFF)),
@@ -231,35 +233,63 @@ pub fn label(i: usize) -> String {
             Some(c) => format!("{t}: {:.0}", c[i - 262]),
             None => t.to_string(),
         },
-        266 => {
-            let at = REVEAL.load(Ordering::Relaxed);
-            if at == usize::MAX {
-                t.to_string()
-            } else if at >= CELLS {
-                format!("{t}: {}", tr("done"))
+        266 => format!(
+            "{t}: {}",
+            tr(if crate::mapfog::enabled() {
+                "on"
             } else {
-                format!("{t}: {}%", at * 100 / CELLS)
-            }
-        }
-        267 => format!("{t}: {:.2}x", SPEEDS[GAME_SPEED.load(Ordering::Relaxed) % SPEEDS.len()]),
-        268 => format!("{t}: {:.2}", RAINS[RAIN.load(Ordering::Relaxed) % RAINS.len()]),
-        269 => format!("{t}: {:.1}", WIND_SPEEDS[WIND.load(Ordering::Relaxed) % WIND_SPEEDS.len()]),
+                "off"
+            })
+        ),
+        267 => format!(
+            "{t}: {:.2}x",
+            SPEEDS[GAME_SPEED.load(Ordering::Relaxed) % SPEEDS.len()]
+        ),
+        268 => format!(
+            "{t}: {:.2}",
+            RAINS[RAIN.load(Ordering::Relaxed) % RAINS.len()]
+        ),
+        269 => format!(
+            "{t}: {:.1}",
+            WIND_SPEEDS[WIND.load(Ordering::Relaxed) % WIND_SPEEDS.len()]
+        ),
         270 => format!("{t}: {}°", WIND_DIR.load(Ordering::Relaxed)),
         272 => format!("{t}: {}%", OPACITY.load(Ordering::Relaxed)),
+        273 => format!("{t}: {}", state(&DRUNK)),
         274 => format!("{t}: {}%", SWEAT.load(Ordering::Relaxed)),
         276 => format!("{t}: {}", state(&NO_COLLISION)),
         278 => format!("{t}: {}", MINUTE.load(Ordering::Relaxed)),
         279 => format!("{t}: {}", state(&FOLLOW_CLOCK)),
-        281 => format!("{t}: {:.2}x", LIGHTS[LIGHT.load(Ordering::Relaxed) % LIGHTS.len()]),
+        281 => format!(
+            "{t}: {:.2}x",
+            LIGHTS[LIGHT.load(Ordering::Relaxed) % LIGHTS.len()]
+        ),
         282 => format!("{t}: {}", state(&VEH_GRAVITY)),
         285 => crate::people::squad_order_label(),
         _ => t.to_string(),
     }
 }
 
+pub fn switch_state(i: usize) -> Option<bool> {
+    match i {
+        246 => Some(GHOST.load(Ordering::Relaxed)),
+        247 => Some(NO_GRAVITY.load(Ordering::Relaxed)),
+        256 => Some(SIX_STARS.load(Ordering::Relaxed)),
+        257 => Some(WANTED_OFF.load(Ordering::Relaxed)),
+        260 => Some(NO_KEY.load(Ordering::Relaxed)),
+        273 => Some(DRUNK.load(Ordering::Relaxed)),
+        276 => Some(NO_COLLISION.load(Ordering::Relaxed)),
+        279 => Some(FOLLOW_CLOCK.load(Ordering::Relaxed)),
+        282 => Some(VEH_GRAVITY.load(Ordering::Relaxed)),
+        _ => None,
+    }
+}
+
 pub fn help(i: usize) -> &'static str {
     match i {
-        INPUT_ROW => "Left / Right: which device moves the menu; the open key and the controller open / close always work",
+        INPUT_ROW => {
+            "Left / Right: which device moves the menu; the open key and the controller open / close always work"
+        }
         FIRST..=LAST => HELP[i - FIRST],
         _ => "",
     }
@@ -292,7 +322,10 @@ pub fn slider(i: usize) -> Option<(Option<usize>, usize)> {
         267 => at(GAME_SPEED.load(Ordering::Relaxed), SPEEDS.len()),
         268 => at(RAIN.load(Ordering::Relaxed), RAINS.len()),
         269 => at(WIND.load(Ordering::Relaxed), WIND_SPEEDS.len()),
-        270 => at(WIND_DIR.load(Ordering::Relaxed) as usize / WIND_STEP as usize, (360 / WIND_STEP) as usize),
+        270 => at(
+            WIND_DIR.load(Ordering::Relaxed) as usize / WIND_STEP as usize,
+            (360 / WIND_STEP) as usize,
+        ),
         272 => at(OPACITY.load(Ordering::Relaxed) as usize / 5, 21),
         274 => at(SWEAT.load(Ordering::Relaxed) as usize / 10, 11),
         278 => at(MINUTE.load(Ordering::Relaxed) as usize, 60),
@@ -311,9 +344,13 @@ fn armour_zone_max(h: [u64; 2], z: u64) -> f32 {
 }
 
 fn set_health(g: &Game, pct: u32) -> String {
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
     let now = crate::scriptthread::call(move || {
-        let max = native(GET_ENTITY_MAX_HEALTH, &[h[0], h[1]]).map_or(200, |r| r[0] as i32).max(1);
+        let max = native(GET_ENTITY_MAX_HEALTH, &[h[0], h[1]])
+            .map_or(200, |r| r[0] as i32)
+            .max(1);
         let hp = (max as f32 * pct as f32 / 100.0).round() as i32;
         native(SET_ENTITY_HEALTH, &[h[0], h[1], hp as u64, 0, 0, 0]);
         hp
@@ -325,22 +362,37 @@ fn set_health(g: &Game, pct: u32) -> String {
 }
 
 fn set_armour(g: &Game, pct: u32) -> String {
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
     let k = pct as f32 / 100.0;
     let ok = crate::scriptthread::call(move || {
-        native(SET_ARMOUR_PROFILE, &[h[0], h[1], u64::from(crate::garage::joaat("standard_player_armour"))]);
+        native(
+            SET_ARMOUR_PROFILE,
+            &[
+                h[0],
+                h[1],
+                u64::from(crate::garage::joaat("standard_player_armour")),
+            ],
+        );
         for z in [1, 0, 2, 3, 4, 5] {
             let m = armour_zone_max(h, z).max(0.0) * k;
             native(SET_ARMOUR_ZONE_HEALTH, &[h[0], h[1], f32bits(m), z]);
         }
         true
     });
-    if ok.is_some() { format!("{}: {}%", tr(TITLES[253 - FIRST]), pct) } else { "script thread not ready".into() }
+    if ok.is_some() {
+        format!("{}: {}%", tr(TITLES[253 - FIRST]), pct)
+    } else {
+        "script thread not ready".into()
+    }
 }
 
 fn set_move(g: &Game, k: usize) -> String {
     let rate = MOVE_RATES[k % MOVE_RATES.len()];
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
     crate::scriptthread::call(move || {
         native(SET_PED_MOVE_RATE_OVERRIDE, &[h[0], h[1], f32bits(rate)]);
     });
@@ -348,7 +400,9 @@ fn set_move(g: &Game, k: usize) -> String {
 }
 
 fn set_accuracy(g: &Game, pct: u32) -> String {
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
     crate::scriptthread::call(move || {
         native(SET_PED_ACCURACY, &[h[0], h[1], u64::from(pct)]);
     });
@@ -356,38 +410,68 @@ fn set_accuracy(g: &Game, pct: u32) -> String {
 }
 
 fn task(g: &Game, what: u64, rest: &[u64], msg: &'static str) -> String {
-    let Some((ped, _)) = ped_handles(g) else { return "no player".into() };
-    if crate::scriptthread::entity_cmd(g.base, ped, what, rest).is_some() { msg.into() } else { "script thread not ready".into() }
+    let Some((ped, _)) = ped_handles(g) else {
+        return "no player".into();
+    };
+    if crate::scriptthread::entity_cmd(g.base, ped, what, rest).is_some() {
+        msg.into()
+    } else {
+        "script thread not ready".into()
+    }
 }
 
 fn suicide(g: &Game) -> String {
     static ONCE: Mutex<Option<Instant>> = Mutex::new(None);
-    let armed = ONCE.lock().unwrap().take().is_some_and(|t| t.elapsed() < Duration::from_secs(4));
+    let armed = ONCE
+        .lock()
+        .unwrap()
+        .take()
+        .is_some_and(|t| t.elapsed() < Duration::from_secs(4));
     if !armed {
         *ONCE.lock().unwrap() = Some(Instant::now());
         return "Press again to end it".into();
     }
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
     crate::scriptthread::call(move || native(SET_ENTITY_HEALTH, &[h[0], h[1], 0, 0, 0, 0]));
     tr("Suicide").to_string()
 }
 
 fn clean_blood(g: &Game) -> String {
-    let Some((ped, _)) = ped_handles(g) else { return "no player".into() };
-    if crate::scriptthread::entity_cmd(g.base, ped, CLEAR_PED_BLOOD_DAMAGE, &[]).is_some() { "blood cleaned".into() } else { "script thread not ready".into() }
+    let Some((ped, _)) = ped_handles(g) else {
+        return "no player".into();
+    };
+    if crate::scriptthread::entity_cmd(g.base, ped, CLEAR_PED_BLOOD_DAMAGE, &[]).is_some() {
+        "blood cleaned".into()
+    } else {
+        "script thread not ready".into()
+    }
 }
 
 fn put_out_fire(g: &Game) -> String {
-    let Some((ped, _)) = ped_handles(g) else { return "no player".into() };
-    let Some(p) = crate::game::world_position(ped) else { return "no position".into() };
+    let Some((ped, _)) = ped_handles(g) else {
+        return "no player".into();
+    };
+    let Some(p) = crate::game::world_position(ped) else {
+        return "no position".into();
+    };
     let at = crate::scriptthread::v3(p);
-    let done = crate::scriptthread::call(move || native(STOP_FIRE_IN_RANGE, &[at[0], at[1], f32bits(30.0)]));
-    if done.is_some() { "fires out within 30 m".into() } else { "script thread not ready".into() }
+    let done = crate::scriptthread::call(move || {
+        native(STOP_FIRE_IN_RANGE, &[at[0], at[1], f32bits(30.0)])
+    });
+    if done.is_some() {
+        "fires out within 30 m".into()
+    } else {
+        "script thread not ready".into()
+    }
 }
 
 fn ghost(g: &Game, on: bool) -> String {
     GHOST.store(on, Ordering::Relaxed);
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
     crate::scriptthread::call(move || {
         native(SET_ENTITY_VISIBLE, &[h[0], h[1], u64::from(!on)]);
         native(SET_ENTITY_ALPHA, &[h[0], h[1], if on { 0 } else { 255 }, 1]);
@@ -398,14 +482,18 @@ fn ghost(g: &Game, on: bool) -> String {
 
 fn gravity(g: &Game, on: bool) -> String {
     NO_GRAVITY.store(on, Ordering::Relaxed);
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
     crate::scriptthread::call(move || native(SET_PED_GRAVITY, &[h[0], h[1], u64::from(!on)]));
     format!("{}: {}", tr("No gravity"), state(&NO_GRAVITY))
 }
 
 fn six_stars(g: &Game, on: bool) -> String {
     SIX_STARS.store(on, Ordering::Relaxed);
-    let Some((ped, _)) = ped_handles(g) else { return "no player".into() };
+    let Some((ped, _)) = ped_handles(g) else {
+        return "no player".into();
+    };
     if on {
         crate::scriptthread::call(|| native(SET_MAX_WANTED_LEVEL, &[6]));
         crate::wanted::set_level(g, ped, 6);
@@ -416,7 +504,9 @@ fn six_stars(g: &Game, on: bool) -> String {
 fn wanted_off(_g: &Game, on: bool) -> String {
     WANTED_OFF.store(on, Ordering::Relaxed);
     crate::scriptthread::call(move || {
-        let Some(p) = native(GET_PLAYER_INDEX, &[]) else { return };
+        let Some(p) = native(GET_PLAYER_INDEX, &[]) else {
+            return;
+        };
         let p = p[0];
         native(DISABLE_WANTED, &[p, u64::from(on)]);
         native(POLICE_IGNORE_PLAYER, &[p, u64::from(on)]);
@@ -426,11 +516,16 @@ fn wanted_off(_g: &Game, on: bool) -> String {
 
 fn no_key(_g: &Game, on: bool) -> String {
     NO_KEY.store(on, Ordering::Relaxed);
-    let Some(ped) = crate::scriptthread::call(|| native(PLAYER_PED_ID, &[]).map(|r| [r[0], r[1]])).flatten() else {
+    let Some(ped) =
+        crate::scriptthread::call(|| native(PLAYER_PED_ID, &[]).map(|r| [r[0], r[1]])).flatten()
+    else {
         return "script thread not ready".into();
     };
     let keyed = crate::scriptthread::call(move || {
-        let Some(v) = native(GET_VEHICLE_PED_IS_USING, &[ped[0], ped[1], 0]).map(|r| [r[0], r[1]]).filter(|v| v[0] != 0) else {
+        let Some(v) = native(GET_VEHICLE_PED_IS_USING, &[ped[0], ped[1], 0])
+            .map(|r| [r[0], r[1]])
+            .filter(|v| v[0] != 0)
+        else {
             return false;
         };
         native(SET_VEHICLE_DOORS_LOCKED, &[v[0], v[1], 1]);
@@ -446,34 +541,62 @@ fn no_key(_g: &Game, on: bool) -> String {
 }
 
 fn push(g: &Game, height: f32) -> String {
-    let Some((ped, _)) = ped_handles(g) else { return "no player".into() };
+    let Some((ped, _)) = ped_handles(g) else {
+        return "no player".into();
+    };
     let (e, car) = crate::menu::carried(g, ped);
     let speed = (2.0 * 9.81 * height).sqrt();
-    let ok = crate::scriptthread::entity_cmd(g.base, e, APPLY_FORCE_CENTRE, &[1, 0, 0, f32bits(speed), 0, 0, 1, 0]).is_some();
+    let ok = crate::scriptthread::entity_cmd(
+        g.base,
+        e,
+        APPLY_FORCE_CENTRE,
+        &[1, 0, 0, f32bits(speed), 0, 0, 1, 0],
+    )
+    .is_some();
     if !ok {
         return "script thread not ready".into();
     }
-    if car { format!("{height:.1} m up, with your car") } else { format!("{height:.1} m up") }
+    if car {
+        format!("{height:.1} m up, with your car")
+    } else {
+        format!("{height:.1} m up")
+    }
 }
 
 pub fn remember(g: &Game) {
-    let Ok(ped) = crate::game::player_ped(g) else { return };
+    let Ok(ped) = crate::game::player_ped(g) else {
+        return;
+    };
     if let Some(p) = crate::game::world_position(ped) {
         *UNDO.lock().unwrap() = Some(p);
     }
 }
 
 fn undo(g: &Game) -> String {
-    let Some(p) = UNDO.lock().unwrap().take() else { return "nothing to undo".into() };
-    let Ok(ped) = crate::game::player_ped(g) else { return "no player".into() };
+    let Some(p) = UNDO.lock().unwrap().take() else {
+        return "nothing to undo".into();
+    };
+    let Ok(ped) = crate::game::player_ped(g) else {
+        return "no player".into();
+    };
     let (e, car) = crate::menu::carried(g, ped);
     if !crate::spawn::teleport(g, e, [p[0], p[1], p[2] + 0.5]) {
         return "teleport failed".into();
     }
     if car {
-        crate::scriptthread::entity_cmd(g.base, e, crate::scriptthread::SET_VEHICLE_ON_GROUND_PROPERLY, &[0, 0, 0]);
+        crate::scriptthread::entity_cmd(
+            g.base,
+            e,
+            crate::scriptthread::SET_VEHICLE_ON_GROUND_PROPERLY,
+            &[0, 0, 0],
+        );
     }
-    format!("back at {:.0}, {:.0}{}", p[0], p[1], if car { ", with your car" } else { "" })
+    format!(
+        "back at {:.0}, {:.0}{}",
+        p[0],
+        p[1],
+        if car { ", with your car" } else { "" }
+    )
 }
 
 pub fn section_entered(g: &Game, k: usize) {
@@ -488,46 +611,52 @@ pub fn section_entered(g: &Game, k: usize) {
 }
 
 fn go_to_coords(g: &Game) -> String {
-    let Some(c) = *COORD.lock().unwrap() else { return "no coordinates yet".into() };
-    let Ok(ped) = crate::game::player_ped(g) else { return "no player".into() };
+    let Some(c) = *COORD.lock().unwrap() else {
+        return "no coordinates yet".into();
+    };
+    let Ok(ped) = crate::game::player_ped(g) else {
+        return "no player".into();
+    };
     remember(g);
     let (e, car) = crate::menu::carried(g, ped);
     if !crate::spawn::teleport(g, e, c) {
         return "teleport failed".into();
     }
     if car {
-        crate::scriptthread::entity_cmd(g.base, e, crate::scriptthread::SET_VEHICLE_ON_GROUND_PROPERLY, &[0, 0, 0]);
+        crate::scriptthread::entity_cmd(
+            g.base,
+            e,
+            crate::scriptthread::SET_VEHICLE_ON_GROUND_PROPERLY,
+            &[0, 0, 0],
+        );
     }
     format!("at {:.0}, {:.0}, {:.0}", c[0], c[1], c[2])
 }
 
-const MAP_X0: f32 = -10_500.0;
-const MAP_Y0: f32 = -8_700.0;
-const MAP_STEP: f32 = 25.0;
-const MAP_COLS: usize = 573;
-const MAP_ROWS: usize = 733;
-pub const CELLS: usize = MAP_COLS * MAP_ROWS;
-const REVEAL_PER_TICK: usize = 2500;
-
 fn reveal(g: &Game) -> String {
-    let mut armed = ARMED.lock().unwrap();
-    let ok = armed.take().is_some_and(|(what, t)| what == 1 && t.elapsed() < Duration::from_secs(4));
-    if !ok {
-        *armed = Some((1, Instant::now()));
-        return "Press again to clear the fog from the whole map (it cannot be undone)".into();
+    let turn_on = !crate::mapfog::enabled();
+    match crate::mapfog::set(g, turn_on) {
+        Ok(()) => tr(if turn_on {
+            "Map revealed"
+        } else {
+            "Map fog restored"
+        })
+        .to_string(),
+        Err(error) => {
+            crate::log!("map fog toggle failed: {error:?}");
+            tr("Map reveal unavailable or failed safety checks").to_string()
+        }
     }
-    drop(armed);
-    if REVEAL.load(Ordering::Relaxed) >= CELLS {
-        return format!("{}: {}", tr(TITLES[266 - FIRST]), tr("done"));
-    }
-    REVEAL.store(0, Ordering::Relaxed);
-    let _ = g;
-    "revealing the map...".into()
 }
 
 pub fn dispatch(g: &Game, i: usize) -> String {
     match i {
-        241 => task(g, TASK_HANDS_UP, &[u64::from(u32::MAX), 0, 0, 0], tr("Hands up")),
+        241 => task(
+            g,
+            TASK_HANDS_UP,
+            &[u64::from(u32::MAX), 0, 0, 0],
+            tr("Hands up"),
+        ),
         242 => task(g, TASK_COWER, &[u64::from(u32::MAX), 0, 0], tr("Cower")),
         243 => task(g, 0x1AC9_4F5F_9FE8_C930, &[0], tr("Skydive")),
         244 => task(g, CLEAR_PED_TASKS, &[0, 0], tr("Stop emote")),
@@ -623,12 +752,20 @@ pub fn dispatch(g: &Game, i: usize) -> String {
 pub fn slide(g: &Game, i: usize, fwd: bool) -> String {
     match i {
         252 => {
-            let v = if fwd { (HEALTH.load(Ordering::Relaxed) + 5).min(100) } else { HEALTH.load(Ordering::Relaxed).saturating_sub(5) };
+            let v = if fwd {
+                (HEALTH.load(Ordering::Relaxed) + 5).min(100)
+            } else {
+                HEALTH.load(Ordering::Relaxed).saturating_sub(5)
+            };
             HEALTH.store(v, Ordering::Relaxed);
             set_health(g, v)
         }
         253 => {
-            let v = if fwd { (ARMOUR.load(Ordering::Relaxed) + 5).min(100) } else { ARMOUR.load(Ordering::Relaxed).saturating_sub(5) };
+            let v = if fwd {
+                (ARMOUR.load(Ordering::Relaxed) + 5).min(100)
+            } else {
+                ARMOUR.load(Ordering::Relaxed).saturating_sub(5)
+            };
             ARMOUR.store(v, Ordering::Relaxed);
             set_armour(g, v)
         }
@@ -638,14 +775,20 @@ pub fn slide(g: &Game, i: usize, fwd: bool) -> String {
             set_move(g, k)
         }
         255 => {
-            let v = if fwd { (ACCURACY.load(Ordering::Relaxed) + 10).min(100) } else { ACCURACY.load(Ordering::Relaxed).saturating_sub(10) };
+            let v = if fwd {
+                (ACCURACY.load(Ordering::Relaxed) + 10).min(100)
+            } else {
+                ACCURACY.load(Ordering::Relaxed).saturating_sub(10)
+            };
             ACCURACY.store(v, Ordering::Relaxed);
             set_accuracy(g, v)
         }
         262..=264 => {
             let axis = i - 262;
             let mut lock = COORD.lock().unwrap();
-            let Some(c) = lock.as_mut() else { return "no coordinates yet".into() };
+            let Some(c) = lock.as_mut() else {
+                return "no coordinates yet".into();
+            };
             let k = step_index(coord_index(c[axis]), COORD_N, fwd);
             c[axis] = coord_value(k);
             format!("{}: {:.0}", tr(TITLES[i - FIRST]), c[axis])
@@ -667,23 +810,39 @@ pub fn slide(g: &Game, i: usize, fwd: bool) -> String {
         }
         270 => {
             let n = 360 / WIND_STEP;
-            let k = step_index((WIND_DIR.load(Ordering::Relaxed) / WIND_STEP) as usize, n as usize, fwd);
+            let k = step_index(
+                (WIND_DIR.load(Ordering::Relaxed) / WIND_STEP) as usize,
+                n as usize,
+                fwd,
+            );
             let d = k as u32 * WIND_STEP;
             WIND_DIR.store(d, Ordering::Relaxed);
             set_wind_dir(g, d)
         }
         272 => {
-            let v = if fwd { (OPACITY.load(Ordering::Relaxed) + 5).min(100) } else { OPACITY.load(Ordering::Relaxed).saturating_sub(5) };
+            let v = if fwd {
+                (OPACITY.load(Ordering::Relaxed) + 5).min(100)
+            } else {
+                OPACITY.load(Ordering::Relaxed).saturating_sub(5)
+            };
             OPACITY.store(v, Ordering::Relaxed);
             set_opacity(g, v)
         }
         274 => {
-            let v = if fwd { (SWEAT.load(Ordering::Relaxed) + 10).min(100) } else { SWEAT.load(Ordering::Relaxed).saturating_sub(10) };
+            let v = if fwd {
+                (SWEAT.load(Ordering::Relaxed) + 10).min(100)
+            } else {
+                SWEAT.load(Ordering::Relaxed).saturating_sub(10)
+            };
             SWEAT.store(v, Ordering::Relaxed);
             set_sweat(g, v)
         }
         278 => {
-            let v = if fwd { (MINUTE.load(Ordering::Relaxed) + 1) % 60 } else { (MINUTE.load(Ordering::Relaxed) + 59) % 60 };
+            let v = if fwd {
+                (MINUTE.load(Ordering::Relaxed) + 1) % 60
+            } else {
+                (MINUTE.load(Ordering::Relaxed) + 59) % 60
+            };
             set_minute(v)
         }
         281 => {
@@ -728,7 +887,9 @@ fn launch_up(g: &Game) -> String {
 
 fn set_opacity(g: &Game, pct: u32) -> String {
     let pct = pct.min(100);
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
     let alpha = pct * 255 / 100;
     crate::scriptthread::call(move || native(SET_ENTITY_ALPHA, &[h[0], h[1], u64::from(alpha), 1]));
     format!("{}: {pct}%", tr(TITLES[272 - FIRST]))
@@ -736,34 +897,57 @@ fn set_opacity(g: &Game, pct: u32) -> String {
 
 fn drunk(g: &Game, on: bool) -> String {
     DRUNK.store(on, Ordering::Relaxed);
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
-    crate::scriptthread::call(move || native(SET_PED_DRUNKNESS, &[h[0], h[1], u64::from(on), f32bits(0.8)]));
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
+    crate::scriptthread::call(move || {
+        native(
+            SET_PED_DRUNKNESS,
+            &[h[0], h[1], u64::from(on), f32bits(0.8)],
+        )
+    });
     format!("{}: {}", tr(TITLES[273 - FIRST]), state(&DRUNK))
 }
 
 fn set_sweat(g: &Game, pct: u32) -> String {
     let pct = pct.min(100);
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
     let v = pct as f32 / 100.0;
     crate::scriptthread::call(move || native(SET_PED_SWEAT, &[h[0], h[1], f32bits(v)]));
     format!("{}: {pct}%", tr(TITLES[274 - FIRST]))
 }
 
 fn clean_water(g: &Game) -> String {
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
-    if crate::scriptthread::call(move || native(CLEAR_PED_WETNESS, &[h[0], h[1]])).is_some() { "dried off".into() } else { "script thread not ready".into() }
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
+    if crate::scriptthread::call(move || native(CLEAR_PED_WETNESS, &[h[0], h[1]])).is_some() {
+        "dried off".into()
+    } else {
+        "script thread not ready".into()
+    }
 }
 
 fn no_collision(g: &Game, on: bool) -> String {
     NO_COLLISION.store(on, Ordering::Relaxed);
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
-    crate::scriptthread::call(move || native(SET_ENTITY_COLLISION, &[h[0], h[1], u64::from(!on), 1, 1]));
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
+    crate::scriptthread::call(move || {
+        native(SET_ENTITY_COLLISION, &[h[0], h[1], u64::from(!on), 1, 1])
+    });
     format!("{}: {}", tr(TITLES[276 - FIRST]), state(&NO_COLLISION))
 }
 
 fn shockwave(g: &Game) -> String {
-    let Ok(ped) = crate::game::player_ped(g) else { return "no player".into() };
-    let Some(p) = crate::game::world_position(ped) else { return "no position".into() };
+    let Ok(ped) = crate::game::player_ped(g) else {
+        return "no player".into();
+    };
+    let Some(p) = crate::game::world_position(ped) else {
+        return "no position".into();
+    };
     let base = g.base;
     let mut push = Vec::new();
     for e in crate::people::peds_near(g, ped, p, 12.0) {
@@ -777,7 +961,21 @@ fn shockwave(g: &Game) -> String {
     crate::scriptthread::call(move || {
         for (e, fx, fy) in push {
             let h = handle_of(base, e);
-            native(APPLY_FORCE_CENTRE, &[h[0], h[1], 1, f32bits(fx), f32bits(fy), f32bits(6.0), 0, 1, 1, 0]);
+            native(
+                APPLY_FORCE_CENTRE,
+                &[
+                    h[0],
+                    h[1],
+                    1,
+                    f32bits(fx),
+                    f32bits(fy),
+                    f32bits(6.0),
+                    0,
+                    1,
+                    1,
+                    0,
+                ],
+            );
         }
     });
     format!("{n} people pushed")
@@ -786,7 +984,8 @@ fn shockwave(g: &Game) -> String {
 fn set_minute(v: u32) -> String {
     let v = v % 60;
     MINUTE.store(v, Ordering::Relaxed);
-    let hour = crate::scriptthread::call(|| native(GET_CLOCK_HOURS, &[]).map_or(0, |r| r[0])).unwrap_or(0);
+    let hour =
+        crate::scriptthread::call(|| native(GET_CLOCK_HOURS, &[]).map_or(0, |r| r[0])).unwrap_or(0);
     crate::scriptthread::call(move || native(SET_CLOCK_TIME, &[hour, u64::from(v), 0, 0]));
     format!("{}: {v}", tr(TITLES[278 - FIRST]))
 }
@@ -817,9 +1016,14 @@ fn lightning() -> String {
 }
 
 fn current_vehicle() -> Option<[u64; 2]> {
-    let ped = crate::scriptthread::call(|| native(PLAYER_PED_ID, &[]).map(|r| [r[0], r[1]])).flatten()?;
-    crate::scriptthread::call(move || native(GET_VEHICLE_PED_IS_USING, &[ped[0], ped[1], 0]).map(|r| [r[0], r[1]]).filter(|v| v[0] != 0))
-        .flatten()
+    let ped =
+        crate::scriptthread::call(|| native(PLAYER_PED_ID, &[]).map(|r| [r[0], r[1]])).flatten()?;
+    crate::scriptthread::call(move || {
+        native(GET_VEHICLE_PED_IS_USING, &[ped[0], ped[1], 0])
+            .map(|r| [r[0], r[1]])
+            .filter(|v| v[0] != 0)
+    })
+    .flatten()
 }
 
 fn set_light(g: &Game, k: usize) -> String {
@@ -827,8 +1031,12 @@ fn set_light(g: &Game, k: usize) -> String {
     let k = k % LIGHTS.len();
     LIGHT.store(k, Ordering::Relaxed);
     let v = LIGHTS[k];
-    let Some(veh) = current_vehicle() else { return "get in a car first".into() };
-    crate::scriptthread::call(move || native(SET_VEHICLE_LIGHT_MULTIPLIER, &[veh[0], veh[1], f32bits(v)]));
+    let Some(veh) = current_vehicle() else {
+        return "get in a car first".into();
+    };
+    crate::scriptthread::call(move || {
+        native(SET_VEHICLE_LIGHT_MULTIPLIER, &[veh[0], veh[1], f32bits(v)])
+    });
     format!("{}: {v:.2}x", tr(TITLES[281 - FIRST]))
 }
 
@@ -836,7 +1044,9 @@ fn vehicle_gravity(g: &Game, on: bool) -> String {
     let _ = g;
     VEH_GRAVITY.store(on, Ordering::Relaxed);
     if let Some(veh) = current_vehicle() {
-        crate::scriptthread::call(move || native(SET_VEHICLE_GRAVITY, &[veh[0], veh[1], u64::from(!on)]));
+        crate::scriptthread::call(move || {
+            native(SET_VEHICLE_GRAVITY, &[veh[0], veh[1], u64::from(!on)])
+        });
         format!("{}: {}", tr(TITLES[282 - FIRST]), state(&VEH_GRAVITY))
     } else {
         "get in a car first".into()
@@ -844,26 +1054,48 @@ fn vehicle_gravity(g: &Game, on: bool) -> String {
 }
 
 fn refill_ammo(g: &Game) -> String {
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
-    let ok = crate::scriptthread::call(move || native(REFILL_AMMO, &[h[0], h[1]]).is_some_and(|r| r[0] & 0xff != 0));
-    if ok == Some(true) { "ammo filled".into() } else { "nothing to fill".into() }
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
+    let ok = crate::scriptthread::call(move || {
+        native(REFILL_AMMO, &[h[0], h[1]]).is_some_and(|r| r[0] & 0xff != 0)
+    });
+    if ok == Some(true) {
+        "ammo filled".into()
+    } else {
+        "nothing to fill".into()
+    }
 }
 
 fn empty_ammo(g: &Game) -> String {
-    let Some((_, h)) = ped_handles(g) else { return "no player".into() };
-    if crate::scriptthread::call(move || native(REMOVE_ALL_AMMO, &[h[0], h[1]])).is_some() { "ammo emptied".into() } else { "script thread not ready".into() }
+    let Some((_, h)) = ped_handles(g) else {
+        return "no player".into();
+    };
+    if crate::scriptthread::call(move || native(REMOVE_ALL_AMMO, &[h[0], h[1]])).is_some() {
+        "ammo emptied".into()
+    } else {
+        "script thread not ready".into()
+    }
 }
 
 /// Everything the game forgets between frames is put back here. Runs from the
 /// worker thread, once per menu tick (50 ms), one script-thread call a tick.
 pub fn tick(g: &Game) {
-    let Ok(ped) = crate::game::player_ped(g) else { return };
     let tick = TICKS.fetch_add(1, Ordering::Relaxed) + 1;
+    if tick % 20 == 0 {
+        crate::mapfog::reapply(g);
+    }
+    let Ok(ped) = crate::game::player_ped(g) else {
+        return;
+    };
     let slow = tick % 20 == 0;
-    let (ghost, nograv, move_rate) = (GHOST.load(Ordering::Relaxed), NO_GRAVITY.load(Ordering::Relaxed), MOVE_RATES[MOVE.load(Ordering::Relaxed) % MOVE_RATES.len()]);
+    let (ghost, nograv, move_rate) = (
+        GHOST.load(Ordering::Relaxed),
+        NO_GRAVITY.load(Ordering::Relaxed),
+        MOVE_RATES[MOVE.load(Ordering::Relaxed) % MOVE_RATES.len()],
+    );
     let restore_ghost = !ghost && GHOST_ON.swap(false, Ordering::Relaxed);
     let base = g.base;
-    let reveal_at = REVEAL.load(Ordering::Relaxed);
     let no_key = NO_KEY.load(Ordering::Relaxed) && slow;
     let six = SIX_STARS.load(Ordering::Relaxed) && slow;
     let wanted_off = WANTED_OFF.load(Ordering::Relaxed) && slow;
@@ -875,8 +1107,20 @@ pub fn tick(g: &Game) {
     let light = LIGHTS[LIGHT.load(Ordering::Relaxed) % LIGHTS.len()];
     let dim = (light - 1.0).abs() > f32::EPSILON;
     let veh_gravity = VEH_GRAVITY.load(Ordering::Relaxed) && slow;
-    if !ghost && !nograv && (move_rate - 1.0).abs() < f32::EPSILON && !restore_ghost && reveal_at >= CELLS && !no_key && !six && !wanted_off
-        && opacity >= 100 && !drunk && sweat == 0 && !collision && !follow && !dim && !veh_gravity
+    if !ghost
+        && !nograv
+        && (move_rate - 1.0).abs() < f32::EPSILON
+        && !restore_ghost
+        && !no_key
+        && !six
+        && !wanted_off
+        && opacity >= 100
+        && !drunk
+        && sweat == 0
+        && !collision
+        && !follow
+        && !dim
+        && !veh_gravity
     {
         return;
     }
@@ -886,7 +1130,10 @@ pub fn tick(g: &Game) {
     let _ = crate::scriptthread::call(move || {
         let h = handle_of(base, ped);
         if opacity < 100 && !ghost {
-            native(SET_ENTITY_ALPHA, &[h[0], h[1], u64::from(opacity * 255 / 100), 1]);
+            native(
+                SET_ENTITY_ALPHA,
+                &[h[0], h[1], u64::from(opacity * 255 / 100), 1],
+            );
         }
         if drunk {
             native(SET_PED_DRUNKNESS, &[h[0], h[1], 1, f32bits(0.8)]);
@@ -899,7 +1146,10 @@ pub fn tick(g: &Game) {
         }
         if ghost || restore_ghost {
             native(SET_ENTITY_VISIBLE, &[h[0], h[1], u64::from(restore_ghost)]);
-            native(SET_ENTITY_ALPHA, &[h[0], h[1], if restore_ghost { 255 } else { 0 }, 1]);
+            native(
+                SET_ENTITY_ALPHA,
+                &[h[0], h[1], if restore_ghost { 255 } else { 0 }, 1],
+            );
             if ghost {
                 GHOST_ON.store(true, Ordering::Relaxed);
             }
@@ -908,10 +1158,16 @@ pub fn tick(g: &Game) {
             native(SET_PED_GRAVITY, &[h[0], h[1], 0]);
         }
         if (move_rate - 1.0).abs() > f32::EPSILON {
-            native(SET_PED_MOVE_RATE_OVERRIDE, &[h[0], h[1], f32bits(move_rate)]);
+            native(
+                SET_PED_MOVE_RATE_OVERRIDE,
+                &[h[0], h[1], f32bits(move_rate)],
+            );
         }
         if no_key {
-            if let Some(v) = native(GET_VEHICLE_PED_IS_USING, &[h[0], h[1], 0]).map(|r| [r[0], r[1]]).filter(|v| v[0] != 0) {
+            if let Some(v) = native(GET_VEHICLE_PED_IS_USING, &[h[0], h[1], 0])
+                .map(|r| [r[0], r[1]])
+                .filter(|v| v[0] != 0)
+            {
                 native(SET_VEHICLE_DOORS_LOCKED, &[v[0], v[1], 1]);
                 native(NO_KEY_A, &[v[0], v[1], 0]);
                 native(NO_KEY_B, &[v[0], v[1], 0]);
@@ -930,21 +1186,9 @@ pub fn tick(g: &Game) {
                 native(SET_VEHICLE_GRAVITY, &[v[0], v[1], 0]);
             }
         }
-        if wanted_off
-            && let Some(p) = native(GET_PLAYER_INDEX, &[])
-        {
+        if wanted_off && let Some(p) = native(GET_PLAYER_INDEX, &[]) {
             native(DISABLE_WANTED, &[p[0], 1]);
             native(POLICE_IGNORE_PLAYER, &[p[0], 1]);
-        }
-        if reveal_at < CELLS {
-            native(FOW_SHOULD_UPDATE, &[1, FOG_MAP]);
-            let end = (reveal_at + REVEAL_PER_TICK).min(CELLS);
-            for k in reveal_at..end {
-                let (ix, iy) = (k % MAP_COLS, k / MAP_COLS);
-                let at = crate::scriptthread::v3([MAP_X0 + ix as f32 * MAP_STEP, MAP_Y0 + iy as f32 * MAP_STEP, 0.0]);
-                native(FOW_REVEAL, &[at[0], at[1], FOG_MAP]);
-            }
-            REVEAL.store(end, Ordering::Relaxed);
         }
     });
     if six {
@@ -953,10 +1197,64 @@ pub fn tick(g: &Game) {
 }
 
 pub fn reset(g: &Game) {
+    // These operations do not depend on the local ped and must be cancelled even
+    // when the player is between characters or otherwise has no ped handle.
+    if crate::mapfog::enabled()
+        && let Err(error) = crate::mapfog::set(g, false)
+    {
+        crate::log!("map fog restore on reset failed: {error:?}");
+    }
+    *UNDO.lock().unwrap() = None;
+    *COORD.lock().unwrap() = None;
+    *ARMED.lock().unwrap() = None;
+    let (speed, rain, wind, wind_dir) = (
+        GAME_SPEED.swap(0, Ordering::Relaxed),
+        RAIN.swap(0, Ordering::Relaxed),
+        WIND.swap(0, Ordering::Relaxed),
+        WIND_DIR.swap(0, Ordering::Relaxed),
+    );
+    let wanted_off = WANTED_OFF.swap(false, Ordering::Relaxed);
+    let six_stars = SIX_STARS.swap(false, Ordering::Relaxed);
+    HEALTH.store(100, Ordering::Relaxed);
+    ARMOUR.store(0, Ordering::Relaxed);
+    MINUTE.store(0, Ordering::Relaxed);
+    if speed != 0 || rain != 0 || wind != 0 || wind_dir != 0 || wanted_off || six_stars {
+        crate::scriptthread::call(move || {
+            if speed != 0 {
+                native(SET_TIME_SCALE, &[f32bits(1.0)]);
+            }
+            if rain != 0 {
+                native(SET_RAIN, &[f32bits(RAINS[0])]);
+            }
+            if wind != 0 {
+                native(SET_WIND_SPEED, &[f32bits(WIND_SPEEDS[0])]);
+            }
+            if wind_dir != 0 {
+                native(SET_WIND_DIRECTION, &[f32bits(0.0)]);
+            }
+            if wanted_off && let Some(p) = native(GET_PLAYER_INDEX, &[]) {
+                native(DISABLE_WANTED, &[p[0], 0]);
+                native(POLICE_IGNORE_PLAYER, &[p[0], 0]);
+            }
+            if six_stars {
+                native(SET_MAX_WANTED_LEVEL, &[6]);
+            }
+        });
+    }
     let Some((_, h)) = ped_handles(g) else {
-        for f in [&GHOST, &NO_GRAVITY, &NO_KEY, &SIX_STARS, &WANTED_OFF, &DRUNK, &NO_COLLISION, &FOLLOW_CLOCK, &VEH_GRAVITY] {
+        for f in [
+            &GHOST,
+            &NO_GRAVITY,
+            &NO_KEY,
+            &DRUNK,
+            &NO_COLLISION,
+            &FOLLOW_CLOCK,
+            &VEH_GRAVITY,
+        ] {
             f.store(false, Ordering::Relaxed);
         }
+        MOVE.store(2, Ordering::Relaxed);
+        ACCURACY.store(50, Ordering::Relaxed);
         OPACITY.store(100, Ordering::Relaxed);
         SWEAT.store(0, Ordering::Relaxed);
         LIGHT.store(LT_DEFAULT, Ordering::Relaxed);
@@ -972,22 +1270,21 @@ pub fn reset(g: &Game) {
         crate::scriptthread::call(move || native(SET_PED_GRAVITY, &[h[0], h[1], 1]));
     }
     if MOVE.swap(2, Ordering::Relaxed) != 2 {
-        crate::scriptthread::call(move || native(SET_PED_MOVE_RATE_OVERRIDE, &[h[0], h[1], f32bits(1.0)]));
+        crate::scriptthread::call(move || {
+            native(SET_PED_MOVE_RATE_OVERRIDE, &[h[0], h[1], f32bits(1.0)])
+        });
     }
     if ACCURACY.swap(50, Ordering::Relaxed) != 50 {
         crate::scriptthread::call(move || native(SET_PED_ACCURACY, &[h[0], h[1], 50]));
     }
-    if GAME_SPEED.swap(0, Ordering::Relaxed) != 0 {
-        crate::scriptthread::call(|| native(SET_TIME_SCALE, &[f32bits(1.0)]));
-    }
-    for f in [&NO_KEY, &SIX_STARS, &WANTED_OFF] {
-        f.store(false, Ordering::Relaxed);
-    }
+    NO_KEY.store(false, Ordering::Relaxed);
     if OPACITY.swap(100, Ordering::Relaxed) != 100 {
         crate::scriptthread::call(move || native(SET_ENTITY_ALPHA, &[h[0], h[1], 255, 1]));
     }
     if DRUNK.swap(false, Ordering::Relaxed) {
-        crate::scriptthread::call(move || native(SET_PED_DRUNKNESS, &[h[0], h[1], 0, f32bits(0.0)]));
+        crate::scriptthread::call(move || {
+            native(SET_PED_DRUNKNESS, &[h[0], h[1], 0, f32bits(0.0)])
+        });
     }
     if SWEAT.swap(0, Ordering::Relaxed) != 0 {
         crate::scriptthread::call(move || native(SET_PED_SWEAT, &[h[0], h[1], f32bits(0.0)]));
@@ -999,16 +1296,18 @@ pub fn reset(g: &Game) {
     if LIGHT.swap(LT_DEFAULT, Ordering::Relaxed) != LT_DEFAULT
         && let Some(veh) = current_vehicle()
     {
-        crate::scriptthread::call(move || native(SET_VEHICLE_LIGHT_MULTIPLIER, &[veh[0], veh[1], f32bits(1.0)]));
+        crate::scriptthread::call(move || {
+            native(
+                SET_VEHICLE_LIGHT_MULTIPLIER,
+                &[veh[0], veh[1], f32bits(1.0)],
+            )
+        });
     }
     if VEH_GRAVITY.swap(false, Ordering::Relaxed)
         && let Some(veh) = current_vehicle()
     {
         crate::scriptthread::call(move || native(SET_VEHICLE_GRAVITY, &[veh[0], veh[1], 1]));
     }
-    REVEAL.store(usize::MAX, Ordering::Relaxed);
-    *UNDO.lock().unwrap() = None;
-    *COORD.lock().unwrap() = None;
 }
 
 pub fn to_settings() -> String {
@@ -1044,12 +1343,21 @@ pub fn from_settings(get: &dyn Fn(&str) -> Option<String>) {
     if let Some(v) = get("sweat").and_then(|v| v.parse::<u32>().ok()) {
         SWEAT.store(v.min(100), Ordering::Relaxed);
     }
-    NO_COLLISION.store(get("no_collision").as_deref() == Some("1"), Ordering::Relaxed);
-    FOLLOW_CLOCK.store(get("follow_clock").as_deref() == Some("1"), Ordering::Relaxed);
+    NO_COLLISION.store(
+        get("no_collision").as_deref() == Some("1"),
+        Ordering::Relaxed,
+    );
+    FOLLOW_CLOCK.store(
+        get("follow_clock").as_deref() == Some("1"),
+        Ordering::Relaxed,
+    );
     if let Some(k) = get("headlight").and_then(|v| v.parse::<usize>().ok()) {
         LIGHT.store(k % LIGHTS.len(), Ordering::Relaxed);
     }
-    VEH_GRAVITY.store(get("veh_gravity").as_deref() == Some("1"), Ordering::Relaxed);
+    VEH_GRAVITY.store(
+        get("veh_gravity").as_deref() == Some("1"),
+        Ordering::Relaxed,
+    );
 }
 
 #[cfg(test)]
@@ -1061,8 +1369,16 @@ mod tests {
         assert_eq!(FIRST, 241);
         assert_eq!(LAST - FIRST + 1, TITLES.len());
         assert_eq!(HELP.len(), TITLES.len());
-        assert_eq!((INPUT_ROW, STATUS_SECTION, COORDS_SECTION), (240, 38, 39), "the menu appends the two nested sections at these indexes");
-        assert!(TITLES.iter().all(|t| t.is_empty() || !t.starts_with("Retired")));
+        assert_eq!(
+            (INPUT_ROW, STATUS_SECTION, COORDS_SECTION),
+            (240, 38, 39),
+            "the menu appends the two nested sections at these indexes"
+        );
+        assert!(
+            TITLES
+                .iter()
+                .all(|t| t.is_empty() || !t.starts_with("Retired"))
+        );
         assert!(HELP.iter().all(|h| !h.starts_with("Retired")));
         assert_eq!(crate::lang::english(|| label(246)), "Ghost mode: off");
         assert_eq!(crate::lang::english(|| label(252)), "Health: 100%");
@@ -1073,7 +1389,10 @@ mod tests {
         assert_eq!(crate::lang::english(|| label(274)), "Sweat: 0%");
         assert_eq!(slider(272), Some((Some(20), 21)));
         assert_eq!(slider(281), Some((Some(2), 6)));
-        assert_eq!(crate::lang::english(|| label(285)), "Squad order: Follow me");
+        assert_eq!(
+            crate::lang::english(|| label(285)),
+            "Squad order: Follow me"
+        );
         assert_eq!(help(INPUT_ROW), gaps_input_help());
     }
 
@@ -1088,14 +1407,5 @@ mod tests {
         assert_eq!(coord_index(-100_000.0), 0);
         assert_eq!(coord_index(100_000.0), COORD_N - 1);
         assert_eq!(coord_value(coord_index(-1250.0)), -1250.0);
-    }
-
-    #[test]
-    fn reveal_grid_covers_the_known_map() {
-        assert_eq!(CELLS, MAP_COLS * MAP_ROWS);
-        let last_x = MAP_X0 + (MAP_COLS - 1) as f32 * MAP_STEP;
-        let last_y = MAP_Y0 + (MAP_ROWS - 1) as f32 * MAP_STEP;
-        assert_eq!((last_x, last_y), (3800.0, 9600.0), "the grid ends exactly on the map edge from the other menu's extents");
-        assert!(CELLS > 400_000 && CELLS < 440_000, "about 420,000 points, as the other menu sends");
     }
 }

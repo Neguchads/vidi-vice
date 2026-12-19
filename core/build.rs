@@ -47,16 +47,30 @@ fn held_back(key: &str, experiments: bool, skills: bool) -> bool {
 
 fn main() {
     println!("cargo:rerun-if-env-changed=WORLDSMITH_TRANSLATIONS");
-    let dir = std::env::var_os("WORLDSMITH_TRANSLATIONS").map(PathBuf::from).unwrap_or_else(|| {
-        let core = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
-        [core.join("../translations"), core.join("../../worldsmith-public/translations")].into_iter().find(|d| d.is_dir()).unwrap_or_else(|| core.join("../translations"))
-    });
+    let dir = std::env::var_os("WORLDSMITH_TRANSLATIONS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            let core = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
+            [
+                core.join("../translations"),
+                core.join("../../worldsmith-public/translations"),
+            ]
+            .into_iter()
+            .find(|d| d.is_dir())
+            .unwrap_or_else(|| core.join("../translations"))
+        });
     println!("cargo:rerun-if-changed={}", dir.display());
 
     let mut files: Vec<PathBuf> = match std::fs::read_dir(&dir) {
-        Ok(rd) => rd.filter_map(|e| Some(e.ok()?.path())).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect(),
+        Ok(rd) => rd
+            .filter_map(|e| Some(e.ok()?.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+            .collect(),
         Err(e) => {
-            println!("cargo:warning=no translations ({}: {e}): English only", dir.display());
+            println!(
+                "cargo:warning=no translations ({}: {e}): English only",
+                dir.display()
+            );
             Vec::new()
         }
     };
@@ -70,27 +84,47 @@ fn main() {
             continue;
         }
         let fail = |why: String| -> ! { panic!("translations/{code}.toml: {why}") };
-        if !code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        if !code
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
             fail("the file name must be a language code such as de or zh-CN".into());
         }
         let text = std::fs::read_to_string(path).unwrap_or_else(|e| fail(e.to_string()));
-        let doc: toml::Table = text.parse().unwrap_or_else(|e: toml::de::Error| fail(e.to_string()));
-        let field = |k: &str| doc.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+        let doc: toml::Table = text
+            .parse()
+            .unwrap_or_else(|e: toml::de::Error| fail(e.to_string()));
+        let field = |k: &str| {
+            doc.get(k)
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string()
+        };
         let name = field("language");
         if name.is_empty() {
             fail("needs language = \"<the language's own name>\"".into());
         }
-        let Some(table) = doc.get("strings").and_then(|v| v.as_table()) else { fail("needs a [strings] table".into()) };
+        let Some(table) = doc.get("strings").and_then(|v| v.as_table()) else {
+            fail("needs a [strings] table".into())
+        };
         let mut strings = BTreeMap::new();
         let experiments = std::env::var_os("CARGO_FEATURE_EXPERIMENTS").is_some();
         let skills = std::env::var_os("CARGO_FEATURE_SKILLS").is_some();
         for (k, v) in table {
-            let Some(v) = v.as_str() else { fail(format!("{k:?}: the translation must be text in quotes")) };
+            let Some(v) = v.as_str() else {
+                fail(format!("{k:?}: the translation must be text in quotes"))
+            };
             if !v.trim().is_empty() && !held_back(k, experiments, skills) {
                 strings.insert(k.as_str(), v);
             }
         }
-        writeln!(out, "    Lang {{ code: {code:?}, name: {name:?}, font: {:?}, strings: &[", field("font")).unwrap();
+        writeln!(
+            out,
+            "    Lang {{ code: {code:?}, name: {name:?}, font: {:?}, strings: &[",
+            field("font")
+        )
+        .unwrap();
         for (k, v) in strings {
             writeln!(out, "        ({k:?}, {v:?}),").unwrap();
         }

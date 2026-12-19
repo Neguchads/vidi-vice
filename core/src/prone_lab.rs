@@ -144,21 +144,48 @@ pub fn moves_first(way: usize) -> bool {
 /// Straight from standing, or crouch first.
 pub fn down_plan(way: usize, standing: bool) -> (DownPlan, &'static str, &'static str) {
     if !standing {
-        return (DownPlan { first_is_crouch: false, fallback: false, retries: true }, "prone", "not_standing");
+        return (
+            DownPlan {
+                first_is_crouch: false,
+                fallback: false,
+                retries: true,
+            },
+            "prone",
+            "not_standing",
+        );
     }
-    let crouch = DownPlan { first_is_crouch: true, fallback: false, retries: true };
-    let straight = DownPlan { first_is_crouch: false, fallback: false, retries: true };
+    let crouch = DownPlan {
+        first_is_crouch: true,
+        fallback: false,
+        retries: true,
+    };
+    let straight = DownPlan {
+        first_is_crouch: false,
+        fallback: false,
+        retries: true,
+    };
     match way % DOWN_COUNT {
         CROUCH_FIRST => (crouch, "crouch", "chosen"),
         _ => (straight, "straight", "chosen"),
     }
 }
 
-
 /// The game wants prone, its count has not followed, and it has had the time a lie-down takes.
 /// `after_shot` is a straight lie-down from standing inside `SHOT_WINDOW_MS` of a shot: that one is not waited for.
-pub fn sync_count_now(ms_since_prone_ask: u64, wanted_prone: bool, count_prone: bool, after_shot: bool) -> bool {
-    wanted_prone && !count_prone && ms_since_prone_ask >= if after_shot { COUNT_SYNC_SHOT_MS } else { COUNT_SYNC_MS }
+pub fn sync_count_now(
+    ms_since_prone_ask: u64,
+    wanted_prone: bool,
+    count_prone: bool,
+    after_shot: bool,
+) -> bool {
+    wanted_prone
+        && !count_prone
+        && ms_since_prone_ask
+            >= if after_shot {
+                COUNT_SYNC_SHOT_MS
+            } else {
+                COUNT_SYNC_MS
+            }
 }
 
 /// A straight lie-down from standing that the game will not play. `since_shot_ms` is -1 when no shot has been seen.
@@ -180,7 +207,11 @@ pub fn hold_reason(lying_down: bool, getting_up: bool, settling: bool) -> Option
 
 /// During a get-up, a press inside `PRESS_DROP_MS` is dropped and a later one is acted on once the body is up.
 pub fn remembered(ms_into: u64, getting_up: bool) -> &'static str {
-    if !getting_up || ms_into < PRESS_DROP_MS { "drop" } else { "act" }
+    if !getting_up || ms_into < PRESS_DROP_MS {
+        "drop"
+    } else {
+        "act"
+    }
 }
 
 /// Down when the count is prone or the game's wanted stance is prone. The count is `GET_STANCE`.
@@ -271,7 +302,13 @@ pub struct UpPlan {
 }
 
 pub fn up_plan(_way: usize) -> UpPlan {
-    UpPlan { wait_frames: 0, after_shot_ms: 0, keep_use_until_standing: false, reask_ms: 0, force_after_ms: FORCE_AFTER_MS }
+    UpPlan {
+        wait_frames: 0,
+        after_shot_ms: 0,
+        keep_use_until_standing: false,
+        reask_ms: 0,
+        force_after_ms: FORCE_AFTER_MS,
+    }
 }
 
 /// True when the first stand ask may be sent. `since_shot_ms` is -1 when no shot has been seen.
@@ -307,7 +344,9 @@ const ANIMATED_FROM_MS: u64 = 160;
 /// so a height rule was not telling the two apart.
 pub fn judge(samples: &[Sample], instant_ms: Option<u64>) -> Verdict {
     let prone_ms = samples.iter().find(|s| s.stance == 2).map(|s| s.ms);
-    let saw_crouch = samples.iter().any(|s| s.stance == 1 && prone_ms.is_none_or(|t| s.ms <= t));
+    let saw_crouch = samples
+        .iter()
+        .any(|s| s.stance == 1 && prone_ms.is_none_or(|t| s.ms <= t));
     let word = match prone_ms {
         Some(t) if instant_ms.is_some_and(|i| t >= i) => "snapped",
         Some(t) if t < SNAP_UNDER_MS && !saw_crouch => "snapped",
@@ -315,7 +354,12 @@ pub fn judge(samples: &[Sample], instant_ms: Option<u64>) -> Verdict {
         Some(_) => "fast",
         None => "none",
     };
-    Verdict { word, prone_ms, followed: prone_ms.is_some(), saw_crouch }
+    Verdict {
+        word,
+        prone_ms,
+        followed: prone_ms.is_some(),
+        saw_crouch,
+    }
 }
 
 /// `stood` is false when the wait ended and the game still counted prone.
@@ -331,7 +375,11 @@ pub fn up_verdict(stood: bool, used_force: bool) -> &'static str {
 
 /// Names for movement-state hashes in this build. Unnamed table slots keep their index.
 pub fn motion_name(hash: u32) -> &'static str {
-    MOTION.iter().find(|e| e.0 == hash).map(|e| e.1).unwrap_or("unknown")
+    MOTION
+        .iter()
+        .find(|e| e.0 == hash)
+        .map(|e| e.1)
+        .unwrap_or("unknown")
 }
 
 const MOTION: &[(u32, &str)] = &[
@@ -373,23 +421,50 @@ mod tests {
         assert_eq!(DOWN_WAYS, ["Straight", "Crouch first"]);
         assert_eq!(DOWN_IDS.len(), DOWN_WAYS.len());
         let (plan, branch, why) = down_plan(STRAIGHT, true);
-        assert_eq!((plan.first_is_crouch, plan.fallback, branch, why), (false, false, "straight", "chosen"));
+        assert_eq!(
+            (plan.first_is_crouch, plan.fallback, branch, why),
+            (false, false, "straight", "chosen")
+        );
         let (crouch, branch, why) = down_plan(CROUCH_FIRST, true);
-        assert_eq!((crouch.first_is_crouch, branch, why), (true, "crouch", "chosen"));
-        assert!(!down_plan(CROUCH_FIRST, false).0.first_is_crouch, "from a crouch it is prone itself");
+        assert_eq!(
+            (crouch.first_is_crouch, branch, why),
+            (true, "crouch", "chosen")
+        );
+        assert!(
+            !down_plan(CROUCH_FIRST, false).0.first_is_crouch,
+            "from a crouch it is prone itself"
+        );
         assert!(MID_LOOK_MS < COUNT_SYNC_MS);
         assert!(sync_count_now(COUNT_SYNC_MS, true, false, false));
-        assert!(!sync_count_now(COUNT_SYNC_MS - 1, true, false, false), "a lie-down the count follows took up to 1433 ms");
-        assert!(!sync_count_now(5_000, false, false, false), "the game does not want prone: nothing to bring into line");
+        assert!(
+            !sync_count_now(COUNT_SYNC_MS - 1, true, false, false),
+            "a lie-down the count follows took up to 1433 ms"
+        );
+        assert!(
+            !sync_count_now(5_000, false, false, false),
+            "the game does not want prone: nothing to bring into line"
+        );
         assert!(!sync_count_now(5_000, true, true, false));
-        assert!(sync_count_now(COUNT_SYNC_SHOT_MS, true, false, true), "soon after a shot there is no lie-down to wait for");
+        assert!(
+            sync_count_now(COUNT_SYNC_SHOT_MS, true, false, true),
+            "soon after a shot there is no lie-down to wait for"
+        );
         assert!(!sync_count_now(COUNT_SYNC_SHOT_MS - 1, true, false, true));
         assert!(!sync_count_now(5_000, false, false, true));
         assert!(!sync_count_now(5_000, true, true, true));
-        assert!(soon_after_a_shot(true, 19_300), "the latest one the game did not play");
-        assert!(!soon_after_a_shot(true, 22_500), "the earliest one it did play");
+        assert!(
+            soon_after_a_shot(true, 19_300),
+            "the latest one the game did not play"
+        );
+        assert!(
+            !soon_after_a_shot(true, 22_500),
+            "the earliest one it did play"
+        );
         assert!(!soon_after_a_shot(true, -1), "no shot seen");
-        assert!(!soon_after_a_shot(false, 2_000), "from a crouch the game plays it");
+        assert!(
+            !soon_after_a_shot(false, 2_000),
+            "from a crouch the game plays it"
+        );
         assert!(COUNT_SYNC_SHOT_MS > 33 && COUNT_SYNC_SHOT_MS < MID_LOOK_MS);
         assert!(COUNT_SYNC_MS > 1433 && COUNT_SYNC_MS < DOWN_GIVE_UP_MS);
         assert!(straight_should_yield(true, false));
@@ -410,11 +485,20 @@ mod tests {
         assert!(crawl_ready(0.3, 0));
         assert!(crawl_ready(0.0, MOVE_WAIT_MS));
         assert!(stick_while_getting_up(true));
-        assert!(!stick_while_getting_up(false), "never while standing or lying still");
+        assert!(
+            !stick_while_getting_up(false),
+            "never while standing or lying still"
+        );
         assert!(forced_controls_differ(INPUT_AIM, INPUT_MOVE_UD));
-        assert_eq!(INPUT_MOVE_UD, 0xFDA8_3190, "the game's input table, same column as INPUT_AIM");
+        assert_eq!(
+            INPUT_MOVE_UD, 0xFDA8_3190,
+            "the game's input table, same column as INPUT_AIM"
+        );
         assert_eq!(INPUT_AIM, 0xF84F_A74F);
-        assert!(0.0 - MOVE_FORWARD > 0.0, "pad.rs treats a negative move-ud as forward");
+        assert!(
+            0.0 - MOVE_FORWARD > 0.0,
+            "pad.rs treats a negative move-ud as forward"
+        );
         assert_eq!(up_plan(0).force_after_ms, UP_FORCE_MS);
     }
 
@@ -426,16 +510,34 @@ mod tests {
         assert_eq!(hold_reason(false, false, false), None);
         assert_eq!(remembered(100, true), "drop");
         assert_eq!(remembered(600, true), "act");
-        assert!(body_down(false, true), "wanted prone and the count standing is still down");
+        assert!(
+            body_down(false, true),
+            "wanted prone and the count standing is still down"
+        );
         assert!(body_down(true, false));
         assert!(!body_down(false, false));
         assert_eq!(lie_press(100, true), "drop");
-        assert_eq!(lie_press(600, true), "remember", "the game wants prone from 30 ms on: the lie-down is not cut short");
+        assert_eq!(
+            lie_press(600, true),
+            "remember",
+            "the game wants prone from 30 ms on: the lie-down is not cut short"
+        );
         assert_eq!(lie_press(600, false), "remember");
-        assert_eq!(lie_press(LIE_LATE_MS, true), "get_up", "the count never followed: the press still gets them up");
-        assert_eq!(lie_press(LIE_LATE_MS, false), "remember", "not down by any reading: the give-up clears it");
+        assert_eq!(
+            lie_press(LIE_LATE_MS, true),
+            "get_up",
+            "the count never followed: the press still gets them up"
+        );
+        assert_eq!(
+            lie_press(LIE_LATE_MS, false),
+            "remember",
+            "not down by any reading: the give-up clears it"
+        );
         assert!(LIE_LATE_MS > 1398 && LIE_LATE_MS < DOWN_GIVE_UP_MS);
-        assert!(!give_up_now(3001, true), "do not give up while the body is down");
+        assert!(
+            !give_up_now(3001, true),
+            "do not give up while the body is down"
+        );
         assert!(give_up_now(3001, false));
         assert!(!give_up_now(1000, false));
         assert_eq!(ending_press(true, false), "get_up");
@@ -444,13 +546,22 @@ mod tests {
         assert!(block_triggers(true, true));
         assert!(!block_triggers(true, false), "never outside a move");
         assert!(!block_triggers(false, true));
-        assert!(!game_sees_trigger(true, true), "blocked: the game does not see a held trigger");
-        assert!(game_sees_trigger(false, true), "the frame the block lifts, a held trigger passes");
+        assert!(
+            !game_sees_trigger(true, true),
+            "blocked: the game does not see a held trigger"
+        );
+        assert!(
+            game_sees_trigger(false, true),
+            "the frame the block lifts, a held trigger passes"
+        );
         assert!(!game_sees_trigger(false, false));
         assert!(!button_rising(false, true, Some(10)), "a bounce");
         assert!(button_rising(false, true, None), "the first press");
         assert!(button_rising(false, true, Some(BUTTON_REARM_MS)));
-        assert!(!button_rising(true, true, Some(1000)), "held, not a new press");
+        assert!(
+            !button_rising(true, true, Some(1000)),
+            "held, not a new press"
+        );
     }
 
     #[test]
@@ -474,12 +585,57 @@ mod tests {
         assert_eq!(v.word, "animated");
         assert_eq!(v.prone_ms, Some(597));
         assert!(v.followed);
-        assert_eq!(judge(&[Sample { ms: 0, stance: 2 }], None).word, "snapped", "already prone: the 0 ms take");
-        assert_eq!(judge(&[Sample { ms: 0, stance: 0 }, Sample { ms: 30, stance: 2 }], None).word, "snapped");
-        assert_eq!(judge(&[Sample { ms: 0, stance: 1 }, Sample { ms: 70, stance: 2 }], None).word, "animated");
-        assert_eq!(judge(&[Sample { ms: 0, stance: 0 }, Sample { ms: 1440, stance: 2 }], Some(1400)).word, "snapped");
-        assert_eq!(judge(&[Sample { ms: 0, stance: 0 }, Sample { ms: 500, stance: 2 }], Some(1400)).word, "animated");
-        assert_eq!(judge(&[Sample { ms: 0, stance: 0 }, Sample { ms: 100, stance: 2 }], None).word, "fast");
+        assert_eq!(
+            judge(&[Sample { ms: 0, stance: 2 }], None).word,
+            "snapped",
+            "already prone: the 0 ms take"
+        );
+        assert_eq!(
+            judge(
+                &[Sample { ms: 0, stance: 0 }, Sample { ms: 30, stance: 2 }],
+                None
+            )
+            .word,
+            "snapped"
+        );
+        assert_eq!(
+            judge(
+                &[Sample { ms: 0, stance: 1 }, Sample { ms: 70, stance: 2 }],
+                None
+            )
+            .word,
+            "animated"
+        );
+        assert_eq!(
+            judge(
+                &[
+                    Sample { ms: 0, stance: 0 },
+                    Sample {
+                        ms: 1440,
+                        stance: 2
+                    }
+                ],
+                Some(1400)
+            )
+            .word,
+            "snapped"
+        );
+        assert_eq!(
+            judge(
+                &[Sample { ms: 0, stance: 0 }, Sample { ms: 500, stance: 2 }],
+                Some(1400)
+            )
+            .word,
+            "animated"
+        );
+        assert_eq!(
+            judge(
+                &[Sample { ms: 0, stance: 0 }, Sample { ms: 100, stance: 2 }],
+                None
+            )
+            .word,
+            "fast"
+        );
         assert_eq!(judge(&[Sample { ms: 0, stance: 0 }], None).word, "none");
     }
 

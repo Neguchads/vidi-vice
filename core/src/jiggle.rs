@@ -55,7 +55,11 @@ fn classify(list: impl IntoIterator<Item = u32>, sec: u32, butt: [Option<u32>; 2
 }
 
 pub fn label(p: usize) -> String {
-    format!("{}: {}", tr(PART[p]), tr(NAMES[LEVEL[p].load(Ordering::Relaxed) % NAMES.len()]))
+    format!(
+        "{}: {}",
+        tr(PART[p]),
+        tr(NAMES[LEVEL[p].load(Ordering::Relaxed) % NAMES.len()])
+    )
 }
 
 pub fn cycle(g: &Game, p: usize) -> String {
@@ -66,7 +70,11 @@ pub fn cycle(g: &Game, p: usize) -> String {
 pub const LEVELS: [usize; 2] = [6, 5];
 
 pub fn prev(g: &Game, p: usize) -> String {
-    set(g, p, (LEVEL[p].load(Ordering::Relaxed) + LEVELS[p] - 1) % LEVELS[p]);
+    set(
+        g,
+        p,
+        (LEVEL[p].load(Ordering::Relaxed) + LEVELS[p] - 1) % LEVELS[p],
+    );
     label(p)
 }
 
@@ -88,10 +96,18 @@ pub fn set(g: &Game, p: usize, k: usize) {
 fn install(g: &Game) {
     let site = g.base + g.build.offsets.body_node_eval;
     *KIND.lock().unwrap() = None;
-    let ok = crate::vmhook::patch_with(site, EXPECT, |t, back| {
-        GATEWAY.store(t + 16, Ordering::SeqCst);
-        stub(detour as extern "system" fn(u64, u64, u64, u64, u64) -> u64 as usize as u64, back)
-    }, 2);
+    let ok = crate::vmhook::patch_with(
+        site,
+        EXPECT,
+        |t, back| {
+            GATEWAY.store(t + 16, Ordering::SeqCst);
+            stub(
+                detour as extern "system" fn(u64, u64, u64, u64, u64) -> u64 as usize as u64,
+                back,
+            )
+        },
+        2,
+    );
     if ok {
         AT.store(site, Ordering::SeqCst);
         log!("body physics: hooked ({} / {})", label(0), label(1));
@@ -128,12 +144,18 @@ pub fn remove() {
 
 extern "system" fn detour(node: u64, a2: u64, a3: u64, a4: u64, ctx: u64) -> u64 {
     IN_FLIGHT.fetch_add(1, Ordering::SeqCst);
-    let original: extern "system" fn(u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(GATEWAY.load(Ordering::SeqCst) as usize) };
+    let original: extern "system" fn(u64, u64, u64, u64, u64) -> u64 =
+        unsafe { std::mem::transmute(GATEWAY.load(Ordering::SeqCst) as usize) };
     let saved = crate::guard("body physics", || before(node, ctx));
     let r = original(node, a2, a3, a4, ctx);
     if let Some(s) = saved {
         for (at, old, new) in s.w.into_iter().chain(s.gains.into_iter().take(s.n)) {
-            let _ = unsafe { &*(at as *const AtomicU32) }.compare_exchange(new, old, Ordering::SeqCst, Ordering::SeqCst);
+            let _ = unsafe { &*(at as *const AtomicU32) }.compare_exchange(
+                new,
+                old,
+                Ordering::SeqCst,
+                Ordering::SeqCst,
+            );
         }
     }
     IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
@@ -141,7 +163,9 @@ extern "system" fn detour(node: u64, a2: u64, a3: u64, a4: u64, ctx: u64) -> u64
 }
 
 fn before(node: u64, ctx: u64) -> Option<Saved> {
-    let f = FACTOR.each_ref().map(|a| f32::from_bits(a.load(Ordering::Relaxed)));
+    let f = FACTOR
+        .each_ref()
+        .map(|a| f32::from_bits(a.load(Ordering::Relaxed)));
     if f == [1.0, 1.0] || crate::toggles::dev_off(crate::toggles::DEV_JIGGLE) || !ptr_ok(node) {
         return None;
     }
@@ -151,7 +175,11 @@ fn before(node: u64, ctx: u64) -> Option<Saved> {
         return None;
     }
     let def = q(0x80);
-    let known = KIND.try_lock().ok()?.as_ref().and_then(|m| m.get(&def).copied());
+    let known = KIND
+        .try_lock()
+        .ok()?
+        .as_ref()
+        .and_then(|m| m.get(&def).copied());
     let kind = match known {
         Some(b) => b,
         None => {
@@ -173,13 +201,22 @@ fn before(node: u64, ctx: u64) -> Option<Saved> {
     if f == 1.0 {
         return None;
     }
-    let fw = if kind == 1 && f > 1.0 { 1.0 + (f - 1.0) * 0.5 } else { f };
+    let fw = if kind == 1 && f > 1.0 {
+        1.0 + (f - 1.0) * 0.5
+    } else {
+        f
+    };
     let old = u32::from_le_bytes(n[0xcc..0xd0].try_into().unwrap());
     let new = scaled(f32::from_bits(old), fw)?.to_bits();
     let at = node + 0xcc;
-    unsafe { &*(at as *const AtomicU32) }.compare_exchange(old, new, Ordering::SeqCst, Ordering::SeqCst).ok()?;
+    unsafe { &*(at as *const AtomicU32) }
+        .compare_exchange(old, new, Ordering::SeqCst, Ordering::SeqCst)
+        .ok()?;
     SCALED[usize::from(kind == 1)].fetch_add(1, Ordering::Relaxed);
-    let mut s = Saved { w: Some((at, old, new)), ..Saved::default() };
+    let mut s = Saved {
+        w: Some((at, old, new)),
+        ..Saved::default()
+    };
     if kind == 1 && f > 1.0 {
         boost_sideways(&n, f, &mut s);
     }
@@ -194,12 +231,19 @@ fn boost_sideways(n: &[u8], f: f32, s: &mut Saved) {
     if count == 0 || count > MAX_RECS || !ptr_ok(blob) || first % 4 != 0 {
         return;
     }
-    let Some(recs) = read_bytes(first, count * 0x14) else { return };
+    let Some(recs) = read_bytes(first, count * 0x14) else {
+        return;
+    };
     for (i, r) in recs.chunks_exact(0x14).enumerate() {
         let old = u32::from_le_bytes(r[8..12].try_into().unwrap());
-        let Some(g) = lateral(f32::from_bits(old), f) else { continue };
+        let Some(g) = lateral(f32::from_bits(old), f) else {
+            continue;
+        };
         let at = first + 0x14 * i as u64 + 8;
-        if unsafe { &*(at as *const AtomicU32) }.compare_exchange(old, g.to_bits(), Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+        if unsafe { &*(at as *const AtomicU32) }
+            .compare_exchange(old, g.to_bits(), Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
             s.gains[s.n] = (at, old, g.to_bits());
             s.n += 1;
         }
@@ -211,7 +255,9 @@ fn kind(n: &[u8], ctx: u64) -> Option<u8> {
         return None;
     }
     let s = read::<u64>(ctx + 0xc8)?;
-    let Some(sec) = bone_index(s, CHEST_BONE)? else { return Some(0) };
+    let Some(sec) = bone_index(s, CHEST_BONE)? else {
+        return Some(0);
+    };
     let butt = [bone_index(s, BUTT[0])?, bone_index(s, BUTT[1])?];
     let blob = u64::from_le_bytes(n[0x98..0xa0].try_into().unwrap());
     let off = u64::from(u16::from_le_bytes([n[0x108], n[0x109]]));
@@ -220,7 +266,12 @@ fn kind(n: &[u8], ctx: u64) -> Option<u8> {
         return None;
     }
     let list = read_bytes(blob + off, count * 2)?;
-    Some(classify(list.chunks_exact(2).map(|c| u32::from(u16::from_le_bytes([c[0], c[1]]))), sec, butt))
+    Some(classify(
+        list.chunks_exact(2)
+            .map(|c| u32::from(u16::from_le_bytes([c[0], c[1]]))),
+        sec,
+        butt,
+    ))
 }
 
 fn bone_index(s: u64, hash: u32) -> Option<Option<u32>> {
@@ -237,7 +288,11 @@ fn bone_index(s: u64, hash: u32) -> Option<Option<u32>> {
         if !ptr_ok(sd) {
             return None;
         }
-        let (size, used, tab) = (read::<u32>(sd + 0x18)?, read::<u32>(sd + 0x1c)?, read::<u64>(sd + 0x20)?);
+        let (size, used, tab) = (
+            read::<u32>(sd + 0x18)?,
+            read::<u32>(sd + 0x1c)?,
+            read::<u64>(sd + 0x20)?,
+        );
         if used != 0 && size != 0 {
             if !size.is_power_of_two() || size > 0x1_0000 || !ptr_ok(tab) {
                 return None;
@@ -301,10 +356,22 @@ mod tests {
 
     #[test]
     fn entry_bytes_match_exe() {
-        use windows_sys::Win32::System::LibraryLoader::{LOAD_LIBRARY_AS_IMAGE_RESOURCE, LoadLibraryExW};
-        let Some(exe) = std::env::var_os("WORLDSMITH_GAME_EXE") else { return };
-        let wide: Vec<u16> = std::os::windows::ffi::OsStrExt::encode_wide(exe.as_os_str()).chain([0]).collect();
-        let h = unsafe { LoadLibraryExW(wide.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_AS_IMAGE_RESOURCE) };
+        use windows_sys::Win32::System::LibraryLoader::{
+            LOAD_LIBRARY_AS_IMAGE_RESOURCE, LoadLibraryExW,
+        };
+        let Some(exe) = std::env::var_os("WORLDSMITH_GAME_EXE") else {
+            return;
+        };
+        let wide: Vec<u16> = std::os::windows::ffi::OsStrExt::encode_wide(exe.as_os_str())
+            .chain([0])
+            .collect();
+        let h = unsafe {
+            LoadLibraryExW(
+                wide.as_ptr(),
+                std::ptr::null_mut(),
+                LOAD_LIBRARY_AS_IMAGE_RESOURCE,
+            )
+        };
         assert!(!h.is_null());
         let base = h as u64 & !3;
         let b = &crate::build::BUILDS[0];

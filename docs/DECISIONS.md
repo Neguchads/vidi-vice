@@ -68,15 +68,15 @@
 
 ## 12. All Ported Gaps Live in `gaps.rs`, Re-Applied From One Tick
 
-- **Decision:** Rows 241-270 are labelled, slid, helped, dispatched, saved and reset from `core/src/gaps.rs`; `menu.rs` only routes the row to it. Anything the game resets between frames (ghost, no gravity, move rate, no-key immobilizer bits, a locked wanted level, the incremental map reveal) is re-applied from `gaps::tick` on the worker loop. Every teleport path calls `gaps::remember` before moving.
+- **Decision:** Rows 241-270 are labelled, slid, helped, dispatched, saved and reset from `core/src/gaps.rs`; `menu.rs` only routes the row to it. Anything the game resets between frames (ghost, no gravity, move rate, no-key immobilizer bits, a locked wanted level, and the enabled map-fog reveal) is re-applied from the worker loop. Map fog uses guarded build-specific memory reads/writes in `core/src/mapfog.rs`. Every teleport path calls `gaps::remember` before moving.
 - **Why:** The alternative was ~30 more match arms spread through `menu.rs::row_label`, `slider`, `slide_back`, `run_action`, `help_en` and `english_keys`, where it is easy to update five of six. One module keeps the state next to the code that reads it, and one tick keeps the game and the menu agreeing.
 - **Reversal:** If the port count grows enough to need categories, split `gaps.rs` by area (player, world), keeping the same `label`/`slider`/`dispatch` surface.
 
-## 13. Map Reveal Grid Matches the Other Menu's Extents
+## 13. Superseded: Incremental Map Reveal Grid
 
-- **Decision:** The reveal map row sends `SET_MINIMAP_FOW_REVEAL_COORDINATE` over the extents -10,500..3,800 (x) and -8,700..9,600 (y) in 25 m steps (573 × 733 = 420,009 points, about 2,500 points per 50 ms tick, ~8 s), with fog map `0x36548962` and a second press as confirmation.
-- **Why:** The other menu measured those extents from the game's own location list and a coarser or narrower grid leaves fog at the edges; a hash the fog manager does not know does nothing at all. The game can only restore fog for the whole map, so a confirmation press protects the player's exploration.
-- **Reversal:** If a future build exposes the real map bounds, compute the grid from them instead of constants.
+- **Historical decision:** The first implementation sent `SET_MINIMAP_FOW_REVEAL_COORDINATE` across 420,009 points using fog map `0x36548962`. It was removed after the user reported that the map did not reveal in game.
+- **Current approach:** `core/src/mapfog.rs` targets only build 1.0.2.1, validates four code signatures before touching memory, records the values it will replace, shows reveal as a toggle, restores those bytes when switched off, and re-applies the enabled state periodically. Unit/build checks pass; live behavior remains unverified.
+- **Source note:** The manager/layer layout and build signatures were cross-checked against Chiev VI's GPL-3.0-or-later `vi_map_fog.h`; the Rust implementation is independent and credited in `NOTICE.md`.
 
 ## 14. Keep Gap Rows in One Module and Reapply Persistent Effects
 
@@ -113,3 +113,39 @@
 - **Decision:** Add red, green, and blue sliders that repaint the nearest vehicle on every channel change. Match the requested RGB value to the nearest paint entry enumerated from the current runtime catalog, then use the existing `set_paint`/respray path; do not write raw RGB values into renderer offsets.
 - **Why:** The runtime paint catalog and respray path already handle this build's vehicle item records and refresh. The source research warns that direct extension writes may not appear until a vehicle streams again. Catalog matching is immediately testable as pure RGB distance math without adding engine hooks or static game data.
 - **Reversal:** Use exact arbitrary RGB only if a build-verified setter and live evidence prove the renderer updates safely. Current output is limited to the nearest catalog colour, and live behavior remains unverified.
+
+## 20. Wardrobe Browser Reads the Loaded Runtime Item Catalog
+
+- **Decision:** Enumerate clothing and tattoo items from the active ped's body-type catalog in the build's `COutfitManager`; show hashes and slot/tag identifiers instead of shipping a static list. Enter selects and reports identifiers only; it does not mutate the ped or inventory.
+- **Why:** Repository Rule 2 forbids game item tables. Runtime enumeration respects items loaded for the current build/model. Local wardrobe research found the collection native only fills an intermediate look inventory; building/applying it requires script callbacks unavailable through this plugin path. A false-success or inventory mutation is worse than a read-only catalog.
+- **Reversal:** Add application only after a callback-safe path is verified for this plugin/runtime. Outfit kits and multi-variant browsing are not part of this slice; live memory enumeration remains unverified.
+
+## 21. Full Parity Work Uses Slices, Trusted Addons, and an Offline Harness
+
+- **Decision:** Deliver the requested parity one domain slice at a time, beginning with Character. Keep the installed DLL untouched absent separate authorization. Treat `.asi` addons as trusted in-process code and document the API without promising a sandbox. Build the offline simulator first as a deterministic test harness.
+- **Why:** The request spans unrelated runtime systems, and the current tree already contains several source implementations whose behavior is not live-verified. A deterministic harness can test decision logic, but cannot prove game memory, rendering, or native behavior; in-process addons cannot be meaningfully sandboxed by an API wrapper.
+- **Reversal:** Reorder phases when live evidence or a dependency blocks the current slice. Reconsider addon isolation only if the user approves a separate-process architecture with its integration limits.
+
+## 22. Nearby Outfit Copy Is Same-Model and Reversible Within the Session
+
+- **Decision:** Copy the nearby/last-spawned ped's runtime clothing pieces only when its exact model matches the player's. Save the player's prior kit/variant set in memory and expose an explicit restore action; do not copy model or face, and do not persist the backup.
+- **Why:** The existing outfit reader and per-kit apply path can capture and reapply the same-model pieces. Cross-model conversion and tattoos are not implemented here. The Kerosene wardrobe approach is credited in `NOTICE.md`; no source code was copied. Runtime memory/native behavior still requires live verification.
+
+### Arm length and clothes fit stay separate from face sculpt
+
+- **Decision:** Keep arm-length and clothes-fit controls separate from face sculpt. Arm length uses a bounded axial pose adjustment saved in the character profile; clothes fit will require its own validated runtime garment-bone binding.
+- **Why:** Face sculpt binds named face bones and applies offsets/scales. The locally inspected Kerosene body-shape method treats arms along their bone axes and clothing through a garment-bone table. Combining these under face controls would obscure scope and reset behavior. Kerosene body-shape research and its feature credits are listed in `NOTICE.md`; no source code was copied.
+- **Evidence / limits:** `core/src/character_editor.rs` now maps arm-length offsets to upper-arm, forearm and hand bones using the guarded pose hook. Automated tests cover bounds, preset persistence, zero-offset math and menu wiring. The working-tree build containing this change was installed locally on 2026-12-14; live deformation and restoration are unverified. Clothes fit is not implemented.
+
+### Group selected-ped spawn actions
+
+- **Decision:** Keep the shared ped catalog as the model selector, then place normal, enemy and bodyguard spawn actions together in a dedicated `People -> Ped spawner` submenu. Keep saved people and nearby-person interactions in `People`.
+- **Why:** All three existing spawn routines read the same selected ped model. Grouping them makes the sequence explicit without duplicating catalogs or changing spawn semantics.
+- **Evidence / limits:** `core/src/menu.rs` action `45` enters the categorized ped catalog; actions `44`, `63` and `47` dispatch normal, enemy and bodyguard spawning. Unit tests cover the new section links, action grouping and translations. Live spawning remains unverified.
+- **Reversal:** Remove or disable the copy action if live testing shows an incomplete transfer or failed restore. Add cross-model/whole-appearance support only after its item-key conversion path is verified.
+
+### Autodrive speed, vehicle classes, and passenger driver
+
+- **Decision:** Put autodrive configuration and start/stop in one `My vehicles -> Autodrive` section. Keep six explicit cruise speeds and make the final choice use the active vehicle's estimated maximum speed. Route waypoint tasks by vehicle class; make Partner require the actual partner ped and leave the player in the front passenger seat. Aggressive mode uses the fast traffic style without requesting explicit against-traffic behavior and lowers driver aggressiveness from 1.0 to 0.5 (racing modifier 0.8).
+- **Why:** A fixed 324 km/h ceiling is inappropriate for aircraft, and the local build record identifies `SET_DRIVE_TASK_MAX_CRUISE_SPEED` as a no-op. The native's active estimated-maximum query removes the mod-imposed cap without writing a new vehicle speed limit. Requiring the partner avoids the old silent ghost-driver fallback.
+- **Evidence / limits:** Local VISE build documentation corroborates task signatures and says the max-cruise setter is a no-op; Kerosene's MIT-licensed Auto Drive reference is credited in `NOTICE.md`. Unit tests cover the max-speed branch, class mapping, menu grouping, aggressive flags and driver profile values. No in-game proof exists yet for aircraft/boat tasks, police fleeing, partner seating, or collision avoidance.

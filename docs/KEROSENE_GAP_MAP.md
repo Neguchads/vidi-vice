@@ -1,5 +1,7 @@
 # Kerosene vs. Chiev VI vs. Vidi Vice — Feature & Gap Map
 
+> **Historical snapshot:** this comparison was recorded against Kerosene `v0.10.2-alpha` and older local code. For the active Kerosene-first parity work, use [KEROSENE_PARITY.md](KEROSENE_PARITY.md); Chiev VI porting is deferred until that plan is complete.
+
 Complete comparison between **[ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene)** (`v0.10.2-alpha`, MIT), **[Lechefdev/chiev-vi](https://github.com/Lechefdev/chiev-vi)** (`v0.6.0` + bundled Modmee Character Editor `0.22.8`, GPL-3.0-or-later), and **[Neguchads/vidi-vice](https://github.com/Neguchads/vidi-vice)** (Rust 2024, build `1.0.2.1`, GPL-3.0-or-later).
 
 > [!NOTE]

@@ -5,7 +5,9 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::Storage::Xps::PrintWindow;
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
-use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClientRect, GetWindowThreadProcessId, IsWindowVisible};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GetClientRect, GetWindowThreadProcessId, IsWindowVisible,
+};
 use windows_sys::core::BOOL;
 
 const SCALE: usize = 4;
@@ -16,7 +18,12 @@ unsafe extern "system" fn pick(h: HWND, out: LPARAM) -> BOOL {
         GetWindowThreadProcessId(h, &mut pid);
         let mut r: RECT = std::mem::zeroed();
         GetClientRect(h, &mut r);
-        if pid == GetCurrentProcessId() && IsWindowVisible(h) != 0 && r.right - r.left > 320 && !crate::menu::is_overlay(h) && !crate::esp::is_overlay(h) {
+        if pid == GetCurrentProcessId()
+            && IsWindowVisible(h) != 0
+            && r.right - r.left > 320
+            && !crate::menu::is_overlay(h)
+            && !crate::esp::is_overlay(h)
+        {
             *(out as *mut HWND) = h;
             return 0;
         }
@@ -48,11 +55,22 @@ fn capture() -> Option<(usize, usize, Vec<u8>)> {
         bi.bmiHeader.biPlanes = 1;
         bi.bmiHeader.biBitCount = 32;
         let mut grab = |px: &mut Vec<u8>| {
-            GetDIBits(mem, bmp, 0, h as u32, px.as_mut_ptr().cast(), &mut bi, DIB_RGB_COLORS);
+            GetDIBits(
+                mem,
+                bmp,
+                0,
+                h as u32,
+                px.as_mut_ptr().cast(),
+                &mut bi,
+                DIB_RGB_COLORS,
+            );
         };
         PrintWindow(hwnd, mem, 2);
         grab(&mut px);
-        if px.chunks_exact(4).all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0) {
+        if px
+            .chunks_exact(4)
+            .all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0)
+        {
             BitBlt(mem, 0, 0, w as i32, h as i32, wdc, 0, 0, SRCCOPY);
             grab(&mut px);
         }
@@ -69,7 +87,11 @@ fn crc32(data: &[u8]) -> u32 {
     for &b in data {
         c ^= u32::from(b);
         for _ in 0..8 {
-            c = if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xedb8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
         }
     }
     !c
@@ -120,7 +142,10 @@ pub fn shot(name: &str) {
 pub fn grab(area: (f32, f32, f32, f32), scale: usize) -> Option<(usize, usize, Vec<u8>)> {
     let (w, h, px) = capture()?;
     let (x0, y0) = ((area.0 * w as f32) as usize, (area.1 * h as f32) as usize);
-    let (cw, ch) = (((area.2 * w as f32) as usize).min(w - x0), ((area.3 * h as f32) as usize).min(h - y0));
+    let (cw, ch) = (
+        ((area.2 * w as f32) as usize).min(w - x0),
+        ((area.3 * h as f32) as usize).min(h - y0),
+    );
     let (sw, sh) = (cw / scale, ch / scale);
     let mut rgb = Vec::with_capacity(sw * sh * 3);
     for y in 0..sh {
@@ -133,7 +158,9 @@ pub fn grab(area: (f32, f32, f32, f32), scale: usize) -> Option<(usize, usize, V
 }
 
 pub fn in_front() -> bool {
-    game_window().is_some_and(|h| unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() } == h)
+    game_window().is_some_and(
+        |h| unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() } == h,
+    )
 }
 
 pub fn save(path: &std::path::Path, w: usize, h: usize, rgb: &[u8]) -> bool {
@@ -144,7 +171,9 @@ pub fn shot_region(name: &str, scale: usize, area: (f32, f32, f32, f32)) {
     if !in_front() {
         log!("shot {name}: game window not in front; picture may be stale");
     }
-    let Some((sw, sh, rgb)) = grab(area, scale) else { return log!("shot {name}: no game window") };
+    let Some((sw, sh, rgb)) = grab(area, scale) else {
+        return log!("shot {name}: no game window");
+    };
     if let Some(out) = crate::log::beside(&format!("{name}.png")) {
         let _ = save(&out, sw, sh, &rgb);
         log!("shot {name}: -> {}", out.display());

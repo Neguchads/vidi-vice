@@ -65,7 +65,25 @@ const MOTION_STATE: u64 = 0x16F0;
 const RECOVER: u32 = 0xCB03_3DBF;
 const PRONE_IDLE: u32 = 0x67F6_5CA9;
 const STATE_WORDS: [&str; 20] = [
-    "recover", "unconscious", "prone_idle", "prone_walk", "prone_jog", "prone_run", "prone_walkstart", "prone_walkstop", "prone_jogstart", "prone_jogstop", "prone_runstart", "prone_runstop", "pivot", "idle", "walk", "jog", "run", "sprint", "crouch_idle",
+    "recover",
+    "unconscious",
+    "prone_idle",
+    "prone_walk",
+    "prone_jog",
+    "prone_run",
+    "prone_walkstart",
+    "prone_walkstop",
+    "prone_jogstart",
+    "prone_jogstop",
+    "prone_runstart",
+    "prone_runstop",
+    "pivot",
+    "idle",
+    "walk",
+    "jog",
+    "run",
+    "sprint",
+    "crouch_idle",
     "crouch_walk",
 ];
 const LOCOMOTION: u32 = 0xB65C_BA9D;
@@ -74,15 +92,24 @@ const IS_PED_ON_FOOT: u64 = 0x4C80_A64D_FE01_1982;
 const IS_PED_RAGDOLL: u64 = 0xA7E3_A4AA_B81B_1688;
 const IS_PED_SWIMMING: u64 = 0xED6A_4B3D_621C_D89C;
 const IS_PED_DEAD_OR_DYING: u64 = 0x7736_AFC7_CCE8_2124;
-const STANCES: [&str; 6] = ["standing", "crouching", "prone", "diving", "swimming", "none"];
+const STANCES: [&str; 6] = [
+    "standing",
+    "crouching",
+    "prone",
+    "diving",
+    "swimming",
+    "none",
+];
 
 /// (move) -> where the move keeps the kind it is: picked on the first call after the move starts, kept after that.
 /// `push r14; push rsi; push rdi; push rbx; sub rsp, 28h; cmp byte [rcx + 568h], 1; mov rax, rcx; jne (kept);
 /// mov ecx, [rax + 1F0h]; test cl, 10h; jne (brace); test cl, 8; jne (dive)`.
 const PICK: u64 = 0x013B_EA50;
 const PICK_CODE: [u8; 49] = [
-    0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x80, 0xB9, 0x68, 0x05, 0x00, 0x00, 0x01, 0x48, 0x89, 0xC8, 0x0F, 0x85, 0x50, 0x01, 0x00, 0x00, 0x8B, 0x88, 0xF0, 0x01, 0x00, 0x00, 0xF6, 0xC1, 0x10, 0x0F,
-    0x85, 0x00, 0x01, 0x00, 0x00, 0xF6, 0xC1, 0x08, 0x0F, 0x85, 0x03, 0x01, 0x00, 0x00,
+    0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x80, 0xB9, 0x68, 0x05, 0x00, 0x00, 0x01,
+    0x48, 0x89, 0xC8, 0x0F, 0x85, 0x50, 0x01, 0x00, 0x00, 0x8B, 0x88, 0xF0, 0x01, 0x00, 0x00, 0xF6,
+    0xC1, 0x10, 0x0F, 0x85, 0x00, 0x01, 0x00, 0x00, 0xF6, 0xC1, 0x08, 0x0F, 0x85, 0x03, 0x01, 0x00,
+    0x00,
 ];
 /// Where the dive switch leads: `mov dword [rax + 56Ch], (dive)`.
 const PICK_DIVE: u64 = 0x013B_EB84;
@@ -90,24 +117,36 @@ const PICK_DIVE_CODE: [u8; 10] = [0xC7, 0x80, 0x6C, 0x05, 0x00, 0x00, 0xD4, 0x3A
 /// (task) -> makes the task's request for the move: `push r15; push r14; push rsi; push rdi; push rbp; push rbx;
 /// sub rsp, 4D8h; mov r14, [rcx + 10h]; mov rsi, rcx; mov ecx, [r14 + 9Ch]`. Called once, as the task starts.
 const REQUEST: u64 = 0x00F2_0F80;
-const REQUEST_CODE: [u8; 29] = [0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0xD8, 0x04, 0x00, 0x00, 0x4C, 0x8B, 0x71, 0x10, 0x48, 0x89, 0xCE, 0x41, 0x8B, 0x8E, 0x9C, 0x00, 0x00, 0x00];
+const REQUEST_CODE: [u8; 29] = [
+    0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0xD8, 0x04, 0x00, 0x00, 0x4C,
+    0x8B, 0x71, 0x10, 0x48, 0x89, 0xCE, 0x41, 0x8B, 0x8E, 0x9C, 0x00, 0x00, 0x00,
+];
 /// In there: `mov ebx, [rsi + 148h]` (the thing), `mov ebp, [rsi + 280h]; test ebp, 1C0h` (the switches; with
 /// none of these three set the game sets one itself), `test byte [rsi + 280h], 20h; jne` (a point, not a thing)
 /// and, where that leads, `vmovaps xmm0, [rsi + 160h]` (the point).
 const REQUEST_THING: u64 = 0x00F2_0FAB;
 const REQUEST_THING_CODE: [u8; 6] = [0x8B, 0x9E, 0x48, 0x01, 0x00, 0x00];
 const REQUEST_SWITCHES: u64 = 0x00F2_1021;
-const REQUEST_SWITCHES_CODE: [u8; 12] = [0x8B, 0xAE, 0x80, 0x02, 0x00, 0x00, 0xF7, 0xC5, 0xC0, 0x01, 0x00, 0x00];
+const REQUEST_SWITCHES_CODE: [u8; 12] = [
+    0x8B, 0xAE, 0x80, 0x02, 0x00, 0x00, 0xF7, 0xC5, 0xC0, 0x01, 0x00, 0x00,
+];
 const REQUEST_POINT: u64 = 0x00F2_124A;
-const REQUEST_POINT_CODE: [u8; 13] = [0xF6, 0x86, 0x80, 0x02, 0x00, 0x00, 0x20, 0x0F, 0x85, 0xB8, 0x00, 0x00, 0x00];
+const REQUEST_POINT_CODE: [u8; 13] = [
+    0xF6, 0x86, 0x80, 0x02, 0x00, 0x00, 0x20, 0x0F, 0x85, 0xB8, 0x00, 0x00, 0x00,
+];
 const REQUEST_POINT_READ: u64 = 0x00F2_130F;
 const REQUEST_POINT_READ_CODE: [u8; 8] = [0xC5, 0xF8, 0x28, 0x86, 0x60, 0x01, 0x00, 0x00];
 /// The move's "is it called off": `test byte [rcx + 1F1h], 80h; jne (no)` ahead of its look at the player's stick.
 const CALLED_OFF: u64 = 0x0176_8A9D;
-const CALLED_OFF_CODE: [u8; 13] = [0xF6, 0x81, 0xF1, 0x01, 0x00, 0x00, 0x80, 0x0F, 0x85, 0x06, 0x01, 0x00, 0x00];
+const CALLED_OFF_CODE: [u8; 13] = [
+    0xF6, 0x81, 0xF1, 0x01, 0x00, 0x00, 0x80, 0x0F, 0x85, 0x06, 0x01, 0x00, 0x00,
+];
 /// The move's "what am I getting away from": `sub rsp, 38h; test byte [rcx + 1F0h], 20h; jne (the point)`.
 const AWAY_FROM: u64 = 0x0139_D240;
-const AWAY_FROM_CODE: [u8; 17] = [0x48, 0x83, 0xEC, 0x38, 0xF6, 0x81, 0xF0, 0x01, 0x00, 0x00, 0x20, 0x0F, 0x85, 0x83, 0x00, 0x00, 0x00];
+const AWAY_FROM_CODE: [u8; 17] = [
+    0x48, 0x83, 0xEC, 0x38, 0xF6, 0x81, 0xF0, 0x01, 0x00, 0x00, 0x20, 0x0F, 0x85, 0x83, 0x00, 0x00,
+    0x00,
+];
 /// The five bytes a hook's jump replaces in either function: whole pushes, which run the same from anywhere.
 const ENTRY: usize = 5;
 
@@ -151,7 +190,13 @@ const THING_SWITCHES: u32 = 0x6000;
 const KEPT_SWITCH: u32 = 0x8000;
 /// The kinds, by the game's names for them (hashes of the lower-case words).
 const DIVE: u32 = 0xE7E4_3AD4;
-const KINDS: [(u32, &str); 5] = [(0x77E2_AB45, "soft"), (0xE678_8B8C, "sharp"), (0xD3CE_0856, "brace"), (0x7F78_AA5E, "dash"), (DIVE, "dive")];
+const KINDS: [(u32, &str); 5] = [
+    (0x77E2_AB45, "soft"),
+    (0xE678_8B8C, "sharp"),
+    (0xD3CE_0856, "brace"),
+    (0x7F78_AA5E, "dash"),
+    (DIVE, "dive"),
+];
 
 /// The game's behaviours of a ped's motion, by the words it hashes for them: what the motion's list holds is logged.
 const BEHAVIOURS: u64 = 0x6E68;
@@ -169,7 +214,25 @@ const NAMES: [(u32, &str); 9] = [
     (0x62D0_4E19, "full-body behaviour"),
     (0x1A10_B2A1, "transport"),
 ];
-const MORE: [&str; 17] = ["sports", "ladder", "meleefullbody", "parachuting", "jetpack", "dead", "animation", "doorinteraction", "fishing", "dragged", "rappel", "melee", "weapon", "carryinglayer", "flinch", "primary", "secondary"];
+const MORE: [&str; 17] = [
+    "sports",
+    "ladder",
+    "meleefullbody",
+    "parachuting",
+    "jetpack",
+    "dead",
+    "animation",
+    "doorinteraction",
+    "fishing",
+    "dragged",
+    "rappel",
+    "melee",
+    "weapon",
+    "carryinglayer",
+    "flinch",
+    "primary",
+    "secondary",
+];
 
 /// How far behind the player the point lies that the dive is away from.
 const BEHIND: f32 = 2.0;
@@ -262,8 +325,19 @@ impl Shot {
             self.switches,
             self.marks,
             kind_name(self.kind),
-            if self.to_pick == 1 { " (still to be picked)" } else { "" },
-            if self.switches & POINT_SWITCH != 0 || self.thing & NO_THING == NO_THING { format!("the point {:.1} {:.1} {:.1}", self.point[0], self.point[1], self.point[2]) } else { format!("the thing {:#x}", self.thing) },
+            if self.to_pick == 1 {
+                " (still to be picked)"
+            } else {
+                ""
+            },
+            if self.switches & POINT_SWITCH != 0 || self.thing & NO_THING == NO_THING {
+                format!(
+                    "the point {:.1} {:.1} {:.1}",
+                    self.point[0], self.point[1], self.point[2]
+                )
+            } else {
+                format!("the thing {:#x}", self.thing)
+            },
             self.going.to_degrees(),
             self.facing.to_degrees(),
             self.side,
@@ -337,8 +411,17 @@ fn lands(landing: usize, task: bool, had: bool, down: bool) -> bool {
 }
 
 /// Held: whether the motion's state is to be set again now. He has gone back to standing or to the game's get-up.
-fn set_again(landing: usize, since_landing: Duration, sets: u32, stance: u64, state: Option<u32>) -> bool {
-    landing == STATE_HELD && since_landing < HOLD && sets < MOST_SETS && (stance != PRONE || state == Some(RECOVER))
+fn set_again(
+    landing: usize,
+    since_landing: Duration,
+    sets: u32,
+    stance: u64,
+    state: Option<u32>,
+) -> bool {
+    landing == STATE_HELD
+        && since_landing < HOLD
+        && sets < MOST_SETS
+        && (stance != PRONE || state == Some(RECOVER))
 }
 
 /// Whether the player lies still in prone: the stance, the motion's state and its running behaviour.
@@ -349,7 +432,13 @@ fn lying(stance: u64, state: Option<u32>, list: Option<[u32; 3]>) -> bool {
 /// Whether the prone switch is to be flipped on now: he has landed and is not knocked over; with the stance asked
 /// the game's own way at once (the switch asks again and waits), with the state set once he has been `steady`
 /// long enough, or when the time the state is held for is up.
-fn hand_over(landing: usize, task: bool, down: bool, steady: Option<Duration>, since_landing: Duration) -> bool {
+fn hand_over(
+    landing: usize,
+    task: bool,
+    down: bool,
+    steady: Option<Duration>,
+    since_landing: Duration,
+) -> bool {
     !task
         && !down
         && match landing {
@@ -360,14 +449,21 @@ fn hand_over(landing: usize, task: bool, down: bool, steady: Option<Duration>, s
 }
 
 fn state_name(state: u32) -> String {
-    STATE_WORDS.iter().find(|w| crate::garage::joaat(&format!("motionstate_{w}")) == state).map_or_else(|| format!("{state:#010x}"), |w| w.replace('_', " "))
+    STATE_WORDS
+        .iter()
+        .find(|w| crate::garage::joaat(&format!("motionstate_{w}")) == state)
+        .map_or_else(|| format!("{state:#010x}"), |w| w.replace('_', " "))
 }
 
 /// The stance prone at once and the motion's state "prone idle". Returns whether each call was found and what the
 /// second said.
 fn set_prone_state(ped: [u64; 2]) -> (bool, Option<bool>) {
     let stance = native(SET_STANCE, &[ped[0], ped[1], PRONE, 1]).is_some();
-    let state = native(FORCE_PED_MOTION_STATE, &[ped[0], ped[1], u64::from(PRONE_IDLE), 0, 0, 0]).map(|r| r[0] & 0xff != 0);
+    let state = native(
+        FORCE_PED_MOTION_STATE,
+        &[ped[0], ped[1], u64::from(PRONE_IDLE), 0, 0, 0],
+    )
+    .map(|r| r[0] & 0xff != 0);
     (stance, state)
 }
 pub fn landing_choice() -> usize {
@@ -399,7 +495,10 @@ fn with_dive(switches: u32) -> u32 {
 /// The switches of the request this asks for: a dive, away from a point and not from a thing of any kind (so no
 /// direction is ruled out), the point standing still, not to be called off by the stick. The rest stays.
 fn asked_for(switches: u32) -> u32 {
-    (with_dive(switches) & !(MOVING_SWITCHES | THING_SWITCHES)) | POINT_SWITCH | STANDING_SWITCH | KEPT_SWITCH
+    (with_dive(switches) & !(MOVING_SWITCHES | THING_SWITCHES))
+        | POINT_SWITCH
+        | STANDING_SWITCH
+        | KEPT_SWITCH
 }
 
 /// The way a ped with this heading (degrees, the game's way round) faces, as a unit vector on the ground.
@@ -416,16 +515,31 @@ fn behind(place: [f32; 3], ahead: [f32; 2], by: f32) -> [f32; 3] {
 /// How far `to` lies from `from`: (ahead, to the right) for someone facing `ahead`.
 fn gone(from: [f32; 3], to: [f32; 3], ahead: [f32; 2]) -> [f32; 2] {
     let d = [to[0] - from[0], to[1] - from[1]];
-    [d[0] * ahead[0] + d[1] * ahead[1], d[0] * ahead[1] - d[1] * ahead[0]]
+    [
+        d[0] * ahead[0] + d[1] * ahead[1],
+        d[0] * ahead[1] - d[1] * ahead[0],
+    ]
 }
 
 pub(crate) fn name(behaviour: u32) -> String {
-    let more = || MORE.iter().find(|w| crate::garage::joaat(w) == behaviour).map(|w| w.to_string());
-    NAMES.iter().find(|n| n.0 == behaviour).map(|n| n.1.to_string()).or_else(more).unwrap_or_else(|| format!("{behaviour:#010x}"))
+    let more = || {
+        MORE.iter()
+            .find(|w| crate::garage::joaat(w) == behaviour)
+            .map(|w| w.to_string())
+    };
+    NAMES
+        .iter()
+        .find(|n| n.0 == behaviour)
+        .map(|n| n.1.to_string())
+        .or_else(more)
+        .unwrap_or_else(|| format!("{behaviour:#010x}"))
 }
 
 fn kind_name(kind: u32) -> String {
-    KINDS.iter().find(|k| k.0 == kind).map_or_else(|| format!("{kind:#010x}"), |k| k.1.to_string())
+    KINDS
+        .iter()
+        .find(|k| k.0 == kind)
+        .map_or_else(|| format!("{kind:#010x}"), |k| k.1.to_string())
 }
 
 fn code_is<const N: usize>(at: u64, want: &[u8; N]) -> bool {
@@ -450,7 +564,9 @@ fn blocked(ped: [u64; 2]) -> Option<&'static str> {
     use crate::toggles::{JETPACK, NOCLIP, is_on};
     if is_on(NOCLIP) || is_on(JETPACK) {
         Some("noclip or fly is on")
-    } else if native(GET_VEHICLE_PED_IS_USING, &[ped[0], ped[1], 0]).is_some_and(|r| r[0] != 0) || native(IS_PED_ON_FOOT, &ped).is_some_and(|r| r[0] & 0xff == 0) {
+    } else if native(GET_VEHICLE_PED_IS_USING, &[ped[0], ped[1], 0]).is_some_and(|r| r[0] != 0)
+        || native(IS_PED_ON_FOOT, &ped).is_some_and(|r| r[0] & 0xff == 0)
+    {
         Some("not on foot")
     } else if yes(IS_PED_DEAD_OR_DYING, &[ped[0], ped[1], 1]) {
         Some("dead or dying")
@@ -466,7 +582,12 @@ fn blocked(ped: [u64; 2]) -> Option<&'static str> {
 /// Whether this is something of the player's (it keeps its ped at `ped_at`) while a try is on.
 fn of_the_player(thing: u64, ped_at: u64) -> bool {
     let who = WHO.load(Ordering::Relaxed);
-    who != 0 && ptr_ok(thing) && read::<u64>(thing + ped_at).filter(|&p| ptr_ok(p)).and_then(|p| read::<u32>(p + PED_ENTITY_ID)) == Some(who)
+    who != 0
+        && ptr_ok(thing)
+        && read::<u64>(thing + ped_at)
+            .filter(|&p| ptr_ok(p))
+            .and_then(|p| read::<u32>(p + PED_ENTITY_ID))
+            == Some(who)
 }
 
 /// Runs in the game's threads at the top of its pick function, with the move it was called for. Must not panic and
@@ -483,7 +604,9 @@ extern "system" fn on_pick(moving: u64) {
         }
         if shot.to_pick == 1 && shot.switches != with_dive(shot.switches) {
             // The game's function reads this very field next, so it is there to be written.
-            unsafe { ((moving + MOVE_SWITCHES) as *mut u32).write_unaligned(with_dive(shot.switches)) };
+            unsafe {
+                ((moving + MOVE_SWITCHES) as *mut u32).write_unaligned(with_dive(shot.switches))
+            };
             SET.fetch_add(1, Ordering::Relaxed);
         }
     }
@@ -504,7 +627,8 @@ extern "system" fn on_request(task: u64) {
         // The game's function reads these three fields of the task it was handed, so they are there to be written.
         unsafe {
             ((task + TASK_THING) as *mut u32).write_unaligned(NO_THING);
-            ((task + TASK_POINT) as *mut [f32; 4]).write_unaligned([point[0], point[1], point[2], 0.0]);
+            ((task + TASK_POINT) as *mut [f32; 4])
+                .write_unaligned([point[0], point[1], point[2], 0.0]);
             ((task + TASK_SWITCHES) as *mut u32).write_unaligned(asked_for(switches));
         }
         if ASKED_TIMES.fetch_add(1, Ordering::Relaxed) == 0 {
@@ -517,13 +641,17 @@ extern "system" fn on_request(task: u64) {
 /// Saves what a call may change, hands what the game's function was called with (still in rcx) to `handler`, puts
 /// everything back, runs the pushes the jump replaced and goes on in the game's function.
 fn trampoline(handler: extern "system" fn(u64), replaced: &[u8], back: u64) -> Vec<u8> {
-    let mut c = vec![0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53];
+    let mut c = vec![
+        0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53,
+    ];
     c.extend([0x48, 0x83, 0xec, 0x20]);
     c.extend([0x48, 0xb8]);
     c.extend((handler as usize as u64).to_le_bytes());
     c.extend([0xff, 0xd0]);
     c.extend([0x48, 0x83, 0xc4, 0x20]);
-    c.extend([0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x59, 0x58]);
+    c.extend([
+        0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x59, 0x58,
+    ]);
     c.extend(replaced);
     c.extend([0xff, 0x25, 0, 0, 0, 0]);
     c.extend(back.to_le_bytes());
@@ -533,7 +661,10 @@ fn trampoline(handler: extern "system" fn(u64), replaced: &[u8], back: u64) -> V
 /// The two hooks: where, the first eight bytes found there, what is called.
 fn hooks() -> [(u64, u64, extern "system" fn(u64)); 2] {
     let first = |code: &[u8]| u64::from_le_bytes(code[..8].try_into().unwrap());
-    [(PICK, first(&PICK_CODE), on_pick), (REQUEST, first(&REQUEST_CODE), on_request)]
+    [
+        (PICK, first(&PICK_CODE), on_pick),
+        (REQUEST, first(&REQUEST_CODE), on_request),
+    ]
 }
 
 /// Whether the game's code is, in every place this relies on, the code this was written against.
@@ -560,20 +691,31 @@ fn hook_in(base: u64) -> bool {
     }
     if !known(base) {
         UNUSABLE.store(true, Ordering::Relaxed);
-        crate::note!("dive test: the game's code for the get-out-of-the-way move is not the code this was written for; nothing is changed");
+        crate::note!(
+            "dive test: the game's code for the get-out-of-the-way move is not the code this was written for; nothing is changed"
+        );
         return false;
     }
     for (i, (at, entry, handler)) in hooks().into_iter().enumerate() {
         let site = base + at;
         let replaced = entry.to_le_bytes();
-        if !crate::vmhook::patch(site, entry, |back| trampoline(handler, &replaced[..ENTRY], back), 0) {
+        if !crate::vmhook::patch(
+            site,
+            entry,
+            |back| trampoline(handler, &replaced[..ENTRY], back),
+            0,
+        ) {
             UNUSABLE.store(true, Ordering::Relaxed);
-            crate::note!("dive test: the hook at game+{at:#x} could not be put in; nothing more is tried");
+            crate::note!(
+                "dive test: the hook at game+{at:#x} could not be put in; nothing more is tried"
+            );
             return false;
         }
         HOOKED_AT[i].store(site, Ordering::SeqCst);
     }
-    crate::note!("dive test: hooks in where the game makes the request for a get-out-of-the-way move (game+{REQUEST:#x}) and where it picks the kind (game+{PICK:#x})");
+    crate::note!(
+        "dive test: hooks in where the game makes the request for a get-out-of-the-way move (game+{REQUEST:#x}) and where it picks the kind (game+{PICK:#x})"
+    );
     true
 }
 
@@ -647,7 +789,11 @@ pub fn try_it(g: &Game) -> String {
     })
     .flatten();
     if given.is_some() {
-        format!("{}: {}", tr("Dive (test)"), TRIES.fetch_add(1, Ordering::Relaxed) + 1)
+        format!(
+            "{}: {}",
+            tr("Dive (test)"),
+            TRIES.fetch_add(1, Ordering::Relaxed) + 1
+        )
     } else {
         format!("{}: -", tr("Dive (test)"))
     }
@@ -657,11 +803,16 @@ pub fn try_it(g: &Game) -> String {
 pub fn frame() {
     let Ok(mut w) = WATCH.try_lock() else { return };
     let Some(watch) = w.as_mut() else { return };
-    let Some(ped) = native(PLAYER_PED_ID, &[]).map(|p| [p[0], p[1]]) else { return };
+    let Some(ped) = native(PLAYER_PED_ID, &[]).map(|p| [p[0], p[1]]) else {
+        return;
+    };
     let mut out = [0u64; 2];
     let shots = SHOTS.try_lock().ok().and_then(|s| *s);
     let now = Seen {
-        task: yes(IS_PED_EVASIVE_DIVING, &[ped[0], ped[1], out.as_mut_ptr() as u64]),
+        task: yes(
+            IS_PED_EVASIVE_DIVING,
+            &[ped[0], ped[1], out.as_mut_ptr() as u64],
+        ),
         roll: yes(GET_PED_IS_DOING_COMBAT_ROLL, &ped),
         down: yes(IS_PED_RAGDOLL, &ped),
         stance: native(GET_STANCE, &ped).map_or(5, |r| r[0] & 0xffff_ffff),
@@ -678,39 +829,72 @@ pub fn frame() {
     }
     if let (false, Some((first, _))) = (watch.first_told, shots) {
         watch.first_told = true;
-        crate::note!("dive test: after {} ms: the move as the game first came for its kind: {}", waited.as_millis(), first.told());
+        crate::note!(
+            "dive test: after {} ms: the move as the game first came for its kind: {}",
+            waited.as_millis(),
+            first.told()
+        );
     }
     if watch.was != Some(now) {
         watch.was = Some(now);
         let asked = match now.asked {
             0 => "the task has not made its request".to_string(),
-            n => format!("the task made its request {n} time(s) (it came with switches {:#x}, changed to {:#x})", CAME_WITH.load(Ordering::Relaxed), asked_for(CAME_WITH.load(Ordering::Relaxed))),
+            n => format!(
+                "the task made its request {n} time(s) (it came with switches {:#x}, changed to {:#x})",
+                CAME_WITH.load(Ordering::Relaxed),
+                asked_for(CAME_WITH.load(Ordering::Relaxed))
+            ),
         };
         let picked = match (now.came, now.kind) {
-            (true, Some(kind)) => format!("the move is a {} (dive named at the pick {} time(s))", kind_name(kind), now.set),
+            (true, Some(kind)) => format!(
+                "the move is a {} (dive named at the pick {} time(s))",
+                kind_name(kind),
+                now.set
+            ),
             _ => "the game has not come for the move's kind".to_string(),
         };
-        let listed = now.list.map_or_else(|| "not read".to_string(), |l| format!("state {}, asked for {}, running {}", l[0], name(l[1]), name(l[2])));
+        let listed = now.list.map_or_else(
+            || "not read".to_string(),
+            |l| {
+                format!(
+                    "state {}, asked for {}, running {}",
+                    l[0],
+                    name(l[1]),
+                    name(l[2])
+                )
+            },
+        );
         crate::note!(
             "dive test: after {} ms: task {}; {asked}; {picked}; counted as rolling {}, knocked over {}, stance {}, motion state {}, {:.1} m ahead and {:.1} m to the right of the start; the motion's list: {listed}",
             waited.as_millis(),
             if now.task { "running" } else { "not there" },
             if now.roll { "yes" } else { "no" },
             if now.down { "yes" } else { "no" },
-            STANCES.get(now.stance as usize).copied().unwrap_or("unknown"),
+            STANCES
+                .get(now.stance as usize)
+                .copied()
+                .unwrap_or("unknown"),
             now.state.map_or_else(|| "not read".to_string(), state_name),
             watch.far[0],
             watch.far[1]
         );
     }
     watch.had |= now.task;
-    let stance = STANCES.get(now.stance as usize).copied().unwrap_or("unknown");
+    let stance = STANCES
+        .get(now.stance as usize)
+        .copied()
+        .unwrap_or("unknown");
     match watch.landed {
         None if lands(watch.landing, now.task, watch.had, now.down) => {
             watch.landed = Some(at);
             if watch.landing == ASKED_AT_LANDING {
                 let found = native(SET_STANCE, &[ped[0], ped[1], PRONE, 0]).is_some();
-                crate::note!("dive test: after {} ms: landed (task {}, knocked over {}, stance {stance}): prone asked for (call found: {found})", waited.as_millis(), if now.task { "running" } else { "not there" }, if now.down { "yes" } else { "no" });
+                crate::note!(
+                    "dive test: after {} ms: landed (task {}, knocked over {}, stance {stance}): prone asked for (call found: {found})",
+                    waited.as_millis(),
+                    if now.task { "running" } else { "not there" },
+                    if now.down { "yes" } else { "no" }
+                );
             } else {
                 watch.sets = 1;
                 let (found, took) = set_prone_state(ped);
@@ -722,7 +906,15 @@ pub fn frame() {
                 );
             }
         }
-        Some(landed) if set_again(watch.landing, at - landed, watch.sets, now.stance, now.state) => {
+        Some(landed)
+            if set_again(
+                watch.landing,
+                at - landed,
+                watch.sets,
+                now.stance,
+                now.state,
+            ) =>
+        {
             watch.sets += 1;
             let (found, took) = set_prone_state(ped);
             if watch.sets <= 4 {
@@ -736,10 +928,20 @@ pub fn frame() {
         }
         _ => {}
     }
-    watch.steady = if lying(now.stance, now.state, now.list) { watch.steady.or(Some(at)) } else { None };
+    watch.steady = if lying(now.stance, now.state, now.list) {
+        watch.steady.or(Some(at))
+    } else {
+        None
+    };
     if let Some(landed) = watch.landed
         && !watch.handed
-        && hand_over(watch.landing, now.task, now.down, watch.steady.map(|t| at - t), at - landed)
+        && hand_over(
+            watch.landing,
+            now.task,
+            now.down,
+            watch.steady.map(|t| at - t),
+            at - landed,
+        )
     {
         watch.handed = true;
         crate::note!(
@@ -751,8 +953,14 @@ pub fn frame() {
         );
         crate::prone::from_dive();
     }
-    watch.gone = if now.task { None } else { watch.gone.or(Some(at)) };
-    let Some(end) = ended(watch.had, watch.gone.map(|t| at - t), waited) else { return };
+    watch.gone = if now.task {
+        None
+    } else {
+        watch.gone.or(Some(at))
+    };
+    let Some(end) = ended(watch.had, watch.gone.map(|t| at - t), waited) else {
+        return;
+    };
     let how = match end {
         End::NotTaken => "the game did not take the task",
         End::Over => "the task ran and ended by itself",
@@ -785,7 +993,9 @@ pub fn shutdown() {
     for (kept, (_, entry, _)) in HOOKED_AT.iter().zip(hooks()) {
         let site = kept.swap(0, Ordering::SeqCst);
         if site != 0 {
-            back.push(read::<u8>(site) == Some(0xe9) && unsafe { crate::vmhook::store_code(site, entry) });
+            back.push(
+                read::<u8>(site) == Some(0xe9) && unsafe { crate::vmhook::store_code(site, entry) },
+            );
         }
     }
     if back.is_empty() {
@@ -806,13 +1016,33 @@ mod tests {
     #[test]
     fn a_try_ends_as_not_taken_over_or_stuck_and_never_before_its_time() {
         let ms = Duration::from_millis;
-        assert_eq!(ended(false, Some(ms(100)), ms(100)), None, "the game may take a moment to start the task");
+        assert_eq!(
+            ended(false, Some(ms(100)), ms(100)),
+            None,
+            "the game may take a moment to start the task"
+        );
         assert_eq!(ended(false, Some(ms(1300)), ms(1300)), Some(End::NotTaken));
-        assert_eq!(ended(true, None, ms(3000)), None, "a running task is left alone");
-        assert_eq!(ended(true, Some(ms(500)), ms(3000)), None, "what follows the task is still watched");
+        assert_eq!(
+            ended(true, None, ms(3000)),
+            None,
+            "a running task is left alone"
+        );
+        assert_eq!(
+            ended(true, Some(ms(500)), ms(3000)),
+            None,
+            "what follows the task is still watched"
+        );
         assert_eq!(ended(true, Some(ms(2600)), ms(5000)), Some(End::Over));
-        assert_eq!(ended(true, None, ms(8100)), Some(End::Stuck), "a task that never ends is taken away");
-        assert_eq!(ended(true, Some(ms(10)), ms(8100)), None, "a task that just ended is not taken for a stuck one");
+        assert_eq!(
+            ended(true, None, ms(8100)),
+            Some(End::Stuck),
+            "a task that never ends is taken away"
+        );
+        assert_eq!(
+            ended(true, Some(ms(10)), ms(8100)),
+            None,
+            "a task that just ended is not taken for a stuck one"
+        );
     }
 
     #[test]
@@ -822,8 +1052,15 @@ mod tests {
         for landing in 0..LANDINGS {
             assert!(!lands(landing, false, false, false), "{landing}");
             assert!(!lands(landing, false, false, true), "{landing}");
-            assert!(!lands(landing, true, true, false), "{landing}: still in the air");
-            assert_eq!(lands(landing, false, true, false), landing != GETS_UP, "{landing}: the task is over");
+            assert!(
+                !lands(landing, true, true, false),
+                "{landing}: still in the air"
+            );
+            assert_eq!(
+                lands(landing, false, true, false),
+                landing != GETS_UP,
+                "{landing}: the task is over"
+            );
         }
         // Knocked over while the task still runs: the stance is asked for then; the state waits for the task's end.
         assert!(lands(ASKED_AT_LANDING, true, true, true));
@@ -832,21 +1069,69 @@ mod tests {
 
         // Held: set again while he is back on his feet or in the game's get-up, for a time and not without end.
         let standing = 0;
-        assert!(set_again(STATE_HELD, ms(100), 1, standing, Some(PRONE_IDLE)));
+        assert!(set_again(
+            STATE_HELD,
+            ms(100),
+            1,
+            standing,
+            Some(PRONE_IDLE)
+        ));
         assert!(set_again(STATE_HELD, ms(100), 1, PRONE, Some(RECOVER)));
-        assert!(!set_again(STATE_HELD, ms(100), 1, PRONE, Some(PRONE_IDLE)), "lying as asked: left alone");
-        assert!(!set_again(STATE_HELD, ms(100), 1, PRONE, None), "the state not read: the stance decides");
-        assert!(!set_again(STATE_HELD, ms(1500), 1, standing, Some(RECOVER)), "the time is up");
-        assert!(!set_again(STATE_HELD, ms(100), MOST_SETS, standing, Some(RECOVER)));
-        assert!(!set_again(STATE_SET, ms(100), 1, standing, Some(RECOVER)), "set once is set once");
-        assert!(!set_again(ASKED_AT_LANDING, ms(100), 0, standing, Some(RECOVER)));
+        assert!(
+            !set_again(STATE_HELD, ms(100), 1, PRONE, Some(PRONE_IDLE)),
+            "lying as asked: left alone"
+        );
+        assert!(
+            !set_again(STATE_HELD, ms(100), 1, PRONE, None),
+            "the state not read: the stance decides"
+        );
+        assert!(
+            !set_again(STATE_HELD, ms(1500), 1, standing, Some(RECOVER)),
+            "the time is up"
+        );
+        assert!(!set_again(
+            STATE_HELD,
+            ms(100),
+            MOST_SETS,
+            standing,
+            Some(RECOVER)
+        ));
+        assert!(
+            !set_again(STATE_SET, ms(100), 1, standing, Some(RECOVER)),
+            "set once is set once"
+        );
+        assert!(!set_again(
+            ASKED_AT_LANDING,
+            ms(100),
+            0,
+            standing,
+            Some(RECOVER)
+        ));
 
         // Lying still: prone, not in the get-up, the motion running its locomotion.
-        assert!(lying(PRONE, Some(PRONE_IDLE), Some([2, LOCOMOTION, LOCOMOTION])));
-        assert!(lying(PRONE, None, None), "what cannot be read does not stand in the way");
-        assert!(!lying(standing, Some(PRONE_IDLE), Some([2, LOCOMOTION, LOCOMOTION])));
-        assert!(!lying(PRONE, Some(RECOVER), Some([2, LOCOMOTION, LOCOMOTION])));
-        assert!(!lying(PRONE, Some(PRONE_IDLE), Some([2, 0x62D0_4E19, 0x62D0_4E19])), "the full-body behaviour is the get-up");
+        assert!(lying(
+            PRONE,
+            Some(PRONE_IDLE),
+            Some([2, LOCOMOTION, LOCOMOTION])
+        ));
+        assert!(
+            lying(PRONE, None, None),
+            "what cannot be read does not stand in the way"
+        );
+        assert!(!lying(
+            standing,
+            Some(PRONE_IDLE),
+            Some([2, LOCOMOTION, LOCOMOTION])
+        ));
+        assert!(!lying(
+            PRONE,
+            Some(RECOVER),
+            Some([2, LOCOMOTION, LOCOMOTION])
+        ));
+        assert!(
+            !lying(PRONE, Some(PRONE_IDLE), Some([2, 0x62D0_4E19, 0x62D0_4E19])),
+            "the full-body behaviour is the get-up"
+        );
 
         // The prone switch: at once where the stance was asked the game's own way; else once he lies still, or
         // when the time is up; never while the task runs or he is knocked over, never for the game's own way.
@@ -854,11 +1139,26 @@ mod tests {
         assert!(!hand_over(ASKED_AT_LANDING, false, true, None, ms(0)));
         assert!(!hand_over(ASKED_AT_LANDING, true, false, None, ms(0)));
         for landing in [STATE_SET, STATE_HELD] {
-            assert!(!hand_over(landing, false, false, None, ms(300)), "{landing}");
-            assert!(!hand_over(landing, false, false, Some(ms(249)), ms(300)), "{landing}");
-            assert!(hand_over(landing, false, false, Some(ms(250)), ms(300)), "{landing}");
-            assert!(hand_over(landing, false, false, None, ms(1500)), "{landing}: the time is up");
-            assert!(!hand_over(landing, false, true, Some(ms(400)), ms(1600)), "{landing}: knocked over");
+            assert!(
+                !hand_over(landing, false, false, None, ms(300)),
+                "{landing}"
+            );
+            assert!(
+                !hand_over(landing, false, false, Some(ms(249)), ms(300)),
+                "{landing}"
+            );
+            assert!(
+                hand_over(landing, false, false, Some(ms(250)), ms(300)),
+                "{landing}"
+            );
+            assert!(
+                hand_over(landing, false, false, None, ms(1500)),
+                "{landing}: the time is up"
+            );
+            assert!(
+                !hand_over(landing, false, true, Some(ms(400)), ms(1600)),
+                "{landing}: knocked over"
+            );
         }
         assert!(!hand_over(GETS_UP, false, false, Some(ms(400)), ms(1600)));
 
@@ -869,7 +1169,11 @@ mod tests {
         assert_eq!(state_name(RECOVER), "recover");
         assert_eq!(state_name(PRONE_IDLE), "prone idle");
         assert_eq!(state_name(0x86C9_EB50), "prone walk");
-        assert_eq!(state_name(0x1234_5678), "0x12345678", "a state without a name here is shown as its number");
+        assert_eq!(
+            state_name(0x1234_5678),
+            "0x12345678",
+            "a state without a name here is shown as its number"
+        );
 
         // The row goes round its four ends both ways, and each has its own name.
         let was = landing_choice();
@@ -886,11 +1190,23 @@ mod tests {
     }
     #[test]
     fn the_dive_is_named_in_place_of_any_other_kind_and_no_other_switch_is_touched() {
-        assert_eq!(with_dive(0), DIVE_SWITCH, "with no kind named the game would pick by itself");
+        assert_eq!(
+            with_dive(0),
+            DIVE_SWITCH,
+            "with no kind named the game would pick by itself"
+        );
         assert_eq!(with_dive(0x4), DIVE_SWITCH, "the dash");
-        assert_eq!(with_dive(0x10), DIVE_SWITCH, "brace is looked at before dive, so it must go");
+        assert_eq!(
+            with_dive(0x10),
+            DIVE_SWITCH,
+            "brace is looked at before dive, so it must go"
+        );
         assert_eq!(with_dive(0x1F), DIVE_SWITCH);
-        assert_eq!(with_dive(0x2084), 0x2088, "the switches that are not a kind stay");
+        assert_eq!(
+            with_dive(0x2084),
+            0x2088,
+            "the switches that are not a kind stay"
+        );
         assert_eq!(with_dive(with_dive(0x6C1)), with_dive(0x6C1));
     }
 
@@ -902,11 +1218,23 @@ mod tests {
         for seen in [0x4080, 0x4100, 0x2080] {
             assert_eq!(asked_for(seen), 0x80A8, "{seen:#x}");
         }
-        assert_eq!(asked_for(0x1_0000 | 0x4104), 0x1_80A8, "what the game adds for other reasons stays");
+        assert_eq!(
+            asked_for(0x1_0000 | 0x4104),
+            0x1_80A8,
+            "what the game adds for other reasons stays"
+        );
         let asked = asked_for(0);
         assert_eq!(asked & KIND_SWITCHES, DIVE_SWITCH);
-        assert_ne!(asked & MOVING_SWITCHES, 0, "one of the three is set, so the game does not look at the thing to set one");
-        assert_eq!(asked & THING_SWITCHES, 0, "neither a ped nor a car: no direction is ruled out");
+        assert_ne!(
+            asked & MOVING_SWITCHES,
+            0,
+            "one of the three is set, so the game does not look at the thing to set one"
+        );
+        assert_eq!(
+            asked & THING_SWITCHES,
+            0,
+            "neither a ped nor a car: no direction is ruled out"
+        );
         assert_eq!(asked_for(asked), asked);
     }
 
@@ -934,40 +1262,82 @@ mod tests {
     fn the_games_code_is_the_code_this_was_written_against() {
         // push r14; push rsi; push rdi; push rbx: what the hook's jump replaces, whole instructions only.
         assert_eq!(PICK_CODE[..ENTRY], [0x41, 0x56, 0x56, 0x57, 0x53]);
-        assert_eq!(PICK_CODE[ENTRY..9], [0x48, 0x83, 0xEC, 0x28], "the jump comes back to `sub rsp, 28h`");
+        assert_eq!(
+            PICK_CODE[ENTRY..9],
+            [0x48, 0x83, 0xEC, 0x28],
+            "the jump comes back to `sub rsp, 28h`"
+        );
         // cmp byte [rcx + 568h], 1: the kind is picked only while this is 1.
         assert_eq!(PICK_CODE[9..11], [0x80, 0xB9]);
-        assert_eq!(u64::from(u32::from_le_bytes(PICK_CODE[11..15].try_into().unwrap())), MOVE_TO_PICK);
+        assert_eq!(
+            u64::from(u32::from_le_bytes(PICK_CODE[11..15].try_into().unwrap())),
+            MOVE_TO_PICK
+        );
         assert_eq!(PICK_CODE[15], 1);
         // mov ecx, [rax + 1F0h]: the switches.
         assert_eq!(PICK_CODE[25..27], [0x8B, 0x88]);
-        assert_eq!(u64::from(u32::from_le_bytes(PICK_CODE[27..31].try_into().unwrap())), MOVE_SWITCHES);
+        assert_eq!(
+            u64::from(u32::from_le_bytes(PICK_CODE[27..31].try_into().unwrap())),
+            MOVE_SWITCHES
+        );
         // test cl, 10h; jne (brace); test cl, 8; jne (dive)
-        assert_eq!(PICK_CODE[31..34], [0xF6, 0xC1, 0x10], "brace is looked at first");
+        assert_eq!(
+            PICK_CODE[31..34],
+            [0xF6, 0xC1, 0x10],
+            "brace is looked at first"
+        );
         assert_eq!(PICK_CODE[40..43], [0xF6, 0xC1, DIVE_SWITCH as u8]);
         let rel = u64::from(u32::from_le_bytes(PICK_CODE[45..49].try_into().unwrap()));
-        assert_eq!(PICK + 49 + rel, PICK_DIVE, "the dive switch leads to where the dive is stored");
+        assert_eq!(
+            PICK + 49 + rel,
+            PICK_DIVE,
+            "the dive switch leads to where the dive is stored"
+        );
         // mov dword [rax + 56Ch], (dive)
-        assert_eq!(u64::from(u32::from_le_bytes(PICK_DIVE_CODE[2..6].try_into().unwrap())), MOVE_KIND);
-        assert_eq!(u32::from_le_bytes(PICK_DIVE_CODE[6..10].try_into().unwrap()), DIVE);
+        assert_eq!(
+            u64::from(u32::from_le_bytes(PICK_DIVE_CODE[2..6].try_into().unwrap())),
+            MOVE_KIND
+        );
+        assert_eq!(
+            u32::from_le_bytes(PICK_DIVE_CODE[6..10].try_into().unwrap()),
+            DIVE
+        );
         assert_eq!(KIND_SWITCHES & DIVE_SWITCH, DIVE_SWITCH);
 
         // push r15; push r14; push rsi: again whole instructions; then push rdi; push rbp; push rbx; sub rsp, 4D8h.
         assert_eq!(REQUEST_CODE[..ENTRY], [0x41, 0x57, 0x41, 0x56, 0x56]);
-        assert_eq!(REQUEST_CODE[ENTRY..15], [0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0xD8, 0x04, 0x00, 0x00]);
+        assert_eq!(
+            REQUEST_CODE[ENTRY..15],
+            [0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0xD8, 0x04, 0x00, 0x00]
+        );
         // mov r14, [rcx + 10h]; mov rsi, rcx; mov ecx, [r14 + 9Ch]: the task's ped and that ped's entity id.
         assert_eq!(REQUEST_CODE[15..18], [0x4C, 0x8B, 0x71]);
         assert_eq!(u64::from(REQUEST_CODE[18]), TASK_PED);
-        assert_eq!(u64::from(u32::from_le_bytes(REQUEST_CODE[25..29].try_into().unwrap())), PED_ENTITY_ID);
-        let field = |code: &[u8], at: usize| u64::from(u32::from_le_bytes(code[at..at + 4].try_into().unwrap()));
+        assert_eq!(
+            u64::from(u32::from_le_bytes(REQUEST_CODE[25..29].try_into().unwrap())),
+            PED_ENTITY_ID
+        );
+        let field = |code: &[u8], at: usize| {
+            u64::from(u32::from_le_bytes(code[at..at + 4].try_into().unwrap()))
+        };
         assert_eq!(field(&REQUEST_THING_CODE, 2), TASK_THING);
         assert_eq!(field(&REQUEST_SWITCHES_CODE, 2), TASK_SWITCHES);
-        assert_eq!(u32::from_le_bytes(REQUEST_SWITCHES_CODE[8..12].try_into().unwrap()), MOVING_SWITCHES);
+        assert_eq!(
+            u32::from_le_bytes(REQUEST_SWITCHES_CODE[8..12].try_into().unwrap()),
+            MOVING_SWITCHES
+        );
         assert_eq!(field(&REQUEST_POINT_CODE, 2), TASK_SWITCHES);
         assert_eq!(u32::from(REQUEST_POINT_CODE[6]), POINT_SWITCH);
-        assert_eq!(REQUEST_POINT + 13 + field(&REQUEST_POINT_CODE, 9), REQUEST_POINT_READ, "with the point switch the point is read");
+        assert_eq!(
+            REQUEST_POINT + 13 + field(&REQUEST_POINT_CODE, 9),
+            REQUEST_POINT_READ,
+            "with the point switch the point is read"
+        );
         assert_eq!(field(&REQUEST_POINT_READ_CODE, 4), TASK_POINT);
-        assert!(REQUEST_THING > REQUEST && REQUEST_POINT_READ < REQUEST + 0x400, "all of it in the one function");
+        assert!(
+            REQUEST_THING > REQUEST && REQUEST_POINT_READ < REQUEST + 0x400,
+            "all of it in the one function"
+        );
 
         // test byte [rcx + 1F1h], 80h: the second byte of the move's switches, so 8000h.
         assert_eq!(field(&CALLED_OFF_CODE, 2), MOVE_SWITCHES + 1);
@@ -985,13 +1355,30 @@ mod tests {
             assert_eq!(joaat(word), hash, "{word}");
         }
         assert_eq!(kind_name(DIVE), "dive");
-        assert_eq!(kind_name(0x1234_5678), "0x12345678", "a kind without a name here is shown as its number");
-        for (hash, word) in [(0x4C53_9CD1, "combatdive"), (0xB65C_BA9D, "locomotion"), (0x2E90_C5D5, "jump"), (0xAA48_96AA, "fall"), (0x20CD_A4A9, "climb"), (0x38DB_99AC, "dropdown"), (0x62D0_4E19, "behaviorfullbody"), (0x1A10_B2A1, "transport")] {
+        assert_eq!(
+            kind_name(0x1234_5678),
+            "0x12345678",
+            "a kind without a name here is shown as its number"
+        );
+        for (hash, word) in [
+            (0x4C53_9CD1, "combatdive"),
+            (0xB65C_BA9D, "locomotion"),
+            (0x2E90_C5D5, "jump"),
+            (0xAA48_96AA, "fall"),
+            (0x20CD_A4A9, "climb"),
+            (0x38DB_99AC, "dropdown"),
+            (0x62D0_4E19, "behaviorfullbody"),
+            (0x1A10_B2A1, "transport"),
+        ] {
             assert_eq!(joaat(word), hash, "{word}");
             assert!(NAMES.iter().any(|n| n.0 == hash));
         }
         assert_eq!(name(0x1A53_E8E4), "ladder");
-        assert_eq!(name(0x1234_5678), "0x12345678", "a behaviour without a name here is shown as its number");
+        assert_eq!(
+            name(0x1234_5678),
+            "0x12345678",
+            "a behaviour without a name here is shown as its number"
+        );
     }
 
     #[test]
@@ -1001,10 +1388,23 @@ mod tests {
             let replaced = entry.to_le_bytes();
             let t = trampoline(handler, &replaced[..ENTRY], back);
             assert_eq!(t[t.len() - 8..], back.to_le_bytes());
-            assert_eq!(t[t.len() - 14..t.len() - 8], [0xff, 0x25, 0, 0, 0, 0], "jmp [rip]: the address right after it");
-            assert_eq!(t[t.len() - 14 - ENTRY..t.len() - 14], replaced[..ENTRY], "the pushes, after everything is put back");
+            assert_eq!(
+                t[t.len() - 14..t.len() - 8],
+                [0xff, 0x25, 0, 0, 0, 0],
+                "jmp [rip]: the address right after it"
+            );
+            assert_eq!(
+                t[t.len() - 14 - ENTRY..t.len() - 14],
+                replaced[..ENTRY],
+                "the pushes, after everything is put back"
+            );
             // Seven pushes on the eight bytes of the return address, then 20h: the stack is even for the call.
-            assert_eq!(t[..11], [0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53]);
+            assert_eq!(
+                t[..11],
+                [
+                    0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53
+                ]
+            );
             assert_eq!(t[11..15], [0x48, 0x83, 0xec, 0x20]);
             assert_eq!(t[17..25], (handler as usize as u64).to_le_bytes());
         }
@@ -1021,7 +1421,14 @@ mod tests {
         task[(TASK_PED / 8) as usize] = ped.as_ptr() as u64;
         task[(TASK_THING / 8) as usize] = 0x0123_4567;
         task[(TASK_SWITCHES / 8) as usize] = 0x4080;
-        let seen = || (ASKED_TIMES.load(Ordering::Relaxed), CAME.load(Ordering::Relaxed), SET.load(Ordering::Relaxed), IN_HOOK.load(Ordering::SeqCst));
+        let seen = || {
+            (
+                ASKED_TIMES.load(Ordering::Relaxed),
+                CAME.load(Ordering::Relaxed),
+                SET.load(Ordering::Relaxed),
+                IN_HOOK.load(Ordering::SeqCst),
+            )
+        };
 
         // No try: the hooks touch nothing, whatever they are handed.
         assert_eq!(WHO.load(Ordering::Relaxed), 0);
@@ -1037,7 +1444,14 @@ mod tests {
         on_pick(moving.as_mut_ptr() as u64);
         on_request(task.as_mut_ptr() as u64);
         assert_eq!(seen(), (0, 0, 0, 0));
-        assert_eq!((moving[(MOVE_SWITCHES / 8) as usize], task[(TASK_SWITCHES / 8) as usize], task[(TASK_THING / 8) as usize]), (0x2004, 0x4080, 0x0123_4567));
+        assert_eq!(
+            (
+                moving[(MOVE_SWITCHES / 8) as usize],
+                task[(TASK_SWITCHES / 8) as usize],
+                task[(TASK_THING / 8) as usize]
+            ),
+            (0x2004, 0x4080, 0x0123_4567)
+        );
 
         // The player's own task: no thing, the point, the switches asked for.
         for (kept, value) in POINT.iter().zip([1.5f32, -2.5, 30.0]) {
@@ -1047,23 +1461,49 @@ mod tests {
         on_request(task.as_mut_ptr() as u64);
         assert_eq!(task[(TASK_THING / 8) as usize] as u32, NO_THING);
         assert_eq!(task[(TASK_SWITCHES / 8) as usize] as u32, 0x80A8);
-        let point: [f32; 4] = unsafe { (task.as_ptr() as *const u8).add(TASK_POINT as usize).cast::<[f32; 4]>().read_unaligned() };
+        let point: [f32; 4] = unsafe {
+            (task.as_ptr() as *const u8)
+                .add(TASK_POINT as usize)
+                .cast::<[f32; 4]>()
+                .read_unaligned()
+        };
         assert_eq!(point, [1.5, -2.5, 30.0, 0.0]);
-        assert_eq!((ASKED_TIMES.load(Ordering::Relaxed), CAME_WITH.load(Ordering::Relaxed)), (1, 0x4080));
+        assert_eq!(
+            (
+                ASKED_TIMES.load(Ordering::Relaxed),
+                CAME_WITH.load(Ordering::Relaxed)
+            ),
+            (1, 0x4080)
+        );
         // The player's own move, still to be picked: the dive is named and the other switches stay.
         on_pick(moving.as_mut_ptr() as u64);
         assert_eq!(moving[(MOVE_SWITCHES / 8) as usize], 0x2008);
-        assert_eq!((CAME.load(Ordering::Relaxed), SET.load(Ordering::Relaxed)), (1, 1));
+        assert_eq!(
+            (CAME.load(Ordering::Relaxed), SET.load(Ordering::Relaxed)),
+            (1, 1)
+        );
         // Already a dive, or already picked: only looked at.
         on_pick(moving.as_mut_ptr() as u64);
         moving[(MOVE_TO_PICK / 8) as usize] = 0;
         moving[(MOVE_SWITCHES / 8) as usize] = 0x2004;
         on_pick(moving.as_mut_ptr() as u64);
         assert_eq!(moving[(MOVE_SWITCHES / 8) as usize], 0x2004);
-        assert_eq!((CAME.load(Ordering::Relaxed), SET.load(Ordering::Relaxed)), (3, 1));
+        assert_eq!(
+            (CAME.load(Ordering::Relaxed), SET.load(Ordering::Relaxed)),
+            (3, 1)
+        );
         let (first, last) = SHOTS.lock().unwrap().unwrap();
-        assert_eq!((first.switches, first.to_pick, last.switches, last.to_pick), (0x2004, 1, 0x2004, 0));
-        assert!(last.told().starts_with("switches 0x2004, marks 0x0, kind 0x00000000, away from the thing 0x0"), "{}", last.told());
+        assert_eq!(
+            (first.switches, first.to_pick, last.switches, last.to_pick),
+            (0x2004, 1, 0x2004, 0)
+        );
+        assert!(
+            last.told().starts_with(
+                "switches 0x2004, marks 0x0, kind 0x00000000, away from the thing 0x0"
+            ),
+            "{}",
+            last.told()
+        );
 
         WHO.store(0, Ordering::Relaxed);
         for kept in [&ASKED_TIMES, &CAME_WITH, &CAME, &SET] {

@@ -32,6 +32,16 @@ Mod menu open-source para modo história na build `1.0.2.1`, escrito em Rust 202
   <a href="docs/DECISIONS.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/feature-architecture-qa-dark.svg"><img src="docs/assets/readme/feature-architecture-qa.svg" alt="Arquitetura Rust e QA — RVAs validados por bytes, 4 idiomas, testes travados" width="49%"></picture></a>
 </p>
 
+**Roupas e tatuagens:** `Character & body -> Clothes` navega o catálogo runtime sem listas estáticas; Enter no catálogo mostra identificadores, não aplica a peça. `Copy outfit from nearby ped` transfere roupas de um ped próximo do mesmo modelo; `Restore original outfit` tenta restaurar a roupa anterior. A transferência ainda precisa de validação ao vivo e não copia rosto/modelo nem funciona entre modelos.
+
+**Comprimento dos braços:** o editor tem controle axial de 0–10 cm em passos de 0,5 cm nos ossos de braço, antebraço e mão. O valor entra nos presets e zera com `Reset body sliders`; deformação e restauração ainda não foram testadas no jogo.
+
+**Spawn de peds:** `People -> Ped spawner` reúne a lista de modelos e as opções para gerar como pessoa normal, inimigo ou guarda-costas. Contagens e controles do grupo ficam no mesmo submenu; o spawn ainda precisa de validação ao vivo.
+
+**Favoritos:** com o menu aberto, `Ctrl+F` adiciona ou remove a página ou ação selecionada. Os favoritos ficam salvos em `settings.txt` (até 128). Nesta primeira fatia, páginas e ações fixas estão cobertas; favoritos de veículos, peds e outros itens dos catálogos ainda estão em andamento.
+
+**Autodrive:** `Vehicles -> My vehicles -> Autodrive` reúne destino, estilo, velocidade, motorista e iniciar/parar. A última velocidade usa o máximo estimado do veículo sem adicionar limite do mod. O modo agressivo não pede contramão e reduz a agressividade do motorista de `1.0` para `0.5`. Partner exige o ped parceiro e coloca o jogador no banco dianteiro. Aviões, helicópteros e barcos usam tarefas próprias para ir ao ponto. Tudo ainda precisa de validação no jogo; veja [o registro de verificação](docs/VEHICLE_AUTODRIVE_VERIFICATION.md).
+
 ---
 
 ## Editor de Personagem
@@ -39,6 +49,7 @@ Mod menu open-source para modo história na build `1.0.2.1`, escrito em Rust 202
 Acesse **Character & body -> Character editor** no menu (`F8`, ou segure `RB` e aperte `D-pad esquerda` no controle).
 
 - **Altura do corpo (`0.94`–`1.25`):** Escala em 4 matrizes sem flicker, com piso adulto fixo (`0.942`).
+- **Comprimento dos braços (`0`–`10 cm`):** Extensão axial dos ossos de braço, antebraço e mão em passos de `0,5 cm`; salva nos presets e é removida pelo reset dos sliders corporais. Falta validação visual no jogo.
 - **Sliders gerais:** Ajustam os 12 controles de gordura corporal ou os 14 controles musculares juntos.
 - **36 sliders corporais (55 controles nomeados):** Divididos em 7 regiões (*Chest*, *Belly & waist*, *Hips & butt*, *Legs*, *Arms & shoulders*, *Back*, *Neck & head*). Controles pareados mapeiam positivo para "mais" e negativo para "menos".
 - **30 sliders de escultura facial:** Ajustam cabeça, mandíbula, queixo, bochechas, olhos, orelhas, dentes e pescoço via hook de pose do esqueleto (`vmhook`), com travas adultas para cabeça (`<= 0.10`) e olhos (`<= 0.12`).
@@ -93,7 +104,8 @@ cargo build --release --locked
 
 - [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) — Arquitetura unificada, log em background, guarda de conflitos e roadmap em 7 fases
 - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — Comparativo completo com o Chiev VI
-- [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — Comparativo completo com o Kerosene (MIT)
+- [docs/KEROSENE_PARITY.md](docs/KEROSENE_PARITY.md) — Inventário atual do Kerosene e plano de portabilidade
+- [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — Comparativo histórico com o Kerosene (MIT)
 - [ROADMAP.md](ROADMAP.md) — Concluído, em andamento e planejado
 - [HANDOFF.md](HANDOFF.md) — Estado técnico, RVAs, escopo de verificação e próximos passos
 - [docs/DECISIONS.md](docs/DECISIONS.md) — Decisões técnicas e critérios de reversão

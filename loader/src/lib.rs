@@ -16,8 +16,15 @@ fn wide(p: &Path) -> Vec<u16> {
 }
 
 fn log(dir: &Path, text: &str) {
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("worldsmith.log")) {
-        let secs = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("worldsmith.log"))
+    {
+        let secs = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0);
         let _ = writeln!(f, "[{secs:.3}] loader: {text}");
     }
 }
@@ -51,7 +58,10 @@ fn load(dir: &Path, src: &Path, live: &Path, n: u32) -> Result<Loaded, String> {
     std::fs::copy(src, &copy).map_err(|e| format!("copy {}: {e}", src.display()))?;
     let module = unsafe { LoadLibraryW(wide(&copy).as_ptr()) };
     if module.is_null() {
-        return Err(format!("LoadLibrary failed ({})", std::io::Error::last_os_error()));
+        return Err(format!(
+            "LoadLibrary failed ({})",
+            std::io::Error::last_os_error()
+        ));
     }
     let start = unsafe { GetProcAddress(module, c"ws_start".as_ptr().cast()) };
     let stop = unsafe { GetProcAddress(module, c"ws_stop".as_ptr().cast()) };
@@ -59,7 +69,8 @@ fn load(dir: &Path, src: &Path, live: &Path, n: u32) -> Result<Loaded, String> {
         unsafe { FreeLibrary(module) };
         return Err("core lacks ws_start/ws_stop".into());
     };
-    let (start, stop): (Start, Stop) = unsafe { (std::mem::transmute(start), std::mem::transmute(stop)) };
+    let (start, stop): (Start, Stop) =
+        unsafe { (std::mem::transmute(start), std::mem::transmute(stop)) };
     if unsafe { start(wide(dir).as_ptr()) } == 0 {
         unsafe { FreeLibrary(module) };
         return Err("ws_start refused".into());
@@ -73,23 +84,63 @@ const EMBEDDED_CORE: Option<&[u8]> = Some(include_bytes!(env!("WORLDSMITH_CORE")
 const EMBEDDED_CORE: Option<&[u8]> = None;
 
 const OLD_FILES: [(&str, &str); 10] = [
-    ("names.txt", "49d1d561dc6651d12a9fc18cc3b70445f853e07218b9c76b3feccc016b92bf6a"),
-    ("names2.txt", "5f401dcde7ddeaeb5432992ddb142ccb48bc8990eb2f6517118cab04466e7bd2"),
-    ("vehicles.txt", "d07a54b7bc494d4d4ff9fad0884eac618d133e70c2bd4ff60b1184435a637c54"),
-    ("props.txt", "746736901dc28f0df4e039464ca62ae581c14dc8304e5b4e4d922dfd1e9241ec"),
-    ("vehicle-names.txt", "ff8dd1fc8db062daad4d85660f71edfed3b5d3f53efd6fe3bb632fd25114a245"),
-    ("property-names.tsv", "f5710e7a3dac40aed1d310b1e828bb8fd195aeb65caf14bea1b12c1edd2eebb5"),
-    ("liveries.tsv", "983b5a08d064e381bb3d9603f4e2adb71075d41393a4448704880dffd0bd41db"),
-    ("unique-variants.tsv", "db6e584309a938dd2a5550b67db577bbf7f507c63296462c9d5c44e8bb9c048f"),
-    ("vehicle-presets.tsv", "f948a69ee9b43ea6d22d4de4b367dcf7367bb0a03fa1d0d205410160ef71fd20"),
-    ("README.txt", "7b042c638b901e1eb889d7d2493acaec013a896bfe0bbb7f428fc28f6064bd95"),
+    (
+        "names.txt",
+        "49d1d561dc6651d12a9fc18cc3b70445f853e07218b9c76b3feccc016b92bf6a",
+    ),
+    (
+        "names2.txt",
+        "5f401dcde7ddeaeb5432992ddb142ccb48bc8990eb2f6517118cab04466e7bd2",
+    ),
+    (
+        "vehicles.txt",
+        "d07a54b7bc494d4d4ff9fad0884eac618d133e70c2bd4ff60b1184435a637c54",
+    ),
+    (
+        "props.txt",
+        "746736901dc28f0df4e039464ca62ae581c14dc8304e5b4e4d922dfd1e9241ec",
+    ),
+    (
+        "vehicle-names.txt",
+        "ff8dd1fc8db062daad4d85660f71edfed3b5d3f53efd6fe3bb632fd25114a245",
+    ),
+    (
+        "property-names.tsv",
+        "f5710e7a3dac40aed1d310b1e828bb8fd195aeb65caf14bea1b12c1edd2eebb5",
+    ),
+    (
+        "liveries.tsv",
+        "983b5a08d064e381bb3d9603f4e2adb71075d41393a4448704880dffd0bd41db",
+    ),
+    (
+        "unique-variants.tsv",
+        "db6e584309a938dd2a5550b67db577bbf7f507c63296462c9d5c44e8bb9c048f",
+    ),
+    (
+        "vehicle-presets.tsv",
+        "f948a69ee9b43ea6d22d4de4b367dcf7367bb0a03fa1d0d205410160ef71fd20",
+    ),
+    (
+        "README.txt",
+        "7b042c638b901e1eb889d7d2493acaec013a896bfe0bbb7f428fc28f6064bd95",
+    ),
 ];
 
 fn sha256(p: &Path) -> Option<String> {
     use windows_sys::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
     let data = std::fs::read(p).ok()?;
     let mut out = [0u8; 32];
-    let st = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, std::ptr::null(), 0, data.as_ptr(), data.len() as u32, out.as_mut_ptr(), 32) };
+    let st = unsafe {
+        BCryptHash(
+            BCRYPT_SHA256_ALG_HANDLE,
+            std::ptr::null(),
+            0,
+            data.as_ptr(),
+            data.len() as u32,
+            out.as_mut_ptr(),
+            32,
+        )
+    };
     (st == 0).then(|| out.iter().map(|b| format!("{b:02x}")).collect())
 }
 
@@ -110,12 +161,19 @@ fn clean_old_install(dir: &Path) {
     }
     remove(home.join("worldsmith_core.dll"));
     let log_file = dir.join("worldsmith.log");
-    if std::fs::read_to_string(&log_file).is_ok_and(|t| t.lines().next().is_some_and(|l| l.starts_with('[') && l.contains("] loader: "))) {
+    if std::fs::read_to_string(&log_file).is_ok_and(|t| {
+        t.lines()
+            .next()
+            .is_some_and(|l| l.starts_with('[') && l.contains("] loader: "))
+    }) {
         remove(log_file);
     }
     if !gone.is_empty() {
         let _ = std::fs::create_dir_all(&home);
-        log(&home, &format!("removed files of an earlier release: {}", gone.join(", ")));
+        log(
+            &home,
+            &format!("removed files of an earlier release: {}", gone.join(", ")),
+        );
     }
 }
 
@@ -131,10 +189,22 @@ fn data_dir(dll_dir: &Path) -> PathBuf {
         return dll_dir.to_path_buf();
     }
     let legacy = dll_dir.join("worldsmith");
-    let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let env = |k: &str| {
+        std::env::var_os(k)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
     let home = env("WORLDSMITH_DATA_DIR")
-        .or_else(|| env("LOCALAPPDATA").map(|p| p.join("worldsmith")).filter(|p| writable(p)))
-        .or_else(|| env("USERPROFILE").map(|p| p.join(r"AppData\LocalLow\worldsmith")).filter(|p| writable(p)))
+        .or_else(|| {
+            env("LOCALAPPDATA")
+                .map(|p| p.join("worldsmith"))
+                .filter(|p| writable(p))
+        })
+        .or_else(|| {
+            env("USERPROFILE")
+                .map(|p| p.join(r"AppData\LocalLow\worldsmith"))
+                .filter(|p| writable(p))
+        })
         .unwrap_or_else(|| legacy.clone());
     if home != legacy && legacy.is_dir() && !home.join("settings.txt").exists() {
         copy_tree(&legacy, &home);
@@ -143,7 +213,9 @@ fn data_dir(dll_dir: &Path) -> PathBuf {
 }
 
 fn copy_tree(from: &Path, to: &Path) {
-    let Ok(entries) = std::fs::read_dir(from) else { return };
+    let Ok(entries) = std::fs::read_dir(from) else {
+        return;
+    };
     let _ = std::fs::create_dir_all(to);
     for e in entries.flatten() {
         let (src, dst) = (e.path(), to.join(e.file_name()));
@@ -158,7 +230,10 @@ fn copy_tree(from: &Path, to: &Path) {
 fn first_in_process() -> bool {
     use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
     use windows_sys::Win32::System::Threading::CreateMutexW;
-    let name: Vec<u16> = format!("Local\\worldsmith-loader-{}", std::process::id()).encode_utf16().chain([0]).collect();
+    let name: Vec<u16> = format!("Local\\worldsmith-loader-{}", std::process::id())
+        .encode_utf16()
+        .chain([0])
+        .collect();
     let h = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
     h.is_null() || unsafe { GetLastError() } != ERROR_ALREADY_EXISTS
 }
@@ -168,7 +243,13 @@ fn run(me: PathBuf) {
     let dir = data_dir(&dll_dir);
     let _ = std::fs::create_dir_all(&dir);
     if !first_in_process() {
-        log(&dir, &format!("{} stays idle: another worldsmith already runs in this process", me.display()));
+        log(
+            &dir,
+            &format!(
+                "{} stays idle: another worldsmith already runs in this process",
+                me.display()
+            ),
+        );
         return;
     }
     if EMBEDDED_CORE.is_some() {
@@ -207,7 +288,10 @@ fn run(me: PathBuf) {
             }
         }
         if let Ok(meta) = std::fs::metadata(&src) {
-            let stamp = (meta.modified().unwrap_or(SystemTime::UNIX_EPOCH), meta.len());
+            let stamp = (
+                meta.modified().unwrap_or(SystemTime::UNIX_EPOCH),
+                meta.len(),
+            );
             if seen != Some(stamp) {
                 std::thread::sleep(Duration::from_millis(500));
                 if std::fs::metadata(&src).map(|m| m.len()).ok() == Some(stamp.1) {
@@ -238,12 +322,22 @@ fn run(me: PathBuf) {
 mod tests {
     #[test]
     fn clean_old_install_removes_only_shipped_bytes() {
-        let Ok(data) = std::env::var("WORLDSMITH_DATA") else { return };
+        let Ok(data) = std::env::var("WORLDSMITH_DATA") else {
+            return;
+        };
         let dir = std::env::temp_dir().join(format!("ws-clean-{}", std::process::id()));
         let home = dir.join("worldsmith");
         std::fs::create_dir_all(&home).unwrap();
-        std::fs::copy(std::path::Path::new(&data).join("names.txt"), dir.join("names.txt")).unwrap();
-        std::fs::copy(std::path::Path::new(&data).join("liveries.tsv"), home.join("liveries.tsv")).unwrap();
+        std::fs::copy(
+            std::path::Path::new(&data).join("names.txt"),
+            dir.join("names.txt"),
+        )
+        .unwrap();
+        std::fs::copy(
+            std::path::Path::new(&data).join("liveries.tsv"),
+            home.join("liveries.tsv"),
+        )
+        .unwrap();
         std::fs::write(dir.join("vehicles.txt"), "another mod's file").unwrap();
         std::fs::write(dir.join("README.txt"), "worldsmith (experimental) - edited").unwrap();
         std::fs::write(home.join("worldsmith_core.dll"), "old core").unwrap();
@@ -251,7 +345,11 @@ mod tests {
         std::fs::write(dir.join("other.log"), "[1.0] loader: not ours by name\n").unwrap();
         super::clean_old_install(&dir);
         assert!(!dir.join("names.txt").exists() && !home.join("liveries.tsv").exists());
-        assert!(dir.join("vehicles.txt").exists() && dir.join("README.txt").exists() && dir.join("other.log").exists());
+        assert!(
+            dir.join("vehicles.txt").exists()
+                && dir.join("README.txt").exists()
+                && dir.join("other.log").exists()
+        );
         assert!(!home.join("worldsmith_core.dll").exists() && !dir.join("worldsmith.log").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -265,12 +363,21 @@ mod tests {
         std::fs::write(dll.join("worldsmith").join("sub").join("p.txt"), "pos").unwrap();
         unsafe { std::env::set_var("WORLDSMITH_DATA_DIR", &home) };
         assert_eq!(super::data_dir(&dll), home);
-        assert_eq!(std::fs::read_to_string(home.join("settings.txt")).unwrap(), "old");
-        assert_eq!(std::fs::read_to_string(home.join("sub").join("p.txt")).unwrap(), "pos");
+        assert_eq!(
+            std::fs::read_to_string(home.join("settings.txt")).unwrap(),
+            "old"
+        );
+        assert_eq!(
+            std::fs::read_to_string(home.join("sub").join("p.txt")).unwrap(),
+            "pos"
+        );
         std::fs::write(home.join("settings.txt"), "new").unwrap();
         std::fs::write(dll.join("worldsmith").join("settings.txt"), "changed").unwrap();
         super::data_dir(&dll);
-        assert_eq!(std::fs::read_to_string(home.join("settings.txt")).unwrap(), "new");
+        assert_eq!(
+            std::fs::read_to_string(home.join("settings.txt")).unwrap(),
+            "new"
+        );
         std::fs::write(dll.join("worldsmith.dev"), "x").unwrap();
         assert_eq!(super::data_dir(&dll), dll);
         unsafe { std::env::remove_var("WORLDSMITH_DATA_DIR") };

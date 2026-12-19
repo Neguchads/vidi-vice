@@ -38,7 +38,10 @@ fn taken(groups: &[u8]) -> Vec<(u32, u64)> {
         .flat_map(|g| {
             (0..16).filter(move |&i| g[i] < 0x80).map(move |i| {
                 let e = &g[0x10 + i * 16..0x20 + i * 16];
-                (u32::from_le_bytes([e[0], e[1], e[2], e[3]]), u64::from_le_bytes([e[8], e[9], e[10], e[11], e[12], e[13], e[14], e[15]]))
+                (
+                    u32::from_le_bytes([e[0], e[1], e[2], e[3]]),
+                    u64::from_le_bytes([e[8], e[9], e[10], e[11], e[12], e[13], e[14], e[15]]),
+                )
             })
         })
         .collect()
@@ -46,7 +49,10 @@ fn taken(groups: &[u8]) -> Vec<(u32, u64)> {
 
 /// A table of that build at `at` (groups) and `groups_at` (their address), read whole.
 fn table(count: u32, groups_at: u64) -> Option<Vec<(u32, u64)>> {
-    (count > 0 && count <= MOST_GROUPS && groups_at != 0).then(|| read_bytes(groups_at, count as usize * GROUP)).flatten().map(|b| taken(&b))
+    (count > 0 && count <= MOST_GROUPS && groups_at != 0)
+        .then(|| read_bytes(groups_at, count as usize * GROUP))
+        .flatten()
+        .map(|b| taken(&b))
 }
 
 /// What a scene object says of itself in its first 0x80 bytes.
@@ -64,7 +70,13 @@ fn fields(first: &[u8], class: u64) -> Option<Fields> {
     let u32_at = |o: usize| Some(u32::from_le_bytes(first.get(o..o + 4)?.try_into().ok()?));
     let u64_at = |o: usize| Some(u64::from_le_bytes(first.get(o..o + 8)?.try_into().ok()?));
     (u64_at(0)? == class).then_some(())?;
-    Some(Fields { key: u32_at(0x5C)?, number: u32_at(0x60)?, slot: u32_at(0x68)?, from: u64_at(0x70)?, kind: u32_at(0x78)? })
+    Some(Fields {
+        key: u32_at(0x5C)?,
+        number: u32_at(0x60)?,
+        slot: u32_at(0x68)?,
+        from: u64_at(0x70)?,
+        kind: u32_at(0x78)?,
+    })
 }
 
 struct Live {
@@ -83,9 +95,17 @@ struct State {
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 
 fn note(line: &str) {
-    let Some(path) = crate::log::beside("scene-watch.txt") else { return };
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
+    let Some(path) = crate::log::beside("scene-watch.txt") else {
+        return;
+    };
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64());
         let _ = writeln!(f, "[{secs:.1}] {line}");
     }
 }
@@ -95,7 +115,13 @@ fn note(line: &str) {
 /// none; `stand_alone` says which slot of the stand-alone table a key has.
 pub fn tick(base: u64, own: u32, stand_alone: impl Fn(u32) -> Option<u32>) {
     let mut state = STATE.lock().unwrap();
-    let s = state.get_or_insert_with(|| State { last: None, live: HashMap::new(), unread: HashMap::new(), sources: HashSet::new(), began: false });
+    let s = state.get_or_insert_with(|| State {
+        last: None,
+        live: HashMap::new(),
+        unread: HashMap::new(),
+        sources: HashSet::new(),
+        began: false,
+    });
     if s.last.is_some_and(|t| t.elapsed() < EVERY) {
         return;
     }
@@ -106,57 +132,110 @@ pub fn tick(base: u64, own: u32, stand_alone: impl Fn(u32) -> Option<u32>) {
         note(&format!("(not looked for {:.1} s)", gap.as_secs_f32()));
     }
     s.last = Some(Instant::now());
-    let Some(pool) = read::<u64>(base + POOL).filter(|&p| p != 0) else { return };
-    let (Some(count), Some(groups)) = (read::<u32>(pool + 8), read::<u64>(pool + 0x10)) else { return };
+    let Some(pool) = read::<u64>(base + POOL).filter(|&p| p != 0) else {
+        return;
+    };
+    let (Some(count), Some(groups)) = (read::<u32>(pool + 8), read::<u64>(pool + 0x10)) else {
+        return;
+    };
     // No groups yet: no scenes yet. A count that cannot be: a torn read, looked at again next time.
-    let now = if count == 0 { Vec::new() } else if let Some(t) = table(count, groups) { t } else { return };
+    let now = if count == 0 {
+        Vec::new()
+    } else if let Some(t) = table(count, groups) {
+        t
+    } else {
+        return;
+    };
     if !s.began {
         s.began = true;
-        note(&format!("watching the game's scenes: {} live at the start (game at {base:#x})", now.len()));
+        note(&format!(
+            "watching the game's scenes: {} live at the start (game at {base:#x})",
+            now.len()
+        ));
     }
     for &(number, object) in &now {
         if s.live.contains_key(&number) {
             continue;
         }
         let first = read_bytes(object, 0x80);
-        let Some(f) = first.as_deref().and_then(|b| fields(b, base + SCENE_CLASS)).filter(|f| f.number == number) else {
+        let Some(f) = first
+            .as_deref()
+            .and_then(|b| fields(b, base + SCENE_CLASS))
+            .filter(|f| f.number == number)
+        else {
             // Not as read (or caught half made): looked at again, and written down raw if it stays so.
             let tries = s.unread.entry(number).or_insert(0);
             *tries = tries.saturating_add(1);
             if *tries == PATIENCE {
-                note(&format!("scene {number} at {object:#x} is not as read: {:02x?}", first.as_deref().unwrap_or_default()));
+                note(&format!(
+                    "scene {number} at {object:#x} is not as read: {:02x?}",
+                    first.as_deref().unwrap_or_default()
+                ));
             }
             continue;
         };
         s.unread.remove(&number);
         let roles = match (read::<u32>(object + 0x4D0), read::<u64>(object + 0x4E0)) {
-            (Some(count), Some(at)) => table(count & 0x0FFF_FFFF, at).map_or("?".into(), |t| t.iter().map(|r| format!("{:08x}", r.0)).collect::<Vec<_>>().join(",")),
+            (Some(count), Some(at)) => table(count & 0x0FFF_FFFF, at).map_or("?".into(), |t| {
+                t.iter()
+                    .map(|r| format!("{:08x}", r.0))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            }),
             _ => "?".into(),
         };
         let what = match (f.from, stand_alone(f.key)) {
             (0, Some(slot)) => format!("a stand-alone scene (slot {slot})"),
             (0, None) => "made from nothing else, yet not a stand-alone key".into(),
-            (from, slot) => format!("made from {from:#x}{}", slot.map_or(String::new(), |s| format!(", and also a stand-alone key (slot {s})"))),
+            (from, slot) => format!(
+                "made from {from:#x}{}",
+                slot.map_or(String::new(), |s| format!(
+                    ", and also a stand-alone key (slot {s})"
+                ))
+            ),
         };
         note(&format!(
             "start: scene {number} key {:#010x}, {what}; kind {}, flags {:#x}; roles [{roles}]{}",
             f.key,
             f.kind,
             read::<u32>(object + 0x9A8).unwrap_or(0),
-            if own != 0 && number == own { " (the scene test's own)" } else { "" }
+            if own != 0 && number == own {
+                " (the scene test's own)"
+            } else {
+                ""
+            }
         ));
         // What a scene was made from, once each: its first bytes, to be read later.
         if f.from != 0 && s.sources.insert(f.from) {
-            note(&format!("  source {:#x}: {:02x?}", f.from, read_bytes(f.from, 0x60).unwrap_or_default()));
+            note(&format!(
+                "  source {:#x}: {:02x?}",
+                f.from,
+                read_bytes(f.from, 0x60).unwrap_or_default()
+            ));
         }
-        s.live.insert(number, Live { key: f.key, since: Instant::now() });
+        s.live.insert(
+            number,
+            Live {
+                key: f.key,
+                since: Instant::now(),
+            },
+        );
     }
     let there: HashSet<u32> = now.iter().map(|n| n.0).collect();
     s.unread.retain(|n, _| there.contains(n));
-    let gone: Vec<u32> = s.live.keys().copied().filter(|n| !there.contains(n)).collect();
+    let gone: Vec<u32> = s
+        .live
+        .keys()
+        .copied()
+        .filter(|n| !there.contains(n))
+        .collect();
     for number in gone {
         if let Some(l) = s.live.remove(&number) {
-            note(&format!("end: scene {number} key {:#010x} after {:.1} s", l.key, l.since.elapsed().as_secs_f32()));
+            note(&format!(
+                "end: scene {number} key {:#010x} after {:.1} s",
+                l.key,
+                l.since.elapsed().as_secs_f32()
+            ));
         }
     }
 }
@@ -182,9 +261,15 @@ mod tests {
         put(0, 5, 0x7F, 0x70, 0x1_0000_2000);
         put(0, 6, 0xFE, 0x71, 0x1_0000_3000);
         put(1, 3, 0x80, 0x72, 0x1_0000_4000);
-        assert_eq!(taken(&groups), vec![(0x6A, 0x1_0000_1000), (0x70, 0x1_0000_2000)]);
+        assert_eq!(
+            taken(&groups),
+            vec![(0x6A, 0x1_0000_1000), (0x70, 0x1_0000_2000)]
+        );
         // A cut-off last group is left out, not read past.
-        assert_eq!(taken(&groups[..GROUP + 0x20]), vec![(0x6A, 0x1_0000_1000), (0x70, 0x1_0000_2000)]);
+        assert_eq!(
+            taken(&groups[..GROUP + 0x20]),
+            vec![(0x6A, 0x1_0000_1000), (0x70, 0x1_0000_2000)]
+        );
         assert_eq!(taken(&[]), vec![]);
     }
 
@@ -197,7 +282,16 @@ mod tests {
         first[0x60..0x64].copy_from_slice(&0x6Au32.to_le_bytes());
         first[0x68..0x6C].copy_from_slice(&0x1234u32.to_le_bytes());
         first[0x78..0x7C].copy_from_slice(&1u32.to_le_bytes());
-        assert_eq!(fields(&first, class), Some(Fields { key: 0xD5B6_AF85, number: 0x6A, slot: 0x1234, from: 0, kind: 1 }));
+        assert_eq!(
+            fields(&first, class),
+            Some(Fields {
+                key: 0xD5B6_AF85,
+                number: 0x6A,
+                slot: 0x1234,
+                from: 0,
+                kind: 1
+            })
+        );
         first[0x70..0x78].copy_from_slice(&0x2_8000_0040u64.to_le_bytes());
         assert_eq!(fields(&first, class).map(|f| f.from), Some(0x2_8000_0040));
         // Another class at +0, or too few bytes: not a scene object.

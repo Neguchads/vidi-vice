@@ -35,7 +35,10 @@ pub(crate) fn busy(me: [u64; 2]) -> Option<&'static str> {
         Some("a switch is already going on")
     } else if yes(IS_CUTSCENE_PLAYING, &[]) || yes(IS_SCREEN_FADED_OUT, &[]) {
         Some("not during a cutscene")
-    } else if crate::spawn::MISSION_GPS_SLOTS.iter().any(|&s| yes(HAS_ROUTE_IN_GPS_SLOT, &[s])) {
+    } else if crate::spawn::MISSION_GPS_SLOTS
+        .iter()
+        .any(|&s| yes(HAS_ROUTE_IN_GPS_SLOT, &[s]))
+    {
         Some("not during a mission")
     } else if native(GET_VEHICLE_PED_IS_USING, &[me[0], me[1], 0]).is_some_and(|r| r[0] != 0) {
         Some("get out of the car first")
@@ -45,13 +48,32 @@ pub(crate) fn busy(me: [u64; 2]) -> Option<&'static str> {
 }
 
 fn story_character(p: [u64; 2]) -> bool {
-    native(GET_PERSCHAR_INDEX_FROM_PED_INDEX, &p).filter(|r| r[0] != 0).and_then(|i| native(GET_PERSCHAR_INFO_HASH, &[i[0], i[1]])).is_some_and(|r| r[0] as u32 != 0)
+    native(GET_PERSCHAR_INDEX_FROM_PED_INDEX, &p)
+        .filter(|r| r[0] != 0)
+        .and_then(|i| native(GET_PERSCHAR_INFO_HASH, &[i[0], i[1]]))
+        .is_some_and(|r| r[0] as u32 != 0)
 }
 
 fn become_ped(me: [u64; 2], p: [u64; 2]) -> bool {
     let side = crate::scriptthread::v3([1.5, 0.0, 0.0]);
-    if let Some(w) = native(GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS, &[me[0], me[1], side[0], side[1]]) {
-        native(SET_ENTITY_COORDS, &[p[0], p[1], w[0], w[1], 0, 1, 1, 0, u64::from((-1.0f32).to_bits())]);
+    if let Some(w) = native(
+        GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS,
+        &[me[0], me[1], side[0], side[1]],
+    ) {
+        native(
+            SET_ENTITY_COORDS,
+            &[
+                p[0],
+                p[1],
+                w[0],
+                w[1],
+                0,
+                1,
+                1,
+                0,
+                u64::from((-1.0f32).to_bits()),
+            ],
+        );
     }
     let player = native(GET_PLAYER_INDEX, &[]).map_or(0, |r| r[0]);
     native(CHANGE_PLAYER_TO_PED, &[player, p[0], p[1], 0, 0, 0]);
@@ -68,20 +90,36 @@ pub fn switch_lead() -> String {
             return Some(why.to_string());
         }
         let partner = native(GET_PARTNER_CHARACTER_HASH, &[])?[0] as u32;
-        let e = native(QUERY_PERSCHAR_INDEX_FROM_HASH, &[u64::from(partner)]).filter(|r| r[0] != 0)?;
-        let p = native(GET_PERSCHAR_PED_INDEX, &[e[0], e[1]]).map(|r| [r[0], r[1]]).filter(|p| p[0] != 0 && yes(DOES_ENTITY_EXIST, p))?;
+        let e =
+            native(QUERY_PERSCHAR_INDEX_FROM_HASH, &[u64::from(partner)]).filter(|r| r[0] != 0)?;
+        let p = native(GET_PERSCHAR_PED_INDEX, &[e[0], e[1]])
+            .map(|r| [r[0], r[1]])
+            .filter(|p| p[0] != 0 && yes(DOES_ENTITY_EXIST, p))?;
         let ok = become_ped(me, p);
         log!("swap: lead switch to {partner:#x}: {ok}");
-        Some(if ok { "switched".to_string() } else { "the game did not switch".to_string() })
+        Some(if ok {
+            "switched".to_string()
+        } else {
+            "the game did not switch".to_string()
+        })
     })
     .flatten()
     .unwrap_or_else(|| "your partner is not available here".into())
 }
 
 pub fn play_nearest(g: &Game) -> String {
-    let Ok(me_e) = crate::game::player_ped(g) else { return "no player".into() };
-    let Some(at) = crate::game::world_position(me_e) else { return "no player".into() };
-    let mut near: Vec<(f32, u64)> = crate::people::peds_near(g, me_e, at, 10.0).into_iter().filter_map(|e| crate::game::world_position(e).map(|q| ((q[0] - at[0]).hypot(q[1] - at[1]), e))).collect();
+    let Ok(me_e) = crate::game::player_ped(g) else {
+        return "no player".into();
+    };
+    let Some(at) = crate::game::world_position(me_e) else {
+        return "no player".into();
+    };
+    let mut near: Vec<(f32, u64)> = crate::people::peds_near(g, me_e, at, 10.0)
+        .into_iter()
+        .filter_map(|e| {
+            crate::game::world_position(e).map(|q| ((q[0] - at[0]).hypot(q[1] - at[1]), e))
+        })
+        .collect();
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
     let base = g.base;
     let r = crate::scriptthread::call(move || {
@@ -89,10 +127,21 @@ pub fn play_nearest(g: &Game) -> String {
         if let Some(why) = busy(me) {
             return Some(Err(why.to_string()));
         }
-        let p = near.into_iter().map(|(_, e)| crate::scriptthread::handle_of(base, e)).find(|&p| {
-            p[0] != 0 && yes(DOES_ENTITY_EXIST, &p) && !yes(IS_PED_DEAD_OR_DYING, &[p[0], p[1], 1]) && yes(IS_PED_HUMAN, &p) && !story_character(p)
-        })?;
-        Some(if become_ped(me, p) { Ok(me) } else { Err("the game did not switch".to_string()) })
+        let p = near
+            .into_iter()
+            .map(|(_, e)| crate::scriptthread::handle_of(base, e))
+            .find(|&p| {
+                p[0] != 0
+                    && yes(DOES_ENTITY_EXIST, &p)
+                    && !yes(IS_PED_DEAD_OR_DYING, &[p[0], p[1], 1])
+                    && yes(IS_PED_HUMAN, &p)
+                    && !story_character(p)
+            })?;
+        Some(if become_ped(me, p) {
+            Ok(me)
+        } else {
+            Err("the game did not switch".to_string())
+        })
     })
     .flatten();
     match r {
@@ -110,7 +159,9 @@ pub fn play_as(g: &Game, key: u64, name: &str) -> String {
     if ORIGINAL.lock().unwrap().is_some() {
         return "go back to yourself first".into();
     }
-    let why = crate::scriptthread::call(|| native(PLAYER_PED_ID, &[]).and_then(|r| busy([r[0], r[1]]))).flatten();
+    let why =
+        crate::scriptthread::call(|| native(PLAYER_PED_ID, &[]).and_then(|r| busy([r[0], r[1]])))
+            .flatten();
     if let Some(why) = why {
         return why.into();
     }
@@ -123,7 +174,11 @@ pub fn play_as(g: &Game, key: u64, name: &str) -> String {
         if let Some(why) = busy(me) {
             return Some(Err(why));
         }
-        Some(if become_ped(me, p) { Ok(me) } else { Err("the game did not switch") })
+        Some(if become_ped(me, p) {
+            Ok(me)
+        } else {
+            Err("the game did not switch")
+        })
     })
     .flatten();
     match r {
@@ -135,7 +190,9 @@ pub fn play_as(g: &Game, key: u64, name: &str) -> String {
         }
         other => {
             crate::people::delete(p);
-            other.map_or("script thread not ready", |e| e.err().unwrap_or("")).into()
+            other
+                .map_or("script thread not ready", |e| e.err().unwrap_or(""))
+                .into()
         }
     }
 }
@@ -145,7 +202,9 @@ pub fn is_borrowed() -> bool {
 }
 
 pub fn back_to_me() -> String {
-    let Some(own) = *ORIGINAL.lock().unwrap() else { return "you are yourself".into() };
+    let Some(own) = *ORIGINAL.lock().unwrap() else {
+        return "you are yourself".into();
+    };
     let r = crate::scriptthread::call(move || {
         let me = native(PLAYER_PED_ID, &[]).map(|r| [r[0], r[1]])?;
         if !yes(DOES_ENTITY_EXIST, &own) {
@@ -154,7 +213,11 @@ pub fn back_to_me() -> String {
         if let Some(why) = busy(me) {
             return Some(Err(why));
         }
-        Some(if become_ped(me, own) { Ok(()) } else { Err("the game did not switch") })
+        Some(if become_ped(me, own) {
+            Ok(())
+        } else {
+            Err("the game did not switch")
+        })
     })
     .flatten();
     match r {

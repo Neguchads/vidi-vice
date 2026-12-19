@@ -7,7 +7,13 @@ pub fn read_bytes(at: u64, len: usize) -> Option<Vec<u8>> {
     let mut buf = vec![0u8; len];
     let mut got = 0usize;
     let ok = unsafe {
-        ReadProcessMemory(GetCurrentProcess(), at as *const _, buf.as_mut_ptr().cast(), len, &mut got)
+        ReadProcessMemory(
+            GetCurrentProcess(),
+            at as *const _,
+            buf.as_mut_ptr().cast(),
+            len,
+            &mut got,
+        )
     };
     (ok != 0 && got == len).then_some(buf)
 }

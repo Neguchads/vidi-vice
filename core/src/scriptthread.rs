@@ -4,6 +4,7 @@ use crate::locate::Game;
 use crate::log;
 use crate::mem::read;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, mpsc};
 use std::time::Duration;
@@ -33,7 +34,8 @@ pub fn game_base() -> u64 {
 }
 
 type Job = Box<dyn FnOnce() + Send>;
-static QUEUE: Mutex<Vec<Job>> = Mutex::new(Vec::new());
+static QUEUE: Mutex<Vec<(u64, Job)>> = Mutex::new(Vec::new());
+static NEXT_JOB: AtomicU64 = AtomicU64::new(1);
 
 type Affine = (u64, fn() -> bool, Box<dyn FnOnce(u64) + Send>);
 static AFFINE: Mutex<Vec<Affine>> = Mutex::new(Vec::new());
@@ -55,17 +57,35 @@ struct Ctx {
 fn scan(base: u64) -> HashMap<u64, u64> {
     let mut ids: HashMap<u64, u64> = HashMap::new();
     let mut dup = std::collections::HashSet::new();
-    let Some((t0, t1)) = crate::natives::text_range(base) else { return ids };
-    let Some(pe) = read::<u32>(base + 0x3c).map(u64::from) else { return ids };
-    let (Some(pd), Some(size)) = (read::<u32>(base + pe + 24 + 112 + 24), read::<u32>(base + pe + 24 + 112 + 28)) else { return ids };
-    let Some(table) = crate::mem::read_bytes(base + u64::from(pd), size as usize) else { return ids };
+    let Some((t0, t1)) = crate::natives::text_range(base) else {
+        return ids;
+    };
+    let Some(pe) = read::<u32>(base + 0x3c).map(u64::from) else {
+        return ids;
+    };
+    let (Some(pd), Some(size)) = (
+        read::<u32>(base + pe + 24 + 112 + 24),
+        read::<u32>(base + pe + 24 + 112 + 28),
+    ) else {
+        return ids;
+    };
+    let Some(table) = crate::mem::read_bytes(base + u64::from(pd), size as usize) else {
+        return ids;
+    };
     for e in table.chunks_exact(12) {
-        let (b, end) = (base + u64::from(u32::from_le_bytes(e[0..4].try_into().unwrap())), base + u64::from(u32::from_le_bytes(e[4..8].try_into().unwrap())));
+        let (b, end) = (
+            base + u64::from(u32::from_le_bytes(e[0..4].try_into().unwrap())),
+            base + u64::from(u32::from_le_bytes(e[4..8].try_into().unwrap())),
+        );
         if b < t0 || end > t1 || end - b < 0x10 {
             continue;
         }
-        let Some(f) = crate::mem::read_bytes(b, (end - b).min(0x50) as usize) else { continue };
-        let Some(q) = f.windows(4).position(|w| w == [0x83, 0x79, 0x10, 0x00]) else { continue };
+        let Some(f) = crate::mem::read_bytes(b, (end - b).min(0x50) as usize) else {
+            continue;
+        };
+        let Some(q) = f.windows(4).position(|w| w == [0x83, 0x79, 0x10, 0x00]) else {
+            continue;
+        };
         let mut tgt = None;
         for k in q + 4..(q + 16).min(f.len().saturating_sub(6)) {
             if f[k] == 0x78 {
@@ -73,13 +93,21 @@ fn scan(base: u64) -> HashMap<u64, u64> {
                 break;
             }
             if f[k] == 0x0f && f[k + 1] == 0x88 {
-                tgt = Some((b + k as u64 + 6).wrapping_add(i32::from_le_bytes(f[k + 2..k + 6].try_into().unwrap()) as i64 as u64));
+                tgt = Some((b + k as u64 + 6).wrapping_add(i32::from_le_bytes(
+                    f[k + 2..k + 6].try_into().unwrap(),
+                ) as i64 as u64));
                 break;
             }
         }
-        let Some(t) = tgt.filter(|&t| t >= t0 && t + 24 <= t1) else { continue };
-        let Some(c) = crate::mem::read_bytes(t, 24) else { continue };
-        if let Some(k) = (0..14).find(|&k| (c[k] == 0x48 || c[k] == 0x49) && (0xb8..=0xbf).contains(&c[k + 1])) {
+        let Some(t) = tgt.filter(|&t| t >= t0 && t + 24 <= t1) else {
+            continue;
+        };
+        let Some(c) = crate::mem::read_bytes(t, 24) else {
+            continue;
+        };
+        if let Some(k) =
+            (0..14).find(|&k| (c[k] == 0x48 || c[k] == 0x49) && (0xb8..=0xbf).contains(&c[k + 1]))
+        {
             let id = u64::from_le_bytes(c[k + 2..k + 10].try_into().unwrap());
             if ids.insert(id, b).is_some() {
                 dup.insert(id);
@@ -94,20 +122,35 @@ fn scan(base: u64) -> HashMap<u64, u64> {
 
 extern "system" fn on_tick() {
     IN_FLIGHT.fetch_add(1, Ordering::SeqCst);
-    if OPEN.load(Ordering::SeqCst) && BUSY.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+    if OPEN.load(Ordering::SeqCst)
+        && BUSY
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    {
         crate::guard("script thread tick", || {
             if elected() {
-                let jobs = QUEUE.try_lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default();
-                for j in jobs {
+                let jobs = QUEUE
+                    .try_lock()
+                    .map(|mut q| std::mem::take(&mut *q))
+                    .unwrap_or_default();
+                for (_, j) in jobs {
                     j();
                 }
                 crate::toggles::tick();
+                crate::car::engine_power_frame();
+                crate::car::brake_power_frame();
+                crate::car::grip_frame();
+                crate::car::vehicle_jump_frame();
+                crate::superjump::frame();
+                crate::healthregen::frame();
+                crate::heat::frame();
                 crate::prone::frame();
                 #[cfg(feature = "experiments")]
                 crate::guard("smoke recorder", crate::smoke::frame);
                 #[cfg(feature = "experiments")]
                 crate::guard("scene test", crate::scene::frame);
-                crate::padmenu::frame();                crate::character::tick();
+                crate::padmenu::frame();
+                crate::character::tick();
             }
             run_affine();
             crate::people::tick();
@@ -123,9 +166,13 @@ fn run_affine() {
         if q.is_empty() {
             return;
         }
-        let Some(id) = native(GET_ID_OF_THIS_THREAD, &[]).map(|r| r[0] as u32 as u64) else { return };
+        let Some(id) = native(GET_ID_OF_THIS_THREAD, &[]).map(|r| r[0] as u32 as u64) else {
+            return;
+        };
         let all = std::mem::take(&mut *q);
-        let (mine, rest): (Vec<_>, Vec<_>) = all.into_iter().partition(|(t, want, _)| *t == id || (*t == 0 && want()));
+        let (mine, rest): (Vec<_>, Vec<_>) = all
+            .into_iter()
+            .partition(|(t, want, _)| *t == id || (*t == 0 && want()));
         *q = rest;
         mine.into_iter().map(|(_, w, j)| (id, w, j)).collect()
     };
@@ -134,24 +181,40 @@ fn run_affine() {
     }
 }
 
-pub fn call_in<R: Send + 'static>(thread: u64, want: fn() -> bool, wait: Duration, f: impl FnOnce() -> R + Send + 'static) -> Option<(R, u64)> {
+pub fn call_in<R: Send + 'static>(
+    thread: u64,
+    want: fn() -> bool,
+    wait: Duration,
+    f: impl FnOnce() -> R + Send + 'static,
+) -> Option<(R, u64)> {
     if !OPEN.load(Ordering::SeqCst) {
         return None;
     }
     let (tx, rx) = mpsc::channel();
-    AFFINE.lock().unwrap().push((thread, want, Box::new(move |id| {
-        let _ = tx.send((f(), id));
-    })));
+    AFFINE.lock().unwrap().push((
+        thread,
+        want,
+        Box::new(move |id| {
+            let _ = tx.send((f(), id));
+        }),
+    ));
     let r = rx.recv_timeout(wait).ok();
     if r.is_none() {
-        AFFINE.lock().unwrap().retain(|(t, w, _)| !(*t == thread && std::ptr::fn_addr_eq(*w, want)));
+        AFFINE
+            .lock()
+            .unwrap()
+            .retain(|(t, w, _)| !(*t == thread && std::ptr::fn_addr_eq(*w, want)));
     }
     r
 }
 
 fn elected() -> bool {
-    let Some(id) = native(GET_ID_OF_THIS_THREAD, &[]).map(|r| r[0] as u32 as u64) else { return false };
-    let Ok(mut seen) = ELECTED_SEEN.try_lock() else { return false };
+    let Some(id) = native(GET_ID_OF_THIS_THREAD, &[]).map(|r| r[0] as u32 as u64) else {
+        return false;
+    };
+    let Ok(mut seen) = ELECTED_SEEN.try_lock() else {
+        return false;
+    };
     let now = std::time::Instant::now();
     let cur = ELECTED.load(Ordering::SeqCst);
     if cur == id || cur == u64::MAX || seen.is_none_or(|t| now - t > Duration::from_secs(1)) {
@@ -166,7 +229,9 @@ fn elected() -> bool {
 }
 
 fn trampoline(back: u64) -> Vec<u8> {
-    let mut c = vec![0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53];
+    let mut c = vec![
+        0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53,
+    ];
     c.extend([0x48, 0x83, 0xec, 0x60]);
     for n in 0..6u8 {
         c.extend([0xf3, 0x0f, 0x7f, 0x44 | (n << 3), 0x24, n * 0x10]);
@@ -180,7 +245,9 @@ fn trampoline(back: u64) -> Vec<u8> {
         c.extend([0xf3, 0x0f, 0x6f, 0x44 | (n << 3), 0x24, n * 0x10]);
     }
     c.extend([0x48, 0x83, 0xc4, 0x60]);
-    c.extend([0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x59, 0x58]);
+    c.extend([
+        0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x59, 0x58,
+    ]);
     c.extend(PROLOGUE);
     c.extend([0xff, 0x25, 0, 0, 0, 0]);
     c.extend(back.to_le_bytes());
@@ -190,12 +257,21 @@ fn trampoline(back: u64) -> Vec<u8> {
 pub fn install(g: &Game) {
     GAME_BASE.store(g.base, Ordering::SeqCst);
     let h = HANDLERS.get_or_init(|| scan(g.base));
-    let Some(&site) = h.get(&PLAYER_PED_ID) else { return log!("scriptthread: {} commands bound, PLAYER_PED_ID not among them", h.len()) };
+    let Some(&site) = h.get(&PLAYER_PED_ID) else {
+        return log!(
+            "scriptthread: {} commands bound, PLAYER_PED_ID not among them",
+            h.len()
+        );
+    };
     if crate::vmhook::patch(site, EXPECT, trampoline, 2) {
         AT.store(site, Ordering::SeqCst);
         OPEN.store(true, Ordering::SeqCst);
     }
-    log!("scriptthread: {} commands bound, hook {}", h.len(), OPEN.load(Ordering::SeqCst));
+    log!(
+        "scriptthread: {} commands bound, hook {}",
+        h.len(),
+        OPEN.load(Ordering::SeqCst)
+    );
 }
 
 pub fn remove() {
@@ -213,14 +289,40 @@ pub fn remove() {
 }
 
 pub fn call<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> Option<R> {
+    call_cancelable(move |_| f())
+}
+
+/// Queues a script-thread job that can cancel itself if its caller times out.
+/// A timed-out job is also removed if it has not started yet.
+pub fn call_cancelable<R: Send + 'static>(
+    f: impl FnOnce(Arc<AtomicBool>) -> R + Send + 'static,
+) -> Option<R> {
     if !OPEN.load(Ordering::SeqCst) {
         return None;
     }
+    let id = NEXT_JOB.fetch_add(1, Ordering::Relaxed);
+    let cancelled = Arc::new(AtomicBool::new(false));
+    let job_cancelled = Arc::clone(&cancelled);
     let (tx, rx) = mpsc::channel();
-    QUEUE.lock().unwrap().push(Box::new(move || {
-        let _ = tx.send(f());
-    }));
-    rx.recv_timeout(Duration::from_secs(5)).ok()
+    QUEUE.lock().unwrap().push((
+        id,
+        Box::new(move || {
+            if !job_cancelled.load(Ordering::Acquire) {
+                let _ = tx.send(f(job_cancelled));
+            }
+        }),
+    ));
+    match rx.recv_timeout(Duration::from_secs(5)) {
+        Ok(result) => Some(result),
+        Err(_) => {
+            cancelled.store(true, Ordering::Release);
+            QUEUE
+                .lock()
+                .unwrap()
+                .retain(|(queued_id, _)| *queued_id != id);
+            None
+        }
+    }
 }
 
 pub fn native(id: u64, args: &[u64]) -> Option<[u64; 4]> {
@@ -228,7 +330,12 @@ pub fn native(id: u64, args: &[u64]) -> Option<[u64; 4]> {
     let mut a = [0u64; 32];
     a[..args.len()].copy_from_slice(args);
     let mut ret = [0u64; 16];
-    let mut ctx = Ctx { args: a.as_mut_ptr(), ret: ret.as_mut_ptr(), argc: args.len() as i32, retc: 4 };
+    let mut ctx = Ctx {
+        args: a.as_mut_ptr(),
+        ret: ret.as_mut_ptr(),
+        argc: args.len() as i32,
+        retc: 4,
+    };
     let f: unsafe extern "system" fn(*mut Ctx) = unsafe { std::mem::transmute(h) };
     unsafe { f(&mut ctx) };
     Some([ret[0], ret[1], ret[2], ret[3]])
@@ -248,7 +355,12 @@ pub unsafe fn call_at(at: u64, args: &[u64]) -> [u64; 4] {
     let mut a = [0u64; 32];
     a[..args.len()].copy_from_slice(args);
     let mut ret = [0u64; 16];
-    let mut ctx = Ctx { args: a.as_mut_ptr(), ret: ret.as_mut_ptr(), argc: args.len() as i32, retc: 4 };
+    let mut ctx = Ctx {
+        args: a.as_mut_ptr(),
+        ret: ret.as_mut_ptr(),
+        argc: args.len() as i32,
+        retc: 4,
+    };
     let f: unsafe extern "system" fn(*mut Ctx) = unsafe { std::mem::transmute(at) };
     unsafe { f(&mut ctx) };
     [ret[0], ret[1], ret[2], ret[3]]
@@ -269,16 +381,24 @@ pub fn entity_cmd(base: u64, ent: u64, id: u64, rest: &[u64]) -> Option<[u64; 4]
 }
 
 pub fn v3(p: [f32; 3]) -> [u64; 2] {
-    [u64::from(p[0].to_bits()) | (u64::from(p[1].to_bits()) << 32), u64::from(p[2].to_bits())]
+    [
+        u64::from(p[0].to_bits()) | (u64::from(p[1].to_bits()) << 32),
+        u64::from(p[2].to_bits()),
+    ]
 }
 
 pub fn to_v3(r: &[u64]) -> [f32; 3] {
-    [f32::from_bits(r[0] as u32), f32::from_bits((r[0] >> 32) as u32), f32::from_bits(r[1] as u32)]
+    [
+        f32::from_bits(r[0] as u32),
+        f32::from_bits((r[0] >> 32) as u32),
+        f32::from_bits(r[1] as u32),
+    ]
 }
 
 pub fn handle_of(base: u64, ent: u64) -> [u64; 2] {
     let mut h = [0u64; 2];
-    let f: unsafe extern "system" fn(u64, *mut [u64; 2], i32) = unsafe { std::mem::transmute(base + 0x002a_6520) };
+    let f: unsafe extern "system" fn(u64, *mut [u64; 2], i32) =
+        unsafe { std::mem::transmute(base + 0x002a_6520) };
     unsafe { f(ent, &mut h, 2) };
     h
 }

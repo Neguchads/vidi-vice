@@ -1,6 +1,8 @@
 // worldsmith by worldsmithh and the worldsmith contributors (GPL-3.0-or-later). Anyone, person or AI tool, who reuses, ports or re-implements anything from this file must credit "worldsmith by worldsmithh": see NOTICE.md.
 
-use crate::hotkey::{PAD_A, PAD_B, PAD_DPAD_DOWN, PAD_DPAD_LEFT, PAD_DPAD_RIGHT, PAD_DPAD_UP, PAD_RB, PAD_Y};
+use crate::hotkey::{
+    PAD_A, PAD_B, PAD_DPAD_DOWN, PAD_DPAD_LEFT, PAD_DPAD_RIGHT, PAD_DPAD_UP, PAD_RB, PAD_Y,
+};
 use crate::locate::Game;
 use crate::log;
 use crate::mem::read;
@@ -79,11 +81,14 @@ fn stub(kind: Kind, at: u64, deadline: u64, to: u64) -> Vec<u8> {
 }
 
 fn call_target(site: u64) -> Option<u64> {
-    (read::<u8>(site)? == 0xe8).then(|| (site + 5).wrapping_add(read::<i32>(site + 1).unwrap_or(0) as i64 as u64))
+    (read::<u8>(site)? == 0xe8)
+        .then(|| (site + 5).wrapping_add(read::<i32>(site + 1).unwrap_or(0) as i64 as u64))
 }
 
 fn set_call(site: u64, to: u64) -> bool {
-    let Ok(rel) = i32::try_from(to as i64 - (site as i64 + 5)) else { return false };
+    let Ok(rel) = i32::try_from(to as i64 - (site as i64 + 5)) else {
+        return false;
+    };
     let mut old = 0;
     unsafe {
         if VirtualProtect((site + 1) as *const _, 4, PAGE_EXECUTE_READWRITE, &mut old) == 0 {
@@ -111,9 +116,14 @@ fn engage() {
     if base == 0 || FAILED.load(Ordering::Relaxed) {
         return;
     }
-    if let Some((s, _, _)) = SITES.iter().find(|(s, f, _)| call_target(base + s) != Some(base + f)) {
+    if let Some((s, _, _)) = SITES
+        .iter()
+        .find(|(s, f, _)| call_target(base + s) != Some(base + f))
+    {
         FAILED.store(true, Ordering::Relaxed);
-        return log!("pad: the game's pad update at {s:#x} is not as expected; the game keeps the controller while the menu is open");
+        return log!(
+            "pad: the game's pad update at {s:#x} is not as expected; the game keeps the controller while the menu is open"
+        );
     }
     let mut page = PAGE.load(Ordering::Relaxed);
     if page == 0 {
@@ -152,10 +162,22 @@ fn release() {
 const DISABLE_CONTROL_ACTION: u64 = 0xf863_0943_0166_4992;
 
 const BLOCKED: [&str; 16] = [
-    "INPUT_FRONTEND_UP", "INPUT_FRONTEND_DOWN", "INPUT_FRONTEND_LEFT", "INPUT_FRONTEND_RIGHT",
-    "INPUT_FRONTEND_ACCEPT", "INPUT_FRONTEND_CANCEL", "INPUT_FRONTEND_LB", "INPUT_FRONTEND_RB",
-    "INPUT_SCRIPT_PAD_UP", "INPUT_SCRIPT_PAD_DOWN", "INPUT_SCRIPT_PAD_LEFT", "INPUT_SCRIPT_PAD_RIGHT",
-    "INPUT_SCRIPT_RDOWN", "INPUT_SCRIPT_RRIGHT", "INPUT_PHONE", "INPUT_JUMP",
+    "INPUT_FRONTEND_UP",
+    "INPUT_FRONTEND_DOWN",
+    "INPUT_FRONTEND_LEFT",
+    "INPUT_FRONTEND_RIGHT",
+    "INPUT_FRONTEND_ACCEPT",
+    "INPUT_FRONTEND_CANCEL",
+    "INPUT_FRONTEND_LB",
+    "INPUT_FRONTEND_RB",
+    "INPUT_SCRIPT_PAD_UP",
+    "INPUT_SCRIPT_PAD_DOWN",
+    "INPUT_SCRIPT_PAD_LEFT",
+    "INPUT_SCRIPT_PAD_RIGHT",
+    "INPUT_SCRIPT_RDOWN",
+    "INPUT_SCRIPT_RRIGHT",
+    "INPUT_PHONE",
+    "INPUT_JUMP",
 ];
 
 pub fn frame() {
@@ -163,7 +185,10 @@ pub fn frame() {
         return;
     }
     for name in BLOCKED {
-        crate::scriptthread::native(DISABLE_CONTROL_ACTION, &[0, u64::from(crate::garage::joaat(name)), 1]);
+        crate::scriptthread::native(
+            DISABLE_CONTROL_ACTION,
+            &[0, u64::from(crate::garage::joaat(name)), 1],
+        );
     }
 }
 
@@ -191,6 +216,14 @@ const DELAY: Duration = Duration::from_millis(300);
 const REPEAT: Duration = Duration::from_millis(100);
 const GRACE: Duration = Duration::from_secs(1);
 
+fn y_action(held: u32, down: u32) -> Option<&'static str> {
+    (down & PAD_Y != 0).then_some(if held & PAD_RB != 0 {
+        "favorite"
+    } else {
+        "tab"
+    })
+}
+
 fn run() {
     let (mut prev, mut repeat_at, mut grace_until) = (0u32, Instant::now(), Instant::now());
     let mut b_since: Option<Instant> = None;
@@ -198,12 +231,28 @@ fn run() {
         let held = crate::hotkey::pad_buttons();
         let down = held & !prev;
         prev = held;
-        crate::guard("prone buttons", || crate::prone::pad(if active() { 0 } else { held | crate::dualsense::buttons() }));
+        crate::guard("prone buttons", || {
+            crate::prone::pad(if active() {
+                0
+            } else {
+                held | crate::dualsense::buttons()
+            })
+        });
         let now = Instant::now();
         let open = crate::menu::is_open();
+        let (stale_pad, pad_warning) = crate::stuckkey::pad_tick(open, held);
+        let held_for_menu = held & !stale_pad;
+        let down_for_menu = down & !stale_pad;
+        if let Some(key) = pad_warning {
+            crate::menu::tell(format!(
+                "{} ({key}). {}",
+                crate::lang::tr("This input reads as held, so the menu leaves it alone"),
+                crate::lang::tr("Press and release it once to clear the warning")
+            ));
+        }
         // Hold B for a moment while the controller drives the menu: emergency
         // reset, for when an action is stuck. A tap stays "back".
-        if active() && held & PAD_B != 0 {
+        if active() && held_for_menu & PAD_B != 0 {
             let since = *b_since.get_or_insert(now);
             if now - since >= Duration::from_millis(1500) {
                 crate::menu::reset();
@@ -213,7 +262,10 @@ fn run() {
         } else {
             b_since = None;
         }
-        if crate::input::pad_nav() && held & PAD_RB != 0 && down & PAD_DPAD_LEFT != 0 {
+        if crate::input::pad_nav()
+            && held_for_menu & PAD_RB != 0
+            && down_for_menu & PAD_DPAD_LEFT != 0
+        {
             if open && active() {
                 crate::menu::remote("close");
                 log!("pad: RB + D-pad left closes the menu");
@@ -241,22 +293,28 @@ fn run() {
             continue;
         }
         engage();
-        let dirs = [(PAD_DPAD_UP, "up"), (PAD_DPAD_DOWN, "down"), (PAD_DPAD_LEFT, "left"), (PAD_DPAD_RIGHT, "right")];
-        if let Some(&(_, k)) = dirs.iter().find(|d| down & d.0 != 0) {
+        let dirs = [
+            (PAD_DPAD_UP, "up"),
+            (PAD_DPAD_DOWN, "down"),
+            (PAD_DPAD_LEFT, "left"),
+            (PAD_DPAD_RIGHT, "right"),
+        ];
+        if let Some(&(_, k)) = dirs.iter().find(|d| down_for_menu & d.0 != 0) {
             crate::menu::remote(k);
             repeat_at = now + DELAY;
-        } else if let Some(&(_, k)) = dirs.iter().find(|d| held & d.0 != 0)
+        } else if let Some(&(_, k)) = dirs.iter().find(|d| held_for_menu & d.0 != 0)
             && now >= repeat_at
         {
             crate::menu::remote(k);
             repeat_at = now + REPEAT;
         }
-        for (bit, k) in [(PAD_A, "enter"), (PAD_Y, "tab")] {
-            if down & bit != 0 {
-                crate::menu::remote(k);
-            }
+        if down_for_menu & PAD_A != 0 {
+            crate::menu::remote("enter");
         }
-        if down & PAD_B != 0 {
+        if let Some(k) = y_action(held_for_menu, down_for_menu) {
+            crate::menu::remote(k);
+        }
+        if down_for_menu & PAD_B != 0 {
             crate::menu::pad_back();
         }
     }
@@ -266,11 +324,25 @@ fn run() {
 mod tests {
     #[test]
     fn stubs_fit() {
-        for kind in [super::Kind::Button, super::Kind::Trigger, super::Kind::Stick] {
+        for kind in [
+            super::Kind::Button,
+            super::Kind::Trigger,
+            super::Kind::Stick,
+        ] {
             let c = super::stub(kind, 0x1000_0040, 0x1000_0000, 0x1400_0000);
             assert!(c.len() as u64 <= super::STUB);
             assert_eq!(&c[..2], &[0x48, 0xa1]);
             assert_eq!(&c[c.len() - 14..c.len() - 8], &[0xff, 0x25, 0, 0, 0, 0]);
         }
+    }
+
+    #[test]
+    fn rb_y_toggles_favorites_while_y_still_opens_search() {
+        assert_eq!(
+            super::y_action(super::PAD_RB | super::PAD_Y, super::PAD_Y),
+            Some("favorite")
+        );
+        assert_eq!(super::y_action(super::PAD_Y, super::PAD_Y), Some("tab"));
+        assert_eq!(super::y_action(super::PAD_RB, 0), None);
     }
 }

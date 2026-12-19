@@ -26,8 +26,12 @@ pub fn buttons() -> u32 {
 /// Windows writes the ids as `vid_054c&pid_0ce6` on USB and `vid&0002054c_pid&0ce6` on Bluetooth.
 fn pad_in(path: &str) -> Option<bool> {
     let p = path.to_ascii_lowercase();
-    let usb = ["vid_054c&pid_0ce6", "vid_054c&pid_0df2"].iter().any(|id| p.contains(id));
-    let bluetooth = ["vid&0002054c_pid&0ce6", "vid&0002054c_pid&0df2"].iter().any(|id| p.contains(id));
+    let usb = ["vid_054c&pid_0ce6", "vid_054c&pid_0df2"]
+        .iter()
+        .any(|id| p.contains(id));
+    let bluetooth = ["vid&0002054c_pid&0ce6", "vid&0002054c_pid&0df2"]
+        .iter()
+        .any(|id| p.contains(id));
     (usb || bluetooth).then_some(bluetooth)
 }
 
@@ -53,25 +57,42 @@ fn stopping() -> bool {
 
 /// The first DualSense among the HID devices Windows lists: its path (zero-ended) and whether it is on Bluetooth.
 fn find() -> Option<(Vec<u16>, bool)> {
-    use windows_sys::Win32::UI::Input::{GetRawInputDeviceInfoW, GetRawInputDeviceList, RAWINPUTDEVICELIST, RIDI_DEVICENAME, RIM_TYPEHID};
+    use windows_sys::Win32::UI::Input::{
+        GetRawInputDeviceInfoW, GetRawInputDeviceList, RAWINPUTDEVICELIST, RIDI_DEVICENAME,
+        RIM_TYPEHID,
+    };
     let size = size_of::<RAWINPUTDEVICELIST>() as u32;
     let mut count = 0u32;
     // Safety: asked for the count alone, then for at most as many records as the buffer has.
     unsafe { GetRawInputDeviceList(std::ptr::null_mut(), &mut count, size) };
-    let mut list: Vec<RAWINPUTDEVICELIST> = (0..count).map(|_| unsafe { std::mem::zeroed() }).collect();
+    let mut list: Vec<RAWINPUTDEVICELIST> =
+        (0..count).map(|_| unsafe { std::mem::zeroed() }).collect();
     let got = unsafe { GetRawInputDeviceList(list.as_mut_ptr(), &mut count, size) };
     if got == u32::MAX {
         return None;
     }
-    for d in list.iter().take(got as usize).filter(|d| d.dwType == RIM_TYPEHID) {
+    for d in list
+        .iter()
+        .take(got as usize)
+        .filter(|d| d.dwType == RIM_TYPEHID)
+    {
         let mut len = 0u32;
         // Safety: the length in characters first, then the name into a buffer of that length and one more.
-        unsafe { GetRawInputDeviceInfoW(d.hDevice, RIDI_DEVICENAME, std::ptr::null_mut(), &mut len) };
+        unsafe {
+            GetRawInputDeviceInfoW(d.hDevice, RIDI_DEVICENAME, std::ptr::null_mut(), &mut len)
+        };
         if len == 0 || len > 4096 {
             continue;
         }
         let mut name = vec![0u16; len as usize + 1];
-        let wrote = unsafe { GetRawInputDeviceInfoW(d.hDevice, RIDI_DEVICENAME, name.as_mut_ptr().cast(), &mut len) };
+        let wrote = unsafe {
+            GetRawInputDeviceInfoW(
+                d.hDevice,
+                RIDI_DEVICENAME,
+                name.as_mut_ptr().cast(),
+                &mut len,
+            )
+        };
         if wrote == u32::MAX || wrote == 0 {
             continue;
         }
@@ -87,16 +108,35 @@ fn find() -> Option<(Vec<u16>, bool)> {
 
 /// Reads the pad's reports until it is gone, no choice asks for its buttons any more, or the trainer stops.
 fn read(path: &[u16], bluetooth: bool, wanted: fn() -> bool) {
-    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_IO_PENDING, GENERIC_READ, GetLastError, INVALID_HANDLE_VALUE, WAIT_OBJECT_0, WAIT_TIMEOUT};
-    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING, ReadFile};
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, ERROR_IO_PENDING, GENERIC_READ, GetLastError, INVALID_HANDLE_VALUE,
+        WAIT_OBJECT_0, WAIT_TIMEOUT,
+    };
+    use windows_sys::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        ReadFile,
+    };
     use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
     use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
     // Safety: a zero-ended path; opened to read only, shared, as Larp opens it.
-    let pad = unsafe { CreateFileW(path.as_ptr(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, std::ptr::null(), OPEN_EXISTING, FILE_FLAG_OVERLAPPED, std::ptr::null_mut()) };
+    let pad = unsafe {
+        CreateFileW(
+            path.as_ptr(),
+            GENERIC_READ,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            std::ptr::null(),
+            OPEN_EXISTING,
+            FILE_FLAG_OVERLAPPED,
+            std::ptr::null_mut(),
+        )
+    };
     if pad == INVALID_HANDLE_VALUE {
         static TOLD: AtomicBool = AtomicBool::new(false);
         if !TOLD.swap(true, Ordering::Relaxed) {
-            crate::log!("dualsense: the pad could not be opened to read its PS and mute buttons (error {})", unsafe { GetLastError() });
+            crate::log!(
+                "dualsense: the pad could not be opened to read its PS and mute buttons (error {})",
+                unsafe { GetLastError() }
+            );
         }
         return;
     }
@@ -105,7 +145,10 @@ fn read(path: &[u16], bluetooth: bool, wanted: fn() -> bool) {
         unsafe { CloseHandle(pad) };
         return;
     }
-    crate::log!("dualsense: reading the pad's PS and mute buttons ({})", if bluetooth { "Bluetooth" } else { "USB" });
+    crate::log!(
+        "dualsense: reading the pad's PS and mute buttons ({})",
+        if bluetooth { "Bluetooth" } else { "USB" }
+    );
     let mut report = [0u8; 1024];
     // Asked before every read: the pad sends reports all the time, so the wait below seldom runs out.
     while !stopping() && wanted() {
@@ -113,7 +156,16 @@ fn read(path: &[u16], bluetooth: bool, wanted: fn() -> bool) {
         over.hEvent = event;
         let mut n = 0u32;
         // Safety: `report` and `over` live until the read has ended: it is waited for below on every way out.
-        if unsafe { ReadFile(pad, report.as_mut_ptr(), report.len() as u32, &mut n, &mut over) } == 0 {
+        if unsafe {
+            ReadFile(
+                pad,
+                report.as_mut_ptr(),
+                report.len() as u32,
+                &mut n,
+                &mut over,
+            )
+        } == 0
+        {
             if unsafe { GetLastError() } != ERROR_IO_PENDING {
                 break;
             }
@@ -180,12 +232,48 @@ mod tests {
 
     #[test]
     fn a_dualsense_is_known_by_its_path_and_its_two_extra_buttons_by_their_bits() {
-        assert_eq!(pad_in(r"\\?\HID#VID_054C&PID_0CE6&MI_03#8&1a2b3c&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"), Some(false), "USB");
-        assert_eq!(pad_in(r"\\?\hid#vid_054c&pid_0df2&mi_03#8&1a2b3c&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"), Some(false), "the Edge, USB");
-        assert_eq!(pad_in(r"\\?\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&0002054c_pid&0ce6#9&2b3c4d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"), Some(true), "Bluetooth");
-        assert_eq!(pad_in(r"\\?\hid#{0000111e-0000-1000-8000-00805f9b34fb}_vid&0002054c_pid&0d58#a&2&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"), None, "Sony headphones");
-        assert_eq!(pad_in(r"\\?\hid#vid_054c&pid_09cc&mi_03#7&1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"), None, "a DualShock 4 has no mute button");
-        assert_eq!(pad_in(r"\\?\hid#vid_046d&pid_c52b&mi_00#8&2&0&0000#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}"), None, "a keyboard receiver");
+        assert_eq!(
+            pad_in(
+                r"\\?\HID#VID_054C&PID_0CE6&MI_03#8&1a2b3c&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"
+            ),
+            Some(false),
+            "USB"
+        );
+        assert_eq!(
+            pad_in(
+                r"\\?\hid#vid_054c&pid_0df2&mi_03#8&1a2b3c&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"
+            ),
+            Some(false),
+            "the Edge, USB"
+        );
+        assert_eq!(
+            pad_in(
+                r"\\?\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&0002054c_pid&0ce6#9&2b3c4d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"
+            ),
+            Some(true),
+            "Bluetooth"
+        );
+        assert_eq!(
+            pad_in(
+                r"\\?\hid#{0000111e-0000-1000-8000-00805f9b34fb}_vid&0002054c_pid&0d58#a&2&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"
+            ),
+            None,
+            "Sony headphones"
+        );
+        assert_eq!(
+            pad_in(
+                r"\\?\hid#vid_054c&pid_09cc&mi_03#7&1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"
+            ),
+            None,
+            "a DualShock 4 has no mute button"
+        );
+        assert_eq!(
+            pad_in(
+                r"\\?\hid#vid_046d&pid_c52b&mi_00#8&2&0&0000#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}"
+            ),
+            None,
+            "a keyboard receiver"
+        );
 
         // USB: report 0x01, the third button byte at 10. Bluetooth: report 0x31, at 11.
         let usb = |third: u8| {
@@ -196,14 +284,26 @@ mod tests {
         assert_eq!(held(&usb(0x00), false), Some(0));
         assert_eq!(held(&usb(0x04), false), Some(PAD_MUTE));
         assert_eq!(held(&usb(0x01), false), Some(PAD_PS));
-        assert_eq!(held(&usb(0x07), false), Some(PAD_PS | PAD_MUTE), "the touchpad click (bit 1) is not ours");
-        assert_eq!(held(&usb(0xF0), false), Some(0), "the Edge's paddles and Fn buttons are not ours either");
+        assert_eq!(
+            held(&usb(0x07), false),
+            Some(PAD_PS | PAD_MUTE),
+            "the touchpad click (bit 1) is not ours"
+        );
+        assert_eq!(
+            held(&usb(0xF0), false),
+            Some(0),
+            "the Edge's paddles and Fn buttons are not ours either"
+        );
         let mut bt = [0u8; 78];
         (bt[0], bt[11]) = (0x31, 0x04);
         assert_eq!(held(&bt, true), Some(PAD_MUTE));
         bt[10] = 0xFF;
         bt[11] = 0;
-        assert_eq!(held(&bt, true), Some(0), "the byte before is the shoulder buttons'");
+        assert_eq!(
+            held(&bt, true),
+            Some(0),
+            "the byte before is the shoulder buttons'"
+        );
         // Bluetooth's short report: the PS button, and a counter where the mute button would be.
         let mut short = [0u8; 10];
         (short[0], short[7]) = (0x01, 0x05);
@@ -222,22 +322,34 @@ mod tests {
     fn a_real_pad_is_found_and_read() {
         static WANTED: AtomicBool = AtomicBool::new(true);
         let (path, bluetooth) = find().expect("no DualSense among the HID devices");
-        println!("found a DualSense on {}", if bluetooth { "Bluetooth" } else { "USB" });
-        let reader = std::thread::spawn(move || read(&path, bluetooth, || WANTED.load(Ordering::Relaxed)));
+        println!(
+            "found a DualSense on {}",
+            if bluetooth { "Bluetooth" } else { "USB" }
+        );
+        let reader =
+            std::thread::spawn(move || read(&path, bluetooth, || WANTED.load(Ordering::Relaxed)));
         let (mut seen, mut last) = (0u32, u32::MAX);
         for _ in 0..800 {
             std::thread::sleep(Duration::from_millis(10));
             let b = buttons();
             seen |= b;
             if b != last {
-                println!("  mute {}  PS {}", if b & PAD_MUTE != 0 { "down" } else { "up" }, if b & PAD_PS != 0 { "down" } else { "up" });
+                println!(
+                    "  mute {}  PS {}",
+                    if b & PAD_MUTE != 0 { "down" } else { "up" },
+                    if b & PAD_PS != 0 { "down" } else { "up" }
+                );
                 last = b;
             }
         }
         WANTED.store(false, Ordering::Relaxed);
         reader.join().unwrap();
         let reports = READ.load(Ordering::Relaxed);
-        println!("{reports} reports understood in 8 s; seen pressed: mute {}, PS {}", seen & PAD_MUTE != 0, seen & PAD_PS != 0);
+        println!(
+            "{reports} reports understood in 8 s; seen pressed: mute {}, PS {}",
+            seen & PAD_MUTE != 0,
+            seen & PAD_PS != 0
+        );
         assert!(reports > 100, "the pad sends hundreds of reports a second");
         assert_eq!(buttons(), 0, "nothing held once the pad is no longer read");
     }

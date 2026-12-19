@@ -6,6 +6,14 @@ and methods worked out for it) is by **worldsmithh and the worldsmith contributo
 Licence: GPL-3.0-or-later (see `LICENSE`). Code and facts it takes from other projects keep their own
 credits and licences, named in the code and in the README.
 
+## Vidi Vice header artwork
+
+`assets/vidi-vice-background.png` is the panorama supplied for the Vidi Vice header. The project
+owner confirmed authorization to redistribute it with this Vidi Vice release. The composite
+`assets/vidi-vice-header.png` layers the Vidi Vice wordmark over that panorama. These images are
+separate artwork and are not relicensed under the software's GPL; further use requires permission
+from the applicable rights holder.
+
 ## This local fork
 
 This edition of worldsmith by worldsmithh with local changes (controller input through Larp's
@@ -31,6 +39,28 @@ general focus). It takes from:
   **openrage** (<https://github.com/ragetools/openrage>, MIT) behind it: how enemy map blips are made (a point blip of
   blip_style_heat_vehicle with the blip_npc icon, pinned to the ped with the hash 0x48C76438 the game's scripts pass,
   removed by pointer) and why blip_style_enemy isn't used. Re-implemented in Rust, no code copied.
+- **Kerosene holiday banner artwork** (<https://github.com/ACDevkit/Kerosene/tree/main/data/xmas>, MIT, Copyright (c) 2026 ACDevkit and the Kerosene contributors): the 23 original PNG sprites and the generated RGBA atlas in `assets/holiday/`. The full license text and source-specific notice are preserved in that directory.
+- **Kerosene wardrobe** (<https://github.com/ACDevkit/Kerosene>, MIT; feature work credited there to
+  **nvianin**): the approach of capturing a ped's worn runtime pieces and dressing another ped from those pieces.
+  Re-implemented for same-model player outfit copying with an in-session restore snapshot; no source code copied.
+- **Kerosene Auto Drive** (<https://github.com/ACDevkit/Kerosene>, MIT; Auto Drive credited there to
+  **akarakalp**, pull request #94): vehicle-class-specific waypoint task design and bounded cruise behavior used as
+  a research reference. Re-implemented against locally verified build signatures; no source code copied. Aircraft
+  behavior remains unverified in game.
+- **Kerosene weather catalog** (<https://github.com/ACDevkit/Kerosene>, MIT, Copyright (c) 2026 ACDevkit and the Kerosene contributors): the 1.0.2.1 weather hash names, display labels and group IDs from `src/weather_types.inc`; retained as data in `core/src/weather_catalog.rs`, with the duplicate `sandstorm` entry removed. The upstream MIT notice is preserved in that file.
+- **Kerosene vehicle handling research** (<https://github.com/ACDevkit/Kerosene>, MIT;
+  `research/vehicles/handling-and-performance`): the engine-power multiplier, top-speed percentage and
+  eight indexed tyre repair native calls. Re-implemented on the game's script thread; source execution is
+  not visual/runtime confirmation. Kerosene's Brake Power feature also informed the forward-only velocity
+  adjustment and its driver/road-vehicle/input guards; the Grip/downforce design credited upstream to Gamen0ut (#71), Vehicle Jump credited upstream to Gamen0ut (#72), and No Vehicle Ejection credited upstream to TRYINGTHINGSYO (#161; first proposed by menger288, #107). These behaviors are re-implemented in Rust with no source code copied.
+- **Kerosene vehicle paint** (<https://github.com/ACDevkit/Kerosene>, MIT; vehicle paint work credited to
+  **Marek-Codex** in pull request #23, with native research from [VISE](https://github.com/letilav0/VISE), MIT): the 13 named RGB preset values, four paint
+  slot IDs, per-slot nearest-color selection, and remembering/restoring original paint items. Re-implemented in
+  Rust from the current game's runtime catalogs; no Kerosene source code or extracted game paint table was copied.
+- **Kerosene body-shape research** (<https://github.com/ACDevkit/Kerosene>, MIT; its body-shape feature credits
+  **Modmee**, **KLVS**, **Z-ROX**, and **SixNG**): the distinction between axial arm-length adjustment and fit
+  offsets on runtime garment bones. This repository has investigated, but has not implemented, either method;
+  no source code copied.
 - **Larp** (larpcity/larp, GPL-3.0): the layout of its trainer controller page (ported there from
   Darner / Zettrox's Z-ROX, GPL-3.0).
 - Prone (`core/src/prone.rs`) is this fork's own reading of the game's code (build 1.0.2.1): the stance
@@ -61,6 +91,16 @@ general focus). It takes from:
   re-implemented in `core/src/car.rs` with build-corroborated `GET_ENTITY_FORWARD_VECTOR` and
   `SET_ENTITY_VELOCITY` hashes; and its nearest-RGB-paint matching method, implemented through this
   fork's existing runtime paint catalog and respray path in `core/src/menu.rs` and `core/src/spawn.rs`.
+- **Chiev VI** (<https://github.com/Lechefdev/chiev-vi>, GPL-3.0-or-later, `src/games/gta6/vi_map_fog.h`):
+  the build 1.0.2.1 map-fog manager layout, code signatures and preservation of prior fog/render-gate
+  bytes used by `core/src/mapfog.rs`. Re-implemented in Rust with guarded process-memory reads and
+  writes; no Chiev VI source code was copied.
+- **VISE** (<https://github.com/letilav0/VISE>, MIT) and **Chiev VI / Modmee** (<https://github.com/Lechefdev/chiev-vi>, GPL-3.0-or-later):
+  the build `1.0.2.1` runtime wardrobe catalog layout and safe-enumeration method used by
+  `core/src/outfit.rs`; re-implemented in Rust without copying their source code. Collection-native
+  behavior was reviewed against Chiev VI's CC BY 4.0 NativeDB and local wardrobe research, then
+  excluded from item application because it does not itself apply a look.
+- **VISE** (<https://github.com/letilav0/VISE>, MIT): the build `1.0.2.1` `GET_VEHICLE_CLASS` native hash and 30-entry class range, used with runtime model checks to keep Kerosene-style vehicle handling away from boats, aircraft and trains. No source code or class data table was copied.
 - **Police siren research:** the four shared vehicle-part hashes and the horn-driven siren method are
   credited to Gamen0ut's #70, as documented and ported by **Kerosene contributors**
   (<https://github.com/ACDevkit/Kerosene>, MIT, `src/siren.cpp`). This build has no

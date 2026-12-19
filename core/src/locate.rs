@@ -2,7 +2,9 @@
 
 use crate::build::{BUILDS, Build};
 use crate::mem::read;
-use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_GUARD, PAGE_NOACCESS, VirtualQuery};
+use windows_sys::Win32::System::Memory::{
+    MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_GUARD, PAGE_NOACCESS, VirtualQuery,
+};
 use windows_sys::Win32::System::ProcessStatus::EnumProcessModules;
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
@@ -45,10 +47,21 @@ fn modules() -> Vec<u64> {
     let mut mods = [std::ptr::null_mut(); 2048];
     let mut need = 0u32;
     let proc = unsafe { GetCurrentProcess() };
-    if unsafe { EnumProcessModules(proc, mods.as_mut_ptr(), size_of_val(&mods) as u32, &mut need) } == 0 {
+    if unsafe {
+        EnumProcessModules(
+            proc,
+            mods.as_mut_ptr(),
+            size_of_val(&mods) as u32,
+            &mut need,
+        )
+    } == 0
+    {
         return Vec::new();
     }
-    mods[..(need as usize / size_of::<usize>()).min(mods.len())].iter().map(|&m| m as u64).collect()
+    mods[..(need as usize / size_of::<usize>()).min(mods.len())]
+        .iter()
+        .map(|&m| m as u64)
+        .collect()
 }
 
 fn regions() -> Vec<u64> {
@@ -56,11 +69,21 @@ fn regions() -> Vec<u64> {
     let mut at = 0x1_0000u64;
     while at < 0x7fff_ffff_0000 {
         let mut mbi: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
-        if unsafe { VirtualQuery(at as *const _, &mut mbi, size_of::<MEMORY_BASIC_INFORMATION>()) } == 0 {
+        if unsafe {
+            VirtualQuery(
+                at as *const _,
+                &mut mbi,
+                size_of::<MEMORY_BASIC_INFORMATION>(),
+            )
+        } == 0
+        {
             break;
         }
         let base = mbi.BaseAddress as u64;
-        if mbi.State == MEM_COMMIT && mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD) == 0 && base % 0x1_0000 == 0 {
+        if mbi.State == MEM_COMMIT
+            && mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD) == 0
+            && base % 0x1_0000 == 0
+        {
             out.push(base);
         }
         at = base + (mbi.RegionSize as u64).max(0x1000);
@@ -77,13 +100,25 @@ pub fn find_game() -> Option<Game> {
 
 #[cfg(test)]
 mod tests {
-    use windows_sys::Win32::System::LibraryLoader::{LOAD_LIBRARY_AS_IMAGE_RESOURCE, LoadLibraryExW};
+    use windows_sys::Win32::System::LibraryLoader::{
+        LOAD_LIBRARY_AS_IMAGE_RESOURCE, LoadLibraryExW,
+    };
 
     #[test]
     fn identifies_mapped_game_image() {
-        let Some(exe) = std::env::var_os("WORLDSMITH_GAME_EXE") else { return };
-        let wide: Vec<u16> = std::os::windows::ffi::OsStrExt::encode_wide(exe.as_os_str()).chain([0]).collect();
-        let h = unsafe { LoadLibraryExW(wide.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_AS_IMAGE_RESOURCE) };
+        let Some(exe) = std::env::var_os("WORLDSMITH_GAME_EXE") else {
+            return;
+        };
+        let wide: Vec<u16> = std::os::windows::ffi::OsStrExt::encode_wide(exe.as_os_str())
+            .chain([0])
+            .collect();
+        let h = unsafe {
+            LoadLibraryExW(
+                wide.as_ptr(),
+                std::ptr::null_mut(),
+                LOAD_LIBRARY_AS_IMAGE_RESOURCE,
+            )
+        };
         assert!(!h.is_null(), "could not map the exe");
         let base = h as u64 & !3;
         assert_eq!(super::identify(base).map(|b| b.name), Some("1.0.2.1"));

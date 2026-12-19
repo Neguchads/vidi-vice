@@ -5,7 +5,10 @@
 //! buttons, and while a menu says it is open (with a live heartbeat) it holds D-pad, A, B, LB and RB back from the
 //! game. Sticks are not on that page: they are read from the game's own controls.
 
-use crate::hotkey::{PAD_A, PAD_B, PAD_BACK, PAD_DPAD_DOWN, PAD_DPAD_LEFT, PAD_DPAD_RIGHT, PAD_DPAD_UP, PAD_L3, PAD_LB, PAD_R3, PAD_RB, PAD_START, PAD_X, PAD_Y};
+use crate::hotkey::{
+    PAD_A, PAD_B, PAD_BACK, PAD_DPAD_DOWN, PAD_DPAD_LEFT, PAD_DPAD_RIGHT, PAD_DPAD_UP, PAD_L3,
+    PAD_LB, PAD_R3, PAD_RB, PAD_START, PAD_X, PAD_Y,
+};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 const ADDRESS: u64 = 0x5A52_4F58_0000;
@@ -41,14 +44,27 @@ static FOUND: AtomicU64 = AtomicU64::new(0);
 static NEXT_LOOK: AtomicU64 = AtomicU64::new(0);
 
 fn now_ms() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
 }
 
 fn mapped() -> bool {
-    use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_READWRITE, VirtualQuery};
+    use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_READWRITE, VirtualQuery,
+    };
     let mut m: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
-    let n = unsafe { VirtualQuery(ADDRESS as *const _, &mut m, size_of::<MEMORY_BASIC_INFORMATION>()) };
-    n != 0 && m.State == MEM_COMMIT && m.Protect == PAGE_READWRITE && m.BaseAddress as u64 == ADDRESS
+    let n = unsafe {
+        VirtualQuery(
+            ADDRESS as *const _,
+            &mut m,
+            size_of::<MEMORY_BASIC_INFORMATION>(),
+        )
+    };
+    n != 0
+        && m.State == MEM_COMMIT
+        && m.Protect == PAGE_READWRITE
+        && m.BaseAddress as u64 == ADDRESS
 }
 
 fn page() -> Option<&'static Page> {
@@ -58,17 +74,27 @@ fn page() -> Option<&'static Page> {
             return None;
         }
         NEXT_LOOK.store(now + 1000, Ordering::Relaxed);
-        if !mapped() || unsafe { &*(ADDRESS as *const Page) }.magic.load(Ordering::Acquire) != MAGIC {
+        if !mapped()
+            || unsafe { &*(ADDRESS as *const Page) }
+                .magic
+                .load(Ordering::Acquire)
+                != MAGIC
+        {
             return None;
         }
         FOUND.store(ADDRESS, Ordering::Relaxed);
-        crate::log!("pad: Larp's controller page found (DualSense buttons drive the menu, menu buttons held from the game while it is open)");
+        crate::log!(
+            "pad: Larp's controller page found (DualSense buttons drive the menu, menu buttons held from the game while it is open)"
+        );
     }
     Some(unsafe { &*(ADDRESS as *const Page) })
 }
 
 pub(crate) fn from_larp(bits: u32) -> u32 {
-    LARP_BITS.iter().filter(|(l, _)| bits & l != 0).fold(0, |a, (_, x)| a | x)
+    LARP_BITS
+        .iter()
+        .filter(|(l, _)| bits & l != 0)
+        .fold(0, |a, (_, x)| a | x)
 }
 
 /// Buttons held on the host pads, in XInput bits; 0 without the page.
@@ -97,8 +123,16 @@ const GET_CONTROL_NORMAL: u64 = 0xACD8_4A9C_13C3_6472;
 const DEAD: f32 = 0.15;
 
 fn control(name: &str) -> f32 {
-    let v = crate::scriptthread::native(GET_CONTROL_NORMAL, &[0, u64::from(crate::garage::joaat(name))]).map_or(0.0, |r| f32::from_bits(r[0] as u32));
-    if v.is_finite() && v.abs() >= DEAD { v.clamp(-1.0, 1.0) } else { 0.0 }
+    let v = crate::scriptthread::native(
+        GET_CONTROL_NORMAL,
+        &[0, u64::from(crate::garage::joaat(name))],
+    )
+    .map_or(0.0, |r| f32::from_bits(r[0] as u32));
+    if v.is_finite() && v.abs() >= DEAD {
+        v.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    }
 }
 
 /// Movement for noclip, fly and the free camera: forward, right, up, boost. Keyboard (WASD, Space, Ctrl, Shift)
@@ -117,9 +151,17 @@ fn moved(with_pad: bool) -> (f32, f32, f32, bool) {
         return (0.0, 0.0, 0.0, false);
     }
     let k = |vk: u16| if crate::pressed(vk) { 1.0 } else { 0.0 };
-    let pad = if with_pad { buttons() | crate::hotkey::xinput_buttons() } else { 0 };
+    let pad = if with_pad {
+        buttons() | crate::hotkey::xinput_buttons()
+    } else {
+        0
+    };
     let b = |bit: u32| if pad & bit != 0 { 1.0 } else { 0.0 };
-    let (lr, ud) = if with_pad { (control("INPUT_MOVE_LR"), control("INPUT_MOVE_UD")) } else { (0.0, 0.0) };
+    let (lr, ud) = if with_pad {
+        (control("INPUT_MOVE_LR"), control("INPUT_MOVE_UD"))
+    } else {
+        (0.0, 0.0)
+    };
     let fwd = (k(0x57) - k(0x53) - ud).clamp(-1.0, 1.0);
     let right = (k(0x44) - k(0x41) + lr).clamp(-1.0, 1.0);
     let up = (k(0x20) - k(0x11) + b(PAD_A) - b(PAD_X)).clamp(-1.0, 1.0);
@@ -131,10 +173,20 @@ mod tests {
     #[test]
     fn larp_bits_map_to_xinput_bits() {
         use crate::hotkey::*;
-        assert_eq!(super::from_larp(0x4 | 0x800 | 0x100), PAD_A | PAD_RB | PAD_DPAD_LEFT);
-        assert_eq!(super::from_larp(0x1 | 0x2 | 0x1000 | 0x2000), PAD_START | PAD_BACK | PAD_L3 | PAD_R3);
+        assert_eq!(
+            super::from_larp(0x4 | 0x800 | 0x100),
+            PAD_A | PAD_RB | PAD_DPAD_LEFT
+        );
+        assert_eq!(
+            super::from_larp(0x1 | 0x2 | 0x1000 | 0x2000),
+            PAD_START | PAD_BACK | PAD_L3 | PAD_R3
+        );
         assert_eq!(super::from_larp(0), 0);
         let all = super::LARP_BITS.iter().fold(0, |a, b| a | b.1);
-        assert_eq!(all.count_ones(), 14, "every Larp button maps to its own XInput bit");
+        assert_eq!(
+            all.count_ones(),
+            14,
+            "every Larp button maps to its own XInput bit"
+        );
     }
 }

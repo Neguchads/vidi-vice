@@ -37,15 +37,17 @@ Independent, open-source story-mode mod menu for build `1.0.2.1` written in Rust
 
 | Area | Highlights |
 | --- | --- |
-| **Character & body** | Native Character Editor (55 body controls, 30 face sculpt bones, height scale, compare toggle, 5 presets), lead switch, playable characters (Vicki, Mandy, nearest), outfit controls, chest & butt jiggle physics |
-| **Player & combat** | Prone & firing while prone, emotes, health/armor/move-rate controls, ghost/no-gravity, shockwave, nearby-ped actions and bodyguard orders |
+| **Character & body** | Native Character Editor (55 body controls, 30 face sculpt bones, height scale, 0–10 cm arm-length control, compare toggle, 5 presets), lead switch, outfit controls and same-model nearby outfit copy/restore (live verification pending), runtime clothing/tattoo catalog browser (live verification pending), chest & butt jiggle physics |
+| **Player & combat** | Prone & firing while prone, emotes, health/armor/move-rate controls, ghost/no-gravity, shockwave, nearby-ped actions, and a dedicated ped spawner submenu for normal peds, enemies and bodyguards |
 | **Weapons** | Give all weapons, refill/empty ammo, infinite ammo / reserve ammo, no reload, fire & explosive bullets, weapons anywhere |
-| **Vehicles** | Spawn by class & search, claim & garage management, repair, flip, max upgrades, boost, RGB paint matcher (updates on each channel change), police siren (fit once; use the horn), Dash, Side jump, autopilot (waypoint / police evasion / wander), speedometer, headlight level, no-key and vehicle gravity |
+| **Vehicles** | Spawn by class & search, claim & garage management, repair, flip, max upgrades, boost, RGB paint matcher (updates on each channel change), police siren (fit once; use the horn), Dash, Side jump, organized autodrive (waypoint / police evasion / wander, partner passenger mode, aircraft waypoint tasks, vehicle-estimated maximum speed), speedometer, headlight level, no-key and vehicle gravity |
 | **World & people** | ESP, enemy map blips, map reveal, coordinates and undo teleport, time/weather controls, 1,424 scenario animations, nearby-ped actions, bodyguards and 20 saved-person slots |
 | **Police & story** | Clear wanted, wanted +1, never wanted, suspect stars, skip checkpoint, auto-skip on fail, skip cutscenes |
-| **Menu & languages** | Built-in search with synonyms, input-device selection and controller support (including DualSense extra buttons); English, Brazilian Portuguese, Russian, Turkish and Simplified Chinese |
+| **Menu & languages** | Search with synonyms, persistent Favorites for static menu pages/actions (`Ctrl+F`), input-device selection and controller support (including DualSense extra buttons); English, Brazilian Portuguese, Russian, Turkish and Simplified Chinese. Dynamic catalog favorites remain in progress. |
 
 </details>
+
+**Autodrive:** `Vehicles -> My vehicles -> Autodrive` groups destination, style, speed, driver and start/stop. The last speed choice uses the vehicle's estimated maximum without adding a mod-imposed cap. Partner mode requires the partner ped and puts the player in the front passenger seat. Boats, helicopters and planes get class-specific waypoint tasks. Aggressive mode does not request deliberate oncoming driving and uses lower driver aggression than the old profile. These behaviors still need in-game verification; see [the verification record](docs/VEHICLE_AUTODRIVE_VERIFICATION.md).
 
 ---
 
@@ -54,6 +56,7 @@ Independent, open-source story-mode mod menu for build `1.0.2.1` written in Rust
 Open **Character & body -> Character editor** in the menu (`F8`, or hold `RB` + press `D-pad left` on a controller).
 
 - **Body size (`0.94`–`1.25`):** Flicker-free 4-matrix height scaling with a fixed adult floor (`0.942`).
+- **Arm length (`0`–`10 cm`):** Axial extension across upper-arm, forearm and hand bones, in `0.5 cm` steps. Saved with profiles and cleared by *Reset body sliders*. Runtime deformation and restoration still need in-game verification.
 - **Overall macro sliders:** Adjust all 12 body fat controls or all 14 muscle controls together.
 - **36 granular body sliders (55 named controls):** Organized into 7 regions (*Chest*, *Belly & waist*, *Hips & butt*, *Legs*, *Arms & shoulders*, *Back*, *Neck & head*). Paired controls map positive values to "more" and negative values to "less".
 - **30 face sculpt bone sliders:** Modifies head, jaw, chin, cheeks, eyes, ears, teeth, and neck bones via a byte-checked skeleton pose detour (`vmhook`), with fixed adult head (`<= 0.10`) and eye (`<= 0.12`) caps.
@@ -70,13 +73,13 @@ We mapped every feature of [Lechefdev/chiev-vi](https://github.com/Lechefdev/chi
 
 | Domain | Status in Vidi Vice |
 | --- | --- |
-| Character Editor (body controls, size, face sculpt, presets) | **Ported** in `core/src/character_editor.rs` |
+| Character Editor (body controls, size, arm length, face sculpt, presets) | **Ported in source** in `core/src/character_editor.rs`; live deformation not yet verified |
 | Prone & firing while prone + VISE plugin | **Exclusive** to Vidi Vice (`core/src/prone.rs`, `vise-plugin/`) |
-| Runtime wardrobe/tattoo browser, ped look collection | Planned (requires runtime memory enumeration per Rule 2) |
+| Runtime wardrobe/tattoo browser | Implemented in source via loaded runtime catalog; live-game verification pending |
 | Player emotes/status, world controls, coordinates and teleport undo | **Ported** in `core/src/gaps.rs` |
 | Vehicle autopilot modes/speed, no-key, weather and bodyguard orders | **Ported in part**; remaining differences are in [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) |
 
-> **PR #5 (`e7f0a87`, source fix not installed):** the spawn task check now runs on a game script thread instead of the menu worker, fixing the logged false “no script program” result. The existing `Person` catalog selection feeds both `Spawn person` and `Spawn bodyguards`. The installed core remains the previous build; live spawn validation is pending.
+> **PR #5 (`e7f0a87`):** the spawn task check now runs on a game script thread instead of the menu worker, fixing the logged false “no script program” result. The existing `Person` catalog selection feeds both `Spawn person` and `Spawn bodyguards`. Live spawn validation is pending.
 
 ---
 
@@ -123,7 +126,8 @@ Outputs:
 
 - [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) — Unified architecture, background logger, conflict guard & 7-phase roadmap
 - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — Feature comparison with Chiev VI
-- [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — Feature comparison with Kerosene (MIT)
+- [docs/KEROSENE_PARITY.md](docs/KEROSENE_PARITY.md) — Current Kerosene-first feature inventory and port plan
+- [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — Historical comparison with Kerosene (MIT)
 - [ROADMAP.md](ROADMAP.md) — Completed work and next parity phases
 - [HANDOFF.md](HANDOFF.md) — Technical state, RVAs, verification scope, and next steps
 - [docs/DECISIONS.md](docs/DECISIONS.md) — Architecture decisions and reversal conditions

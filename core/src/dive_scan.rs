@@ -82,11 +82,20 @@ fn look(at: u64, b: &[u8], upto: usize, tables: [u64; 2], wanted: &[u64], found:
         if !wanted.is_empty() && wanted.contains(&q) && found.holders.len() < 200 {
             found.holders.push((at + k as u64, q));
         }
-        let Some(table) = tables.iter().position(|&t| t == q) else { continue };
+        let Some(table) = tables.iter().position(|&t| t == q) else {
+            continue;
+        };
         if k + COMMAND_SIZE > b.len() {
             continue;
         }
-        let c = Command { at: at + k as u64, table, way: u32_at(b, k + WAY), name: u32_at(b, k + NAME), switch: u32_at(b, k + SWITCH), with: u64_at(b, k + WITH) };
+        let c = Command {
+            at: at + k as u64,
+            table,
+            way: u32_at(b, k + WAY),
+            name: u32_at(b, k + NAME),
+            switch: u32_at(b, k + SWITCH),
+            with: u64_at(b, k + WITH),
+        };
         if c.way > 1 {
             found.odd += 1;
             continue;
@@ -109,15 +118,28 @@ fn what(table: usize, way: u32) -> &'static str {
 
 /// Goes through the game's own data once. False where it was stopped before the end.
 fn pass(tables: [u64; 2], wanted: &[u64], found: &mut Found) -> (bool, u64, u32) {
-    use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_PRIVATE, MEMORY_BASIC_INFORMATION, PAGE_READONLY, PAGE_READWRITE, VirtualQuery};
+    use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEM_PRIVATE, MEMORY_BASIC_INFORMATION, PAGE_READONLY, PAGE_READWRITE,
+        VirtualQuery,
+    };
     let (mut at, mut seen, mut regions) = (0x1_0000u64, 0u64, 0u32);
     while at < 0x7fff_0000_0000 && seen < MOST {
         let mut m: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
-        if unsafe { VirtualQuery(at as *const _, &mut m, size_of::<MEMORY_BASIC_INFORMATION>()) } == 0 {
+        if unsafe {
+            VirtualQuery(
+                at as *const _,
+                &mut m,
+                size_of::<MEMORY_BASIC_INFORMATION>(),
+            )
+        } == 0
+        {
             break;
         }
         let (base, size) = (m.BaseAddress as u64, m.RegionSize as u64);
-        if m.State == MEM_COMMIT && m.Type == MEM_PRIVATE && (m.Protect == PAGE_READWRITE || m.Protect == PAGE_READONLY) {
+        if m.State == MEM_COMMIT
+            && m.Type == MEM_PRIVATE
+            && (m.Protect == PAGE_READWRITE || m.Protect == PAGE_READONLY)
+        {
             regions += 1;
             let mut off = 0u64;
             while off < size {
@@ -126,7 +148,9 @@ fn pass(tables: [u64; 2], wanted: &[u64], found: &mut Found) -> (bool, u64, u32)
                 }
                 let part = (size - off).min(CHUNK as u64) as usize;
                 let more = (size - off - part as u64).min(COMMAND_SIZE as u64) as usize;
-                if let Some(b) = read_bytes(base + off, part + more).or_else(|| read_bytes(base + off, part)) {
+                if let Some(b) =
+                    read_bytes(base + off, part + more).or_else(|| read_bytes(base + off, part))
+                {
                     look(base + off, &b, part, tables, wanted, found);
                     seen += part as u64;
                 }
@@ -152,12 +176,16 @@ fn words(at: u64, n: usize, base: u64, image: u64) -> String {
 
 fn run(base: u64) {
     let tables = [base + TABLES[0].0, base + TABLES[1].0];
-    let known = TABLES.iter().all(|t| read::<u64>(base + t.0 + 8) == Some(base + t.1));
+    let known = TABLES
+        .iter()
+        .all(|t| read::<u64>(base + t.0 + 8) == Some(base + t.1));
     if !known {
         crate::note!("dive scan: not done: the game's code is not the code this was written for");
         return;
     }
-    let image = read::<u32>(base + 0x3C).and_then(|pe| read::<u32>(base + u64::from(pe) + 0x50)).map_or(0, u64::from);
+    let image = read::<u32>(base + 0x3C)
+        .and_then(|pe| read::<u32>(base + u64::from(pe) + 0x50))
+        .map_or(0, u64::from);
     let t = Instant::now();
     let mut found = Found::default();
     let (whole, seen, regions) = pass(tables, &[], &mut found);
@@ -168,23 +196,51 @@ fn run(base: u64) {
         "dive scan: {} MB of the game's data read in {} ms ({regions} regions{}); game at {base:#x}; {} commands seen that start, stop or take up a behaviour ({} more with an unknown way)",
         seen >> 20,
         t.elapsed().as_millis(),
-        if seen >= MOST { ", stopped at the limit" } else { "" },
+        if seen >= MOST {
+            ", stopped at the limit"
+        } else {
+            ""
+        },
         found.commands.values().sum::<u32>(),
         found.odd
     );
     let mut by_count: Vec<_> = found.commands.iter().collect();
     by_count.sort_by(|a, b| b.1.cmp(a.1));
     for &(&(table, way, name), n) in by_count.iter().take(60) {
-        crate::note!("dive scan: {n} x {} {}", what(table, way), crate::dive::name(name));
+        crate::note!(
+            "dive scan: {n} x {} {}",
+            what(table, way),
+            crate::dive::name(name)
+        );
     }
     for c in &found.dives {
-        crate::note!("dive scan: a command to {} the combat dive at {:#x} (switch {}, with {:#x}): {}", what(c.table, c.way), c.at, c.switch, c.with, words(c.at, 6, base, image));
+        crate::note!(
+            "dive scan: a command to {} the combat dive at {:#x} (switch {}, with {:#x}): {}",
+            what(c.table, c.way),
+            c.at,
+            c.switch,
+            c.with,
+            words(c.at, 6, base, image)
+        );
     }
     let own: Vec<u64> = found.dives.iter().map(|c| c.at + NAME as u64).collect();
-    let other: Vec<u64> = found.named.iter().copied().filter(|a| !own.contains(a)).collect();
-    crate::note!("dive scan: the dive's name stands in the data {} times, {} of them in those commands", found.named_count, found.named.len() - other.len());
+    let other: Vec<u64> = found
+        .named
+        .iter()
+        .copied()
+        .filter(|a| !own.contains(a))
+        .collect();
+    crate::note!(
+        "dive scan: the dive's name stands in the data {} times, {} of them in those commands",
+        found.named_count,
+        found.named.len() - other.len()
+    );
     for &a in other.iter().take(MOST_LISTED) {
-        crate::note!("dive scan: name at {a:#x}; from {:#x}: {}", (a & !7) - 0x28, words((a & !7) - 0x28, 12, base, image));
+        crate::note!(
+            "dive scan: name at {a:#x}; from {:#x}: {}",
+            (a & !7) - 0x28,
+            words((a & !7) - 0x28, 12, base, image)
+        );
     }
     if found.dives.is_empty() {
         crate::note!("dive scan: no command in the loaded data starts or takes up a combat dive");
@@ -195,9 +251,16 @@ fn run(base: u64) {
     if !pass(tables, &wanted, &mut again).0 {
         return;
     }
-    crate::note!("dive scan: {} places point at those commands", again.holders.len());
+    crate::note!(
+        "dive scan: {} places point at those commands",
+        again.holders.len()
+    );
     for &(at, to) in again.holders.iter().take(MOST_LISTED) {
-        crate::note!("dive scan: {at:#x} points at the command at {to:#x}; from {:#x}: {}", at - 0x40, words(at - 0x40, 14, base, image));
+        crate::note!(
+            "dive scan: {at:#x} points at the command at {to:#x}; from {:#x}: {}",
+            at - 0x40,
+            words(at - 0x40, 14, base, image)
+        );
     }
 }
 
@@ -246,26 +309,53 @@ mod tests {
         assert_eq!(found.commands.get(&(0, 0, 0x2E90_C5D5)), Some(&1));
         assert_eq!(found.commands.get(&(0, 0, COMBAT_DIVE)), Some(&1));
         assert_eq!(found.commands.get(&(1, 0, COMBAT_DIVE)), Some(&1));
-        assert_eq!(found.odd, 1, "a record with a way the code does not know is not counted as a command");
-        assert_eq!(found.dives.iter().map(|c| (c.at, c.table, c.with)).collect::<Vec<_>>(), [(0x5000 + 16 + 0x28, 0, 0x1234), (0x5000 + 16 + 0x50, 1, 0x1234)]);
+        assert_eq!(
+            found.odd, 1,
+            "a record with a way the code does not know is not counted as a command"
+        );
+        assert_eq!(
+            found
+                .dives
+                .iter()
+                .map(|c| (c.at, c.table, c.with))
+                .collect::<Vec<_>>(),
+            [
+                (0x5000 + 16 + 0x28, 0, 0x1234),
+                (0x5000 + 16 + 0x50, 1, 0x1234)
+            ]
+        );
         assert_eq!(found.named_count, 4, "three commands and one bare name");
         assert_eq!(found.named.last(), Some(&(0x5000 + 16 + 4 * 0x28)));
     }
 
     #[test]
-    fn what_begins_before_the_end_of_a_part_is_completed_from_the_bytes_after_it_and_not_counted_twice() {
+    fn what_begins_before_the_end_of_a_part_is_completed_from_the_bytes_after_it_and_not_counted_twice()
+     {
         let tables = [0x7000_0000_1000, 0x7000_0000_2000];
         let mut b = vec![0u8; 8];
         b.extend(command(tables[0], 1, COMBAT_DIVE));
         let mut found = Found::default();
         look(0, &b, 16, tables, &[], &mut found);
-        assert_eq!(found.commands.get(&(0, 1, COMBAT_DIVE)), Some(&1), "it begins at 8, before the end at 16");
-        assert_eq!(found.named_count, 0, "the name itself lies in the next part");
+        assert_eq!(
+            found.commands.get(&(0, 1, COMBAT_DIVE)),
+            Some(&1),
+            "it begins at 8, before the end at 16"
+        );
+        assert_eq!(
+            found.named_count, 0,
+            "the name itself lies in the next part"
+        );
         look(16, &b[16..], b.len() - 16, tables, &[], &mut found);
-        assert_eq!((found.commands.values().sum::<u32>(), found.named_count), (1, 1));
+        assert_eq!(
+            (found.commands.values().sum::<u32>(), found.named_count),
+            (1, 1)
+        );
         let mut cut = Found::default();
         look(0, &b[..24], 16, tables, &[], &mut cut);
-        assert!(cut.commands.is_empty(), "a command whose end cannot be read is left out");
+        assert!(
+            cut.commands.is_empty(),
+            "a command whose end cannot be read is left out"
+        );
     }
 
     #[test]
