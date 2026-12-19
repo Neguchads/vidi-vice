@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased — branch consolidation
+## Unreleased — PR #7 audit, full feature index, and safe installer
 
+- Expanded both GitHub landing pages into a bilingual menu/function reference, corrected stale Favorites and spawn-fix notes, added the PR #7 review status, and linked the conflict audit and action crosswalk.
+- Added `docs/CONFLICT_AUDIT.md`: no concrete static collision found against the current `development` base; documented the submenu/settings coverage gaps and the remaining live-game proof.
+- Replaced the direct-copy `install.cmd` path with a PowerShell installer that selects a launcher, refuses to update a running target launcher, backs up prior DLLs, verifies installed SHA-256 values, and can roll back a failed copy. The release packager now includes `Install.ps1`.
+- Updated installation instructions, the generated release guide, bilingual source credits, and asset-art attribution. No gameplay code or mod UI styling changed in this documentation/installer block.
 - Added an optional VISE 1.1 host for the Spotify Radio adapter. It is loaded only from `mods/worldsmith/spotify-radio`; the release does not contain the adapter or its payload. Live ABI and in-game behavior are not yet verified.
 - Updated both landing pages with the current preview release link and an explicit live-validation status.
 - Added three menu-render screenshots to the English and Brazilian Portuguese landing pages, clearly labeled as non-live previews.

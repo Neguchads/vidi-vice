@@ -19,7 +19,13 @@ From the release ZIP, run `Install.cmd` in the extracted root:
 .\Install.cmd "C:\Games\Vodka"
 ```
 
-Double-click either script without arguments to auto-detect supported launchers and enter a custom folder. The release package contains one `worldsmith.dll` with the core embedded. A source build also produces `worldsmith_core.dll`; the installer copies it when present.
+Close the game and its launcher first. With no argument, the script lists detected Darner, Larp, and VIctory folders so you can choose one or paste the Vodka/custom launcher folder. The installer checks for the selected launcher and game process, preserves existing DLLs under `mods\_backup-vidi-vice-<timestamp>`, then verifies copied files by SHA-256. It does not delete settings or saves. `-WhatIf` previews the operation without writing files:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\install.ps1 "C:\Games\Vodka" -WhatIf
+```
+
+The release package contains one `worldsmith.dll` with the core embedded. A source build also produces `worldsmith_core.dll`; the installer copies it when present. Installing a one-DLL release backs up and removes an older external core so it cannot be mistaken for the current build.
 
 ### Option B — Manual Copy
 
@@ -98,7 +104,7 @@ From the release ZIP, run `Uninstall.cmd` in the extracted root:
 ## Guia Rápido (Português)
 
 ## Instalar
-- **Automático:** rode `tools\install.cmd "C:\Pasta\Do\Vodka"` (ou dê dois cliques e cole a pasta do Vodka).
+- **Automático:** feche o jogo e a launcher e rode `tools\install.cmd "C:\Pasta\Do\Vodka"` (ou dê dois cliques e escolha um launcher detectado ou cole a pasta do Vodka). DLLs existentes ficam preservadas em `mods\_backup-vidi-vice-<data>` e os hashes SHA-256 são conferidos.
 - **Manual:** o release tem só `worldsmith.dll` (core embutido). Build do código-fonte também gera `worldsmith_core.dll` dentro de `mods\worldsmith\`.
 - **Dica para Vodka/Larp:** se o launcher capturar `F8`, abra com `RB + D-pad esquerda` e mude **Open the menu** para `F4` e **Act on a prompt** para `F2` em **Menu -> Keys**.
 

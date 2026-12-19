@@ -7,9 +7,9 @@ this repository: give their folder with --data. Without them only a development 
 (`cargo build --release`), which reads the lists from beside the DLL instead.
 
 usage: python tools/package.py --data <lists folder> [out dir]   (out: default ../dist)
-Writes <out>/worldsmith-<date>-<commit>/ (worldsmith.dll, Install.cmd, Uninstall.cmd, the CNF Larp
-loader, README.txt, NOTICE.md, LICENSE) and <out>/worldsmith-<date>-<commit>.zip: the release asset,
-those files in a folder named worldsmith.
+Writes <out>/worldsmith-<date>-<commit>/ (worldsmith.dll, Install.cmd, Install.ps1, Uninstall.cmd,
+the CNF Larp loader, README.txt, NOTICE.md, LICENSE) and <out>/worldsmith-<date>-<commit>.zip: the
+release asset, those files in a folder named worldsmith.
 """
 import argparse, datetime, os, pathlib, shutil, subprocess, sys, zipfile
 
@@ -52,9 +52,9 @@ WHICH LAUNCHER DO YOU START THE GAME WITH?
   CNF Larp (CNF's build of Larp, started with series-x.cmd)  ->  B
 
 A. Darner, VIctory and its forks, Larp: Install.cmd
-  1. Close the game.
-  2. Double-click Install.cmd. It finds your launcher, creates its mods folder and copies
-     worldsmith.dll in ([OK] for each one).
+  1. Close the game and launcher.
+  2. Double-click Install.cmd. Choose a detected launcher or paste the Vodka/custom folder.
+     It backs up existing mod DLLs, copies worldsmith.dll and verifies SHA-256.
   3. Start the game and press F8 (controller: RB + D-pad left).
   Update: run Install.cmd of the new version. Remove: Uninstall.cmd.
   By hand: copy worldsmith.dll into %LOCALAPPDATA%\darner\mods\, %LOCALAPPDATA%\victory\mods\
@@ -93,6 +93,7 @@ CRLF = '\r\n'
 for src, dst in (('install.cmd', 'Install.cmd'), ('uninstall.cmd', 'Uninstall.cmd'), ('cnf-larp-inject.cmd', 'cnf-larp-inject.cmd'), ('cnf-larp-inject.ps1', 'cnf-larp-inject.ps1')):
     lines = (ws / 'tools' / src).read_text(encoding='utf-8').splitlines()
     (d / dst).write_bytes((CRLF.join(lines) + CRLF).encode('ascii'))
+shutil.copyfile(ws / 'tools' / 'install.ps1', d / 'Install.ps1')
 for f in ('NOTICE.md', 'LICENSE'):
     src = ws.parent / 'worldsmith-public' / f
     if src.is_file():
