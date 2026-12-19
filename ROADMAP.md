@@ -1,5 +1,15 @@
 # Roadmap — Vidi Vice
 
+## Active checkpoint — 2026-12-19 (release publicada; consolidação de branches pendente)
+
+- Release pública `v0.1.0-beta.1`: https://github.com/Neguchads/vidi-vice/releases/tag/v0.1.0-beta.1. PR #6 permanece aberto; sem merge e sem verificação live.
+- Pedido do usuário após a release: sincronizar Git/worktrees/PRs e GitHub, atualizar documentação e página inicial segundo o padrão dos projetos Recomp/Codex-config, e manter exatamente `main`, `development` e `tests`.
+- A cota Codex observada chegou a 99% da janela de 300 minutos. **Pausar implementação aqui.** Nenhuma branch/PR foi removida durante esta retomada.
+- Inventário confirmado: remoto `main` e `development` ambos em `d445d6b`; a branch local/remota existente chama-se `testes`, não `tests`. PR #4 (`feat/pt-br-full-translation` → `development`), PR #5 (`fix/bodyguard-ped-spawn` → PR #4) e PR #6 (`release/v0.1.0-beta.1` → PR #5) estão abertos. GitHub Actions não reportou checks para a branch beta; checks locais do release estão no log de verificação.
+- Branches/worktrees com conteúdo a preservar antes de reduzir refs: `B:\Mods\GTA6\vidi-vice` tem wiring e arquivos exclusivos de Spotify Radio, incluindo payload local ignorado que o handoff pede para não instalar; `B:\Mods\GTA6\vidi-vice-crash-logging` tem aproximadamente 1.073 linhas não commitadas fora do release, incluindo Auto Drive, outfit, editor e traduções. A worktree `feat/reveal-map` tem apenas ROADMAP/HANDOFF diferentes; `core/src/gaps.rs` já coincide com a release. `feat/crash-logging` corresponde a PR #3 merged; `feat/character-editor-and-landing-page` aponta para PR #2 merged, mas sua worktree tem o trabalho Spotify acima.
+- Plano de retomada: inspecionar o diff não commitado das worktrees; preservar/reconciliar o trabalho exclusivo numa única branch `tests`, criar um PR consolidado para `development`, fechar PRs antigos apenas como superseded depois de verificar que todo conteúdo está alcançável, renomear `testes` para `tests`, e apagar branches auxiliares apenas quando não houver trabalho exclusivo. Manter `main` estável; não fazer merge automático sem runtime ao vivo e as verificações exigidas.
+- Depois disso, atualizar README EN/PT-BR e metadados/início da página GitHub com releases, instalação, changelog, estado de verificação e badges no padrão definido pelo usuário. Referência de continuidade detalhada em `HANDOFF.md`.
+
 ## Active checkpoint — 2026-12-19 (menu appearance + Kerosene theme reload)
 
 - Cabeçalho corrigido conforme última referência: `assets/vidi-vice-background.png` é a imagem do usuário sem alterações; logo em camada separada à esquerda, lettering Vidi Vice estilizado, sol central e carro livre à direita. Painel do menu permanece escuro.
