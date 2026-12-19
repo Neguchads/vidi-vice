@@ -2,9 +2,9 @@
 
 ## Current checkpoint — 2026-12-19
 
-- **Review baseline:** branch `tests`, baseline commit `45ce4e5`; `main` and `development` are at `d445d6b`. PR [#7](https://github.com/Neguchads/vidi-vice/pull/7) is open. The last GitHub query showed no CI runs/checks; recheck before any merge decision.
+- **Review baseline:** branch `tests`, source/PR baseline `45ce4e5`; project-system commit `5b32326` is local and not pushed. `main` and `development` are at `d445d6b`. PR [#7](https://github.com/Neguchads/vidi-vice/pull/7) remains open. The last GitHub query showed no CI runs/checks; recheck before any merge decision.
 - **Proof status:** the source/build and unit coverage are documented in the specs. The menu and gameplay features are not yet certified in the live target build. Map reveal/restore is the first high-risk runtime criterion: an earlier grid implementation failed in the user's test, and the guarded replacement still needs the full on/off/transition scenario.
-- **Project system:** seven domain specs, four project-local skills, documentation index, project operating guide, branch/PR rules and CI structure validator are now present locally. The validator passes; changes remain uncommitted in this worktree.
+- **Project system:** seven domain specs, four project-local skills, documentation index, project operating guide, branch/PR rules and CI structure validator are committed locally. The validator passes; the commit is one ahead of `origin/tests` and has not been pushed.
 - **Parallel work:** three detached, dirty worktree snapshots were found at `bf8818d` and `42d2d3e`, behind the current review branch. Some edits may duplicate already integrated work. Preserve them; the local verification record inventories paths and diff counts. Do not reset, clean, or merge them wholesale.
 
 ## Priority order
