@@ -150,6 +150,9 @@ Outputs:
 
 ## Documentation
 
+- [docs/INDEX.md](docs/INDEX.md) — Documentation map and evidence boundaries
+- [specs/INDEX.md](specs/INDEX.md) — Feature specifications, acceptance criteria, and proof status
+- [docs/PROJECT_SYSTEM.md](docs/PROJECT_SYSTEM.md) — Development, worktree, verification, and handoff workflow
 - [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) — Unified architecture, background logger, conflict guard & 7-phase roadmap
 - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — Feature comparison with Chiev VI
 - [docs/KEROSENE_PARITY.md](docs/KEROSENE_PARITY.md) — Current Kerosene-first feature inventory and port plan

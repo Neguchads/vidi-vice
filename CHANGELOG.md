@@ -2,6 +2,9 @@
 
 ## Unreleased — PR #7 audit, full feature index, and safe installer
 
+- Establish a project operating guide, documentation index, six domain specs with stable acceptance IDs, and four Vidi Vice-specific Codex skills; add a lightweight validator to CI.
+- Reconcile roadmap/handoff status rules and document the safe process for reviewing detached/dirty worktrees before integration.
+
 - Expanded both GitHub landing pages into a bilingual menu/function reference, corrected stale Favorites and spawn-fix notes, added the PR #7 review status, and linked the conflict audit and action crosswalk.
 - Added `docs/CONFLICT_AUDIT.md`: no concrete static collision found against the current `development` base; documented the submenu/settings coverage gaps and the remaining live-game proof.
 - Replaced the direct-copy `install.cmd` path with a PowerShell installer that selects a launcher, refuses to update a running target launcher, backs up prior DLLs, verifies installed SHA-256 values, and can roll back a failed copy. The release packager now includes `Install.ps1`.

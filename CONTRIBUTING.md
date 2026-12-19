@@ -4,6 +4,8 @@ This edition: a pull request merged here ships with this modified edition only. 
 
 AI coding agents: read [`AGENTS.md`](AGENTS.md) first.
 
+For feature work, follow the spec-first workflow in [`docs/PROJECT_SYSTEM.md`](docs/PROJECT_SYSTEM.md) and choose the matching project skill under [`.agents/skills/`](.agents/skills/). Every behavior change should update a stable acceptance criterion in [`specs/INDEX.md`](specs/INDEX.md) and keep automated proof separate from live-game proof. Run `pwsh -NoProfile -File tools/validate-project-system.ps1` after editing specs or project skills.
+
 ## Translating the menu
 
 The menu's text can be shown in any language, and the translations come from players. Each

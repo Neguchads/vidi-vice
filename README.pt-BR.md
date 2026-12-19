@@ -143,6 +143,9 @@ cargo build --release --locked
 
 ## Documentação
 
+- [docs/INDEX.md](docs/INDEX.md) — Índice de documentos e limites das evidências
+- [specs/INDEX.md](specs/INDEX.md) — Especificações, critérios de aceite e status das provas
+- [docs/PROJECT_SYSTEM.md](docs/PROJECT_SYSTEM.md) — Fluxo de desenvolvimento, worktrees, verificação e handoff
 - [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) — Arquitetura unificada, log em background, guarda de conflitos e roadmap em 7 fases
 - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — Comparativo completo com o Chiev VI
 - [docs/KEROSENE_PARITY.md](docs/KEROSENE_PARITY.md) — Inventário atual do Kerosene e plano de portabilidade

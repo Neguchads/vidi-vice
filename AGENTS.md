@@ -63,3 +63,13 @@ whether you copy code or only take the method.
 
 `cargo test --release --locked` and `cargo build --release --locked` must pass (Windows, the
 toolchain in the repository). Credit people whose idea or work you build on.
+
+## 7. Specs, verification, and project skills
+
+- Start feature work from [`specs/INDEX.md`](specs/INDEX.md) and [`docs/PROJECT_SYSTEM.md`](docs/PROJECT_SYSTEM.md). Give behavior changes an ID, explicit Given/When/Then acceptance criteria, source owners, and separate automated from in-game proof.
+- After editing specs, project skills, or the documentation index, run `pwsh -NoProfile -File tools/validate-project-system.ps1`.
+- Use the project skills in [`.agents/skills/`](.agents/skills/) when their task applies: feature implementation, upstream parity audit, runtime proof, or PR/release preparation. These skills supplement this file and cannot override it.
+- Use [`docs/BRANCH_AND_PR.md`](docs/BRANCH_AND_PR.md) for branch/worktree roles and PR/merge gates. Never push or merge a change unless the active task authorizes that external action.
+- `ROADMAP.md` is the current project plan; `HANDOFF.md` is only the next-resume checkpoint; `logs/verification/` is local evidence, not a source of requirements. Keep older snapshots labeled historical and never treat their test counts or branch states as current.
+- Before touching another worktree, record its branch/HEAD and dirty state. Never reset, clean, move or merge detached/uncommitted work as part of a documentation/spec task. Reconcile it into `tests` only after a per-file diff review against current `origin/tests`.
+- A feature is not complete because its source compiles or its upstream row is mapped. Use the status definitions in `specs/INDEX.md` and attach runtime evidence when behavior depends on the game.
