@@ -152,9 +152,9 @@ extern "system" fn on_tick() {
                 crate::padmenu::frame();
                 crate::character::tick();
                 crate::spotify_radio::tick();
+                crate::people::tick();
             }
             run_affine();
-            crate::people::tick();
         });
         BUSY.store(false, Ordering::SeqCst);
     }

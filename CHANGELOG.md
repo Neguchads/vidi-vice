@@ -5,6 +5,7 @@
 - Added an optional VISE 1.1 host for the Spotify Radio adapter. It is loaded only from `mods/worldsmith/spotify-radio`; the release does not contain the adapter or its payload. Live ABI and in-game behavior are not yet verified.
 - Updated both landing pages with the current preview release link and an explicit live-validation status.
 - Consolidated pending work into the `tests` branch; details and verification remain in `ROADMAP.md` and `HANDOFF.md` until the replacement PR is reviewed.
+- Kept bodyguard/escort native ticks inside the elected game script-thread guard after review identified dispatch outside that gate.
 
 ## v0.1.0-beta.1 — 2026-12-19
 
