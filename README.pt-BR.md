@@ -14,6 +14,10 @@
 
 Mod menu open-source para modo história na build `1.0.2.1`, escrito em Rust 2024. Baseado no **worldsmith by worldsmithh** e na edição **prone &amp; firing while prone** de Zyder, agora expandido com um **Editor de Personagem** nativo portado do **Chiev VI** e do **Modmee Character Editor**.
 
+<p align="center"><a href="https://github.com/Neguchads/vidi-vice/releases/tag/v0.1.0-beta.1"><strong>Baixar a versão preview: v0.1.0-beta.1</strong></a></p>
+
+> **Estado preview:** o pacote e as verificações locais de build foram conferidos; ainda falta validar as funções dentro do jogo. Leia as [notas do release](release/v0.1.0-beta.1/RELEASE-NOTES.md) antes de instalar.
+
 [Recursos](#recursos) · [Editor de Personagem](#editor-de-personagem) · [Mapa de Paridade Chiev VI](#mapa-de-paridade-chiev-vi) · [Instalação](#instala%C3%A7%C3%A3o) · [Como compilar](#como-compilar) · [Documentação](#documenta%C3%A7%C3%A3o) · [Créditos e licença](#cr%C3%A9ditos-e-licen%C3%A7a)
 
 > [!IMPORTANT]
@@ -61,7 +65,7 @@ Acesse **Character & body -> Character editor** no menu (`F8`, ou segure `RB` e 
 
 Mapeamos todas as funções de [Lechefdev/chiev-vi](https://github.com/Lechefdev/chiev-vi) frente ao Vidi Vice em [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md).
 
-> **PR #5 (`e7f0a87`, correção ainda não instalada):** a checagem da tarefa de spawn agora roda na thread de script, não na thread de trabalho do menu; isso corrige o falso “no script program” registrado no log. O seletor `Person` define o modelo usado em `Spawn person` e `Spawn bodyguards`. O core instalado continua na versão anterior; falta validar os spawns ao vivo.
+> O fluxo de spawn usa a thread de script para checar disponibilidade de tarefa, evitando o falso “no script program” da implementação anterior. O seletor `Person` define o modelo de `Spawn person` e `Spawn bodyguards`; a validação ao vivo ainda está pendente.
 
 ---
 
@@ -106,6 +110,7 @@ cargo build --release --locked
 - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — Comparativo completo com o Chiev VI
 - [docs/KEROSENE_PARITY.md](docs/KEROSENE_PARITY.md) — Inventário atual do Kerosene e plano de portabilidade
 - [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — Comparativo histórico com o Kerosene (MIT)
+- [docs/SPOTIFY_RADIO.md](docs/SPOTIFY_RADIO.md) — Estado e limites da integração opcional com Spotify Radio
 - [ROADMAP.md](ROADMAP.md) — Concluído, em andamento e planejado
 - [HANDOFF.md](HANDOFF.md) — Estado técnico, RVAs, escopo de verificação e próximos passos
 - [docs/DECISIONS.md](docs/DECISIONS.md) — Decisões técnicas e critérios de reversão

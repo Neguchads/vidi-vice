@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — branch consolidation
+
+- Added an optional VISE 1.1 host for the Spotify Radio adapter. It is loaded only from `mods/worldsmith/spotify-radio`; the release does not contain the adapter or its payload. Live ABI and in-game behavior are not yet verified.
+- Updated both landing pages with the current preview release link and an explicit live-validation status.
+- Consolidated pending work into the `tests` branch; details and verification remain in `ROADMAP.md` and `HANDOFF.md` until the replacement PR is reviewed.
+
 ## v0.1.0-beta.1 — 2026-12-19
 
 - Set the header background to the exact 718×162 panorama supplied by the user and layered the Vidi Vice / Mod Menu wordmark at the left, leaving the centered sun and right-side car visible. Kept the panel dark and made its opacity adjustable.

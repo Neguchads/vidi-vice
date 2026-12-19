@@ -96,6 +96,7 @@ mod shot;
 #[cfg(feature = "experiments")]
 mod smoke;
 mod spawn;
+mod spotify_radio;
 mod stuckkey;
 mod superjump;
 mod swap;
@@ -207,6 +208,7 @@ pub extern "C" fn ws_stop() {
         jiggle::remove();
         car::shutdown();
         character_editor::shutdown();
+        spotify_radio::stop();
         vmhook::remove();
     }));
     if let Err(payload) = result {
@@ -263,6 +265,9 @@ fn run() {
     character_editor::load();
     prone::start();
     props::load();
+    if !STOP.load(Ordering::Acquire) {
+        spotify_radio::start();
+    }
 
     let mut prev: Option<Vec<u8>> = None;
     let (mut f5, mut f11, mut f12) = (false, false, false);

@@ -14,6 +14,10 @@
 
 Independent, open-source story-mode mod menu for build `1.0.2.1` written in Rust 2024. Built on **worldsmith by worldsmithh** and Zyder's **prone &amp; firing while prone** edition, now expanded with a native **Character Editor** ported from **Chiev VI** and **Modmee Character Editor**.
 
+<p align="center"><a href="https://github.com/Neguchads/vidi-vice/releases/tag/v0.1.0-beta.1"><strong>Download preview release: v0.1.0-beta.1</strong></a></p>
+
+> **Preview status:** the release package and local build checks are verified; feature behavior in the game is still awaiting live validation. Read the [release notes](release/v0.1.0-beta.1/RELEASE-NOTES.md) before installing.
+
 [Features](#features) · [Character Editor](#character-editor) · [Chiev VI Parity Map](#chiev-vi-parity-map) · [Install](#install) · [How to build](#how-to-build) · [Documentation](#documentation) · [Credits and license](#credits-and-license)
 
 > [!IMPORTANT]
@@ -128,6 +132,7 @@ Outputs:
 - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — Feature comparison with Chiev VI
 - [docs/KEROSENE_PARITY.md](docs/KEROSENE_PARITY.md) — Current Kerosene-first feature inventory and port plan
 - [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — Historical comparison with Kerosene (MIT)
+- [docs/SPOTIFY_RADIO.md](docs/SPOTIFY_RADIO.md) — Optional VISE host integration status and limits
 - [ROADMAP.md](ROADMAP.md) — Completed work and next parity phases
 - [HANDOFF.md](HANDOFF.md) — Technical state, RVAs, verification scope, and next steps
 - [docs/DECISIONS.md](docs/DECISIONS.md) — Architecture decisions and reversal conditions

@@ -106,6 +106,10 @@ general focus). It takes from:
   (<https://github.com/ACDevkit/Kerosene>, MIT, `src/siren.cpp`). This build has no
   `SET_VEHICLE_SIREN` native; `core/src/car.rs` fits those parts through the existing runtime item
   catalog instead.
+- **VISE SDK** (<https://github.com/letilav0/VISE>, MIT): the VISE 1.1 ABI declarations implemented in
+  `core/src/spotify_radio.rs`. The optional Spotify Radio adapter is a separate third-party binary; it
+  is not included in this repository's source release or package. Its own `CREDITS.md`, `LICENSE`, and
+  `VISE-LICENSE.txt` must accompany any locally staged copy.
 
 ## Additional term (GPL-3.0 section 7(b): preservation of author attributions)
 

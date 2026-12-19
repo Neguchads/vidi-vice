@@ -151,6 +151,7 @@ extern "system" fn on_tick() {
                 crate::guard("scene test", crate::scene::frame);
                 crate::padmenu::frame();
                 crate::character::tick();
+                crate::spotify_radio::tick();
             }
             run_affine();
             crate::people::tick();
