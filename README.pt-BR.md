@@ -48,6 +48,16 @@ Mod menu open-source para modo história na build `1.0.2.1`, escrito em Rust 202
 
 ---
 
+## Capturas do menu
+
+<p align="center">
+  <a href="docs/assets/readme/screenshots/player-menu.png"><img src="docs/assets/readme/screenshots/player-menu.png" width="32%" alt="Menu do jogador com cabeçalho neon e painel escuro"></a>
+  <a href="docs/assets/readme/screenshots/appearance-settings.png"><img src="docs/assets/readme/screenshots/appearance-settings.png" width="32%" alt="Configurações de tema, transparência do painel e fonte"></a>
+  <a href="docs/assets/readme/screenshots/vehicle-menu.png"><img src="docs/assets/readme/screenshots/vehicle-menu.png" width="32%" alt="Submenus de veículos do Vidi Vice"></a>
+</p>
+
+<p align="center"><sub>Prévias renderizadas pelo harness de captura da interface; não são capturas de gameplay ao vivo. A aparência dentro do jogo ainda aguarda validação.</sub></p>
+
 ## Editor de Personagem
 
 Acesse **Character & body -> Character editor** no menu (`F8`, ou segure `RB` e aperte `D-pad esquerda` no controle).

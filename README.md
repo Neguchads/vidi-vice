@@ -51,6 +51,16 @@ Independent, open-source story-mode mod menu for build `1.0.2.1` written in Rust
 
 </details>
 
+## Menu screenshots
+
+<p align="center">
+  <a href="docs/assets/readme/screenshots/player-menu.png"><img src="docs/assets/readme/screenshots/player-menu.png" width="32%" alt="Vidi Vice player menu with the neon panorama header and dark panel"></a>
+  <a href="docs/assets/readme/screenshots/appearance-settings.png"><img src="docs/assets/readme/screenshots/appearance-settings.png" width="32%" alt="Appearance settings for theme, panel opacity and menu font"></a>
+  <a href="docs/assets/readme/screenshots/vehicle-menu.png"><img src="docs/assets/readme/screenshots/vehicle-menu.png" width="32%" alt="Vidi Vice vehicle menu sections"></a>
+</p>
+
+<p align="center"><sub>Rendered menu previews from the project UI capture harness, not screenshots of live gameplay. In-game appearance is still awaiting validation.</sub></p>
+
 **Autodrive:** `Vehicles -> My vehicles -> Autodrive` groups destination, style, speed, driver and start/stop. The last speed choice uses the vehicle's estimated maximum without adding a mod-imposed cap. Partner mode requires the partner ped and puts the player in the front passenger seat. Boats, helicopters and planes get class-specific waypoint tasks. Aggressive mode does not request deliberate oncoming driving and uses lower driver aggression than the old profile. These behaviors still need in-game verification; see [the verification record](docs/VEHICLE_AUTODRIVE_VERIFICATION.md).
 
 ---
