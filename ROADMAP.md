@@ -3,7 +3,7 @@
 ## Active checkpoint — 2026-12-19 (consolidação publicada para revisão)
 
 - Release `v0.1.0-beta.1` continua publicada e inalterada: https://github.com/Neguchads/vidi-vice/releases/tag/v0.1.0-beta.1.
-- Exatamente três branches locais e remotas: `main`/`development` em `d445d6b`; `tests` em `67b0224`. PR consolidado #7 (`tests` → `development`) aberto; PRs #4/#5/#6 fechados como superseded e seus commits estão na ancestralidade de `tests`.
+- Exatamente três branches locais e remotas: `main`/`development` em `d445d6b`; `tests` está sincronizada com `origin/tests` e contém o fix funcional `67b0224` seguido deste checkpoint documental. PR consolidado #7 (`tests` → `development`) aberto; PRs #4/#5/#6 fechados como superseded e seus commits estão na ancestralidade de `tests`.
 - A ponte opcional Spotify/VISE foi integrada em `core/src/spotify_radio.rs`; inclui testes de string/capability, preparação local com validação SHA e documentação/créditos. O payload externo não está no release e não foi instalado.
 - README EN/PT-BR agora apontam diretamente para o beta e declaram que gameplay segue sem verificação live. About GitHub recebeu descrição, homepage do beta e tópicos GTA VI/mod-menu/story-mode/Rust/character-editor.
 - Worktrees antigas foram destacadas, não removidas, mantendo conteúdo sujo: Spotify (`B:\Mods\GTA6\vidi-vice`), alterações Bodyguard/outfit/editor/traduções (`B:\Mods\GTA6\vidi-vice-crash-logging`) e Reveal Map (`C:\Users\Desktop\.codex\worktrees\gta6-reveal-map\vidi-vice`). Patches locais adicionais em `target/branch-consolidation/`. Código inspecionado desses diffs está presente em `tests`; documentação antiga segue preservada nos worktrees/patches.
