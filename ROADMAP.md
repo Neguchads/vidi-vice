@@ -2,7 +2,7 @@
 
 ## Current checkpoint — 2026-12-20
 
-- **Branch sync:** `tests` is pushed at `06d7f5e`; `main` and `development` are both `d445d6b`. The only permanent remote branches are `main`, `development`, and `tests`. PR [#7](https://github.com/Neguchads/vidi-vice/pull/7) is open from `tests` to `development` at `06d7f5e`.
+- **Branch sync:** `tests` is pushed at `b6e2a3b`; `main` and `development` are both `d445d6b`. The only permanent remote branches are `main`, `development`, and `tests`. PR [#7](https://github.com/Neguchads/vidi-vice/pull/7) is open from `tests` to `development` at `b6e2a3b`.
 - **Review:** independent static review of PR #7 at `06d7f5e` found no actionable issues. It explicitly does not substitute for live runtime evidence; no CI run/status exists for this head.
 - **Release gate:** not ready to merge or publish. The live target could not be confirmed: the selected Vodka process/window showed Diablo III rather than GTA VI, so no game interaction was performed. The package script requires 11 external data-list files; only 3 were located in the checked project locations, leaving 8 missing.
 - **Proof status:** the source/build and unit coverage are documented in the specs. The menu and gameplay features are not yet certified in the live target build. Map reveal/restore is the first high-risk runtime criterion: an earlier grid implementation failed in the user's test, and the guarded replacement still needs the full on/off/transition scenario.
