@@ -13,8 +13,7 @@
 
 1. Start the next feature slice: expand and adjust bodyguards. Audit spawn/model/count, squad switching, follow/escort, vehicle use, combat orders, dismissal and entity cleanup; write scenarios in `specs/SPEC-003-character-people.md` before implementation.
 2. Locate and review the eight missing external package lists and investigate why Actions did not start on the active push/PR workflow. Keep release packaging pending until those are resolved.
-3. Sync the `tests` tree with `development` while preserving its commits, then verify both local refs and GitHub refs.
-4. Reconcile detached worktrees one at a time. Do not overwrite or clean them.
+3. Reconcile detached worktrees one at a time. Do not overwrite or clean them.
 
 ## Evidence
 
