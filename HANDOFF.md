@@ -2,8 +2,8 @@
 
 ## Current state — 2026-12-20
 
-- **Repository:** branch `tests` is clean at `b6e2a3b`, synced with `origin/tests`; `main` and `development` are both `d445d6b`. The remote has exactly three permanent refs: `main`, `development`, `tests`.
-- **PR #7:** open, `tests` → `development`, head `b6e2a3b`. The PR description includes project-system changes and verification. There are no CI runs/statuses for the current head. Independent static review of the code head `06d7f5e` found no actionable issue; the intervening commit only updates continuity docs. The review did not cover gameplay.
+- **Repository:** branch `tests` is clean and synced with `origin/tests`; `main` and `development` are both `d445d6b`. The remote has exactly three permanent refs: `main`, `development`, `tests`.
+- **PR #7:** open, `tests` → `development`, at the current `tests` head. The PR description includes project-system changes and verification. There are no CI runs/statuses for the current head. Independent static review of code head `06d7f5e` found no actionable issue; subsequent commits update continuity docs only. The review did not cover gameplay.
 - **Current blocker:** no verified in-game pass for menu traversal, map reveal/restore, or other gameplay effects. The previous grid reveal attempt failed; the newer guarded map-fog path is unverified.
 - **Runtime attempt:** starting the Vodka launcher produced a window/process association that displayed Diablo III. No in-game input was sent. Treat runtime verification as blocked until the actual GTA VI target window is identified unambiguously.
 - **Release blocker:** `tools/package.py` requires 11 game-derived list files outside Git. Search found only `vehicles.txt`, `vehicle-names.txt`, and `ped-models.tsv` in the checked roots; eight remain missing. Do not include game-derived data in the repository or release without separate license review.
