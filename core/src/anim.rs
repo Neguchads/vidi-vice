@@ -34,17 +34,25 @@ pub fn parse(text: &str) -> Vec<Anim> {
             continue;
         }
         let mut it = l.split('\t');
-        let (Some(h), Some(g), Some(n)) = (it.next(), it.next(), it.next()) else { continue };
+        let (Some(h), Some(g), Some(n)) = (it.next(), it.next(), it.next()) else {
+            continue;
+        };
         let h = h.trim().trim_start_matches("0x");
         if h.len() != 8 || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
             continue;
         }
-        let Ok(hash) = u64::from_str_radix(h, 16) else { continue };
+        let Ok(hash) = u64::from_str_radix(h, 16) else {
+            continue;
+        };
         let (g, n) = (g.trim(), n.trim());
         if g.is_empty() || n.is_empty() {
             continue;
         }
-        v.push(Anim { group: g.to_string(), hash, name: n.to_string() });
+        v.push(Anim {
+            group: g.to_string(),
+            hash,
+            name: n.to_string(),
+        });
     }
     v.sort_by(|a, b| (&a.group, &a.name).cmp(&(&b.group, &b.name)));
     v.dedup_by(|a, b| a.hash == b.hash);
@@ -62,7 +70,9 @@ pub fn entries() -> Vec<Anim> {
 }
 
 fn targets(g: &Game) -> Vec<u64> {
-    let Ok(me) = crate::game::player_ped(g) else { return Vec::new() };
+    let Ok(me) = crate::game::player_ped(g) else {
+        return Vec::new();
+    };
     if TARGET.load(Ordering::Relaxed) == 0 {
         return vec![me];
     }
@@ -73,7 +83,9 @@ fn targets(g: &Game) -> Vec<u64> {
         near.into_iter()
             .filter(|&e| {
                 let h = crate::scriptthread::handle_of(base, e);
-                h[0] != 0 && crate::scriptthread::native(IS_PED_HUMAN, &h).is_some_and(|r| r[0] & 0xff != 0)
+                h[0] != 0
+                    && crate::scriptthread::native(IS_PED_HUMAN, &h)
+                        .is_some_and(|r| r[0] & 0xff != 0)
             })
             .collect::<Vec<u64>>()
     })
@@ -133,11 +145,18 @@ pub fn cycle_target() -> String {
 }
 
 pub fn target_label() -> String {
-    if TARGET.load(Ordering::Relaxed) == 0 { tr("You").into() } else { tr("Nearest person").into() }
+    if TARGET.load(Ordering::Relaxed) == 0 {
+        tr("You").into()
+    } else {
+        tr("Nearest person").into()
+    }
 }
 
 pub fn last_label() -> String {
-    LAST.lock().unwrap().as_ref().map_or_else(|| tr("none").into(), |(_, n)| n.clone())
+    LAST.lock()
+        .unwrap()
+        .as_ref()
+        .map_or_else(|| tr("none").into(), |(_, n)| n.clone())
 }
 
 #[cfg(test)]
@@ -146,9 +165,14 @@ mod tests {
 
     #[test]
     fn parses_rows_sorts_by_group_and_drops_duplicates() {
-        let v = parse("# comment\n663e823f\tStand\tApply Sun Lotion\n03f4c5c7\tDance\tClub Dance #1\n663e823f\tStand\tApply Sun Lotion again\nbad\tStand\tx\n");
+        let v = parse(
+            "# comment\n663e823f\tStand\tApply Sun Lotion\n03f4c5c7\tDance\tClub Dance #1\n663e823f\tStand\tApply Sun Lotion again\nbad\tStand\tx\n",
+        );
         assert_eq!(v.len(), 2);
-        assert_eq!((v[0].group.as_str(), v[0].name.as_str(), v[0].hash), ("Dance", "Club Dance #1", 0x03f4_c5c7));
+        assert_eq!(
+            (v[0].group.as_str(), v[0].name.as_str(), v[0].hash),
+            ("Dance", "Club Dance #1", 0x03f4_c5c7)
+        );
         assert_eq!((v[1].group.as_str(), v[1].hash), ("Stand", 0x663e_823f));
     }
 

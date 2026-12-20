@@ -15,6 +15,8 @@ Output (into --out, default: the folder this script is run from)
   vehicles.txt      `<key:016x> <model> 0x0`, one line per vehicle model.
                     Size 0 means "ask the game at run time".
   ped-models.tsv    `<key:016x>\t<model>\t<model>`, one line per ped model.
+  vehicle-names.txt `<model>`, one per line: the plain names garage.rs matches
+                    against the vehicle's 32-bit model hash (joaat).
 
 Keys are the low 64 bits of MurmurHash3 x64 128 (seed 0) of the lower-case
 model name, the same rule the game's own key tables follow. Rows whose key
@@ -159,6 +161,7 @@ def build(kerosene_dir, chiev_dir, out_dir):
 
     vrows = dump(vehicles, lambda m, k: f"{k:016x} {m} 0x0")
     prows = dump(peds, lambda m, k: f"{k:016x}\t{m}\t{m}")
+    vnames = [row.split(" ", 1)[1].split(" ", 1)[0] for row in vrows]
 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "vehicles.txt").write_text(
@@ -166,7 +169,10 @@ def build(kerosene_dir, chiev_dir, out_dir):
         encoding="utf-8",
     )
     (out_dir / "ped-models.tsv").write_text("\n".join(prows) + "\n", encoding="utf-8")
-    return f"{len(vrows)} vehicles, {len(prows)} ped models -> {out_dir}"
+    # garage.rs matches the vehicle's 32-bit model hash with joaat(model name),
+    # so the plain name list is what "Make this vehicle mine" needs.
+    (out_dir / "vehicle-names.txt").write_text("\n".join(vnames) + "\n", encoding="utf-8")
+    return f"{len(vrows)} vehicles, {len(prows)} ped models, {len(vnames)} vehicle names -> {out_dir}"
 
 
 def main():

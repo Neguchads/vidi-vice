@@ -1,55 +1,25 @@
 # Handoff — Vidi Vice
 
-## Current State
+## Current state — 2026-12-20
 
-- **Branch:** `feat/crash-logging` in a separate worktree based on `feat/character-editor-and-landing-page` (PR #2 remains open; this branch is stacked on it).
-- **Menu stability (2026-12-12):** `menu::start_job` runs one action at a time on its own thread and `tick` only polls `Menu::status`; `scriptspawn::run_task`/`run_tasks` pre-check `want()`, abort after 4 unanswered 750 ms polls or 12 s, and stop on a cancellation epoch; `menu::reset` (Ctrl+Shift+F8, or holding B while the pad drives the menu) closes the menu, clears queued keys/search, cancels the task and calls `padmenu::unlock` to give the controller back.
-- **Spawn lists:** `tools/make_spawn_data.py` writes `vehicles.txt` and `ped-models.tsv` into the data folder from public name lists (Kerosene MIT, chiev-vi nativedb), key = low 64 bits of MurmurHash3 x64 128 (seed 0) of the lower-case name, accepted only when chiev's `mm3_lo64` agrees. Installed in `%LOCALAPPDATA%\worldsmith` and `B:\Jogos\GTA6 Vodka\data\worldsmith`; `menu::load` accepts names with spaces and size `0` (size read from `spawn::model_size` at run time).
-- **Implemented:** `core/src/character_editor.rs` (v1) integrated into `core/src/lib.rs` and `core/src/menu.rs` (`Character & body -> Character editor`, action IDs `300..=414`, sections `27..=36`), Aggressive Autodrive & Police Evasion in `core/src/car.rs` (`My vehicles`, action IDs `420..=423`: Solo / Ghost / Partner driver, `Evade police` / `To waypoint` / `Wander`, `Aggressive (cut traffic)` style, anti-stuck watchdog), 4-language translations (`en`, `ru`, `tr`, `zh-CN`), Neguchads landing page (`README.md`, `README.pt-BR.md`, 11 SVGs), and `NOTICE.md` (§7(b)).
-- **Background logging/crash reports:** `core/src/bg_log.rs` routes core events through a bounded `try_send` queue to `vidi-vice.log` and caught Rust panics to both `vidi-vice.log` and `vidi-vice-crash.log`; 2 MiB rotation, redaction, urgent flush, and bounded shutdown drain.
-- **Phase 0 — Reliability & Telemetry (complete):** `core/src/conflict_guard.rs` (build `1.0.2.1` RVA registry, static overlap/hotkey/ID/Rule 2/Rule 3 tests, runtime foreign-hook preflight & quarantine), 3-in-30s fault circuit breaker in `crate::guard`, and `core/src/selftest.rs` (opt-in `selftest.run` with read-only prologue/entity checks).
-- **Install & removal:** [docs/INSTALL.md](docs/INSTALL.md) plus `tools/install.cmd` and `tools/uninstall.cmd` (Vodka, Larp, Darner, VIctory or a folder given as argument). Installer supports release ZIP (one DLL with embedded core) and source build (DLL plus optional core DLL).
-- **Mapped & Blueprinted:**
-  - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md)
-  - [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md)
-  - [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) (unified modules, `bg_log.rs`, `conflict_guard.rs`, 4-layer bug-check protocol, Phases 0–6, plus Palmline, WorldSmith upstream, larp-trainer, VISE, and ScriptHook VI sources).
+- **Repository:** branch `tests` is clean and synced with `origin/tests`; `main` and `development` are both `d445d6b`. The remote has exactly three permanent refs: `main`, `development`, `tests`.
+- **PR #7:** open, `tests` → `development`, at the current `tests` head. The PR description includes project-system changes and verification. There are no CI runs/statuses for the current head. Independent static review of code head `06d7f5e` found no actionable issue; subsequent commits update continuity docs only. The review did not cover gameplay.
+- **Runtime status:** the user confirms the current installed version is working in game. The assistant could not reproduce it in this session because the surfaced window displayed Diablo III; no gameplay input was sent and no scenario evidence was captured.
+- **Merge authorization:** the user authorized merging PR #7 into `development`. Local tests/build/fmt/clippy and the independent static review passed at the code head; no GitHub Actions run/status exists. The PR merge is the next action.
+- **Release blocker:** `tools/package.py` requires 11 game-derived list files outside Git. Search found only `vehicles.txt`, `vehicle-names.txt`, and `ped-models.tsv` in the checked roots; eight remain missing. Do not include game-derived data in the repository or release without separate license review.
+- **Parallel worktrees:** three dirty detached snapshots at `bf8818d`/`42d2d3e` are behind `tests` and may contain duplicate and unique edits. Inventory is in the local task verification record. Preserve all three; compare per-file against `origin/tests` before integration.
+- **New organization:** `specs/INDEX.md` and `docs/PROJECT_SYSTEM.md` are canonical entry points. Use the matching `.agents/skills/` workflow. Historical chronology is retained under `docs/history/` and is not current status.
 
-## Build `1.0.2.1` RVAs & Byte-Checks (`core/src/character_editor.rs`)
+## First actions on resume
 
-All native/engine calls verify prologue bytes via `site_ok()` before execution:
+1. Merge PR #7 into `development` using squash; preserve the `tests` branch. Verify the merged SHA and local `development` tree.
+2. Start the next feature slice: expand and adjust bodyguards. Audit spawn/model/count, squad switching, follow/escort, vehicle use, combat orders, dismissal and entity cleanup; write scenarios in `specs/SPEC-003-character-people.md` before implementation.
+3. Locate and review the eight missing external package lists and check whether Actions will run on the merged branch. Keep release packaging pending until these are resolved.
+4. Reconcile detached worktrees one at a time. Do not overwrite or clean them.
 
-- `RVA_ENTITY_FROM_ID = 0x04D9_FA40`
-- `RVA_SET_FLOAT_PARAM = 0x04F9_5310`
-- `RVA_TYPE1 = 0x099A_9FE8`, `RVA_TYPE2 = 0x0A95_DF30`, `RVA_TYPE3 = 0x0ABC_3B18`
-- `RVA_SKEL_UPDATE = 0x04DA_4DB0`
-- `RVA_SKEL_POSE = 0x04DA_5740` (patched via `vmhook::patch_with`, `nops = 1`, cleanly restored in `shutdown()`)
-- `RVA_BONE_ID_TO_IDX = 0x0007_46E0`
+## Evidence
 
-## What Is Verified vs. Pending
-
-- **Verified locally:**
-  - `cargo test --release --locked` (108 core passed, 2 ignored; 2 loader passed), including menu reset and animation parser tests.
-  - `cargo test --release --locked --features skills` (110 core passed, 2 ignored; 2 loader passed).
-  - `cargo test --release --locked --features experiments` (132 core passed, 2 ignored; 2 loader passed).
-  - `cargo build --release --locked` (`worldsmith.dll` + `worldsmith_core.dll`); final core SHA256 `3C68D6C9917355999AADB68856EFA52FB0ACCA2877B521494B4C13B7C63DB5F6`, installed in `B:\Jogos\GTA6 Vodka\mods\worldsmith\`.
-  - `tools/make_spawn_data.py` produced 340 vehicles and 863 ped models.
-  - `tools/make_anim_data.py` produced 1,424 scenario animations; data installed in both data dirs.
-  - SVG XML well-formedness (11 SVGs), local link integrity, and Rule 3 compliance.
-  - Menu open control matches the code: `F8` on the keyboard or `RB + D-pad left` on a controller (`core/src/padmenu.rs`).
-  - Installer tested with source-build layout (two DLLs) and release layout (single self-contained DLL), including a destination path with spaces and `!`; uninstall removed only the mod DLLs.
-- **Pending (requires live game environment):**
-  - Record evidence for spawning one of the 340 vehicles and run `Give weapons` plus tuning while observing that the menu stays responsive.
-  - Confirm `Ctrl+Shift+F8` and holding B close a stuck action and restore game movement.
-  - Confirm an animation: open `Character & body -> Animations`, choose Dance, Stop and Replay; verify the scenario is visible and no crash log appears.
-  - Runtime injection and visual verification of Character Editor v1 and Aggressive Autodrive on build `1.0.2.1`.
-  - Confirm new crash-log output in `data\worldsmith\vidi-vice-crash.log`; no native exception or GPU removal is claimed covered by Rust panic capture.
-  - Live test of `conflict_guard` preflight + `selftest.run` (create `selftest.run` beside the log, run game, confirm `SELFTEST:` lines in `vidi-vice.log`).
-  - Verify autopilot: drive in **To waypoint** mode and confirm the car stops cleanly on arrival and does not reverse/ram at every stop; in **Evade police** the task is only re-issued when the target changes, and the anti-stuck recovery only runs in Fast/Aggressive styles after 6 s stopped.
-
-## Next Steps
-
-1. Rebuild `target/release/worldsmith.dll` + `worldsmith_core.dll` (build already green) and reinstall into `B:\Jogos\GTA6 Vodka\mods\`.
-2. Test `worldsmith.dll` + `worldsmith_core.dll` in-game on build `1.0.2.1` (see [docs/INSTALL.md](docs/INSTALL.md)); run via `series-s.cmd` with Frame Generation off to isolate GPU crashes.
-3. Live-test `selftest.run`: drop `selftest.run` in `data\worldsmith\`, run the game, confirm `SELFTEST: PASS/FAIL/CONFLICT` lines in `vidi-vice.log`, and that `selftest.run` is deleted after the run.
-4. Verify autopilot: arrive at a waypoint (no reverse loop), then test Evade police and confirm the drive task is not reset every 1.5 s.
-5. Proceed sequentially through **Phase 1** (Character Editor v2: Stand Straight, Clothes Fit).
+- Project organization and detached-worktree inventory: `logs/verification/2026-12-19-project-system/verification.md` (local, ignored by Git).
+- Branch/PR/runtime checkpoint: `logs/verification/2026-12-20-release-sync/verification.md` (local, ignored by Git).
+- Feature proof and source history: see `specs/INDEX.md`, `docs/INDEX.md`, and the relevant task records under `logs/verification/`.
+- Historical handoff snapshots: [docs/history/HANDOFF_HISTORY.md](docs/history/HANDOFF_HISTORY.md); use only to recover chronology, never as current state.

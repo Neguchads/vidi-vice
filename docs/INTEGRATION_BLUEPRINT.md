@@ -30,7 +30,7 @@ This document defines the exact architecture, safety invariants, background logg
 | `weapons_loadout.rs` | **Phase 4 (New)** | Carry-class loadout builder (no drops), teleport/delete/force guns, one-hit kills |
 | `npc_inspector.rs`, `people.rs` | **Done / Phase 4** | Bodyguards/saved people + Phase 4 3D marker, Saved NPCs, squad tactics, gang war/waves |
 | `wardrobe_runtime.rs`, `animations.rs`, `animals.rs` | **Phase 5 (New)** | Runtime-enumerated wardrobe/tattoos (Rule 2), character looks, 1,424 scenarios, animal flight |
-| `themes.rs`, `addons_api.rs` | **Phase 6 (New)** | Custom `.ini` themes, sandboxed `.asi` addon ABI, `pt-BR`/`es`/`fr` menu translations |
+| `themes.rs`, `addons_api.rs`, `workshop.rs` | **Phase 6 (New)** | Validated theme engine/editor; versioned in-process native addon ABI with resource/fault limits (not a sandbox); HUD widgets, addon hotkeys/events/input/services; opt-in signed package client only with a trusted service; `pt-BR`/`es`/`fr` menu translations. Detailed Kerosene 0.13.5 requirements: `docs/KEROSENE_0135_ECOSYSTEM_CROSSWALK.md`. |
 
 ### 1.2 Strict Thread-Ownership Rules
 
@@ -175,8 +175,15 @@ Before patching any RVA in `vmhook::patch` / `patch_with`:
   - *Given* any ped in memory, *When* the Wardrobe browser opens, *Then* available items are queried from live game memory with zero static catalog files in the repo.
 
 ### Phase 6 — Ecosystem, Localization & Themes
-- **Scope:** Add `pl.toml` (from Palmline), `pt-BR.toml`, `es.toml`, `fr.toml` (all passing `every_language_has_every_string`), custom `.ini` theme loader, sandboxed `.asi` Addon ABI with 3-in-30s fault isolation, and SHA-256 updater script.
+- **Scope:** Add `pl.toml` (from Palmline), `pt-BR.toml`, `es.toml`, `fr.toml` (all passing `every_language_has_every_string`); Kerosene 0.13.5 theme parsing, inheritance, live update, editor, preview, undo/redo and export; and a versioned in-process native addon ABI with menu pages, settings, jobs, resource limits, per-addon fault reporting/disable, HUD widgets, addon hotkeys, input capture, game/named events, services and dependencies. **Native `.asi` code is not sandboxed**: it runs inside the game process and can access process memory. Fault isolation limits fallout from crashes, but does not prevent malicious behavior. The Kerosene docs explicitly warn players to install only addons they trust.
+- A Workshop client is a separate part of this phase, gated on a trusted catalog/review service. It must be opt-in, verify a signed monotonic catalog and every file hash/size, enforce path/type/size allowlists, protect files it does not own, stage and roll back failed installs, honor revocations, preserve user settings, and send no player identifiers. Do not publish a new service or install third-party code without the appropriate authorization.
+- ViceHook 0.15.0 compatibility and VISE/ScriptHook VI plugin loading/crash reporting are separate host-integration gates. Do not claim compatibility from menu-level tests.
 - **Acceptance:**
+  - *Given* a valid local theme, *When* its supported values change while selected, *Then* every mapped menu surface updates live; a malformed theme falls back without hiding or breaking the menu. Theme Studio clone/edit/undo/redo/export and preview must round-trip without modifying the source theme.
+  - *Given* an addon manifest with a supported API version, *When* the plugin starts, reloads, stops, or waits for a dependency, *Then* its pages, settings and services follow deterministic lifecycle rules and reload preserves its settings.
+  - *Given* an addon callback exceeds resource limits or faults three times within 30 seconds, *When* the limit is crossed, *Then* the offending operation fails safely, the addon is disabled, its reason is reported and unrelated menu/game behavior continues. This is fault containment, not a security sandbox.
+  - *Given* an addon hotkey conflicts with a menu, emulator, row binding or another addon, *When* it registers, *Then* the conflicting default remains unassigned and the user can choose a unique persisted input. HUD widgets must support placement, size, opacity, visibility, resolution scaling and clean-recording hide behavior.
+  - *Given* an untrusted or tampered Workshop response/package, *When* signature, sequence, hash, path, size or ownership checks fail, *Then* nothing is installed, existing owned/user files remain intact and any staged update is rolled back. When Workshop is off, it makes no network request.
   - *Given* `pl.toml`, `pt-BR.toml`, `es.toml`, `fr.toml` added to `translations/`, *When* `cargo test --release --locked` runs, *Then* `every_language_has_every_string` passes across all 8 languages.
 
 ---

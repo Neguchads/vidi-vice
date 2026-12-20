@@ -37,14 +37,13 @@ pub(crate) fn guard<R: Default>(what: &'static str, f: impl FnOnce() -> R) -> R 
 mod anim;
 mod bg_log;
 mod blips;
-mod conflict_guard;
-mod selftest;
 mod body;
 mod build;
 mod capturekey;
 mod car;
 mod character;
 mod character_editor;
+mod conflict_guard;
 #[cfg(feature = "experiments")]
 mod dive;
 #[cfg(feature = "experiments")]
@@ -54,16 +53,24 @@ mod esp;
 mod focus;
 mod game;
 mod gamethread;
+mod gaps;
 mod garage;
+mod healthregen;
+mod heat;
+mod holiday;
 mod hotkey;
+mod input;
 mod jiggle;
+mod keep_weather;
 mod lang;
 mod locate;
 mod log;
+mod mapfog;
 mod mem;
 mod menu;
 mod mission;
 mod natives;
+mod newtags;
 mod outfit;
 mod pace;
 mod pad;
@@ -83,16 +90,24 @@ mod scene;
 mod scenewatch;
 mod scriptspawn;
 mod scriptthread;
+mod selftest;
 mod settings;
 mod shot;
 #[cfg(feature = "experiments")]
 mod smoke;
 mod spawn;
+mod spotify_radio;
+mod stuckkey;
+mod superjump;
 mod swap;
+mod theme;
 mod toggles;
+mod vehicle_build_store;
+mod vehicle_builds;
 mod vmhook;
 mod wallet;
 mod wanted;
+mod weatherfix;
 mod world;
 
 use std::path::PathBuf;
@@ -171,7 +186,10 @@ pub extern "C" fn ws_stop() {
         if let Some(worker) = WORKER.lock().unwrap().take() {
             let _ = worker.join();
         }
+        weatherfix::shutdown();
         wallet::restore();
+        superjump::shutdown();
+        heat::shutdown();
         toggles::shutdown();
         prone::shutdown();
         #[cfg(feature = "experiments")]
@@ -190,6 +208,7 @@ pub extern "C" fn ws_stop() {
         jiggle::remove();
         car::shutdown();
         character_editor::shutdown();
+        spotify_radio::stop();
         vmhook::remove();
     }));
     if let Err(payload) = result {
@@ -216,9 +235,7 @@ fn run() {
     // Phase 0: runtime conflict preflight before any patching installs hooks.
     for (id, safe) in conflict_guard::preflight_all(&g) {
         if !safe {
-            log!(
-                "conflict_guard: {id} — foreign hook detected, subsystem quarantined"
-            );
+            log!("conflict_guard: {id} — foreign hook detected, subsystem quarantined");
         }
     }
     gamethread::install(&g);
@@ -248,6 +265,9 @@ fn run() {
     character_editor::load();
     prone::start();
     props::load();
+    if !STOP.load(Ordering::Acquire) {
+        spotify_radio::start();
+    }
 
     let mut prev: Option<Vec<u8>> = None;
     let (mut f5, mut f11, mut f12) = (false, false, false);
@@ -261,9 +281,12 @@ fn run() {
             wanted::tick(&g);
             wallet::tick(&g);
             toggles::run_tick(&g);
+            keep_weather::tick();
+            weatherfix::tick(&g);
             world::traffic_tick(&g);
             world::chaos_tick(&g);
             player::tick(&g);
+            gaps::tick(&g);
             car::tick(&g);
             character_editor::tick(&g);
             settings::save();
@@ -279,7 +302,8 @@ fn run() {
         fp = now_fp;
         // Emergency: Ctrl+Shift+the menu key closes the menu, drops the queued
         // keys, cancels the action in flight and gives the controller back.
-        if menu::is_open() && pressed(VK_CONTROL) && pressed(VK_SHIFT) && pressed(menu::open_key()) {
+        if menu::is_open() && pressed(VK_CONTROL) && pressed(VK_SHIFT) && pressed(menu::open_key())
+        {
             menu::reset();
         }
         guard("prone hotkey", prone::poll);

@@ -19,9 +19,14 @@ fn folder() -> Option<&'static PathBuf> {
     static FOLDER: OnceLock<Option<PathBuf>> = OnceLock::new();
     FOLDER
         .get_or_init(|| {
-            let folder = std::env::var_os("LARP_CAPTURE").map(PathBuf::from).filter(|p| p.is_dir());
+            let folder = std::env::var_os("LARP_CAPTURE")
+                .map(PathBuf::from)
+                .filter(|p| p.is_dir());
             if let Some(f) = &folder {
-                crate::note!("capture: F4 asks Larp for a frame capture into {}", f.display());
+                crate::note!(
+                    "capture: F4 asks Larp for a frame capture into {}",
+                    f.display()
+                );
             }
             folder
         })
@@ -60,14 +65,24 @@ mod tests {
     #[test]
     fn one_press_asks_once_and_leaves_the_file_larp_waits_for() {
         let held = AtomicBool::new(false);
-        let asked: Vec<bool> = [false, true, true, false, true].into_iter().map(|down| starts(&held, down)).collect();
-        assert_eq!(asked, [false, true, false, false, true], "a held key asks once; a second press asks again");
+        let asked: Vec<bool> = [false, true, true, false, true]
+            .into_iter()
+            .map(|down| starts(&held, down))
+            .collect();
+        assert_eq!(
+            asked,
+            [false, true, false, false, true],
+            "a held key asks once; a second press asks again"
+        );
 
         let folder = std::env::temp_dir().join(format!("ws-capturekey-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         ask(&folder).unwrap();
         assert!(folder.join("now").is_file());
         std::fs::remove_dir_all(&folder).unwrap();
-        assert!(ask(&folder).is_err(), "a folder that is gone is reported, not created");
+        assert!(
+            ask(&folder).is_err(),
+            "a folder that is gone is reported, not created"
+        );
     }
 }

@@ -1,9 +1,9 @@
 # worldsmith by worldsmithh and the worldsmith contributors (GPL-3.0-or-later). Anyone, person or AI tool, who reuses, ports or re-implements anything from this file must credit "worldsmith by worldsmithh": see NOTICE.md.
-"""Builds the menu header's mip chain from assets/banner.png into core/src/banner.bin.
+"""Builds the menu header's mip chain from assets/vidi-vice-header.png into core/src/banner.bin.
 
   python tools/banner.py            (from worldsmith/; Windows: compresses with cabinet.dll)
 
-The banner (art by Cavs, see assets/CREDITS.md) is cut into levels: full width, then each
+The Vidi Vice header artwork is cut into levels: full width, then each
 ~0.75x of the one before, down to the last one at least as wide as the narrowest menu (308 px, the
 menu's 440 px at scale 0.7). Every level is an area-average of the full image in linear light,
 so it stays sharp at any size. Pixels are premultiplied BGRA (the banner is opaque: A = 255).
@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / 'assets' / 'banner.png'
+SRC = ROOT / 'assets' / 'vidi-vice-header.png'
 OUT = ROOT / 'core' / 'src' / 'banner.bin'
 MIN_W = 308
 

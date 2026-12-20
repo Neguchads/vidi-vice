@@ -83,7 +83,11 @@ fn make(ped: [u64; 2], at: [f32; 3]) -> Option<(u32, bool)> {
     if b == 0 {
         return None;
     }
-    let got = native(BLIP_SET_ATTACHED_ENTITY, &[u64::from(b), ped[0], ped[1], ATTACH_HASH, 0, 1]).map_or(0, |r| r[0] as u32);
+    let got = native(
+        BLIP_SET_ATTACHED_ENTITY,
+        &[u64::from(b), ped[0], ped[1], ATTACH_HASH, 0, 1],
+    )
+    .map_or(0, |r| r[0] as u32);
     let pinned = if got != 0 && got != u32::MAX { got } else { b };
     if exists(pinned) {
         return Some((pinned, true));
@@ -93,20 +97,32 @@ fn make(ped: [u64; 2], at: [f32; 3]) -> Option<(u32, bool)> {
 }
 
 fn sync(g: &Game) {
-    let Some(people) = crate::esp::people_near(g, RANGE) else { return };
-    let Some(me) = native(PLAYER_PED_ID, &[]) else { return };
+    let Some(people) = crate::esp::people_near(g, RANGE) else {
+        return;
+    };
+    let Some(me) = native(PLAYER_PED_ID, &[]) else {
+        return;
+    };
     let now = Instant::now();
     let mut marks = MARKS.lock().unwrap();
     let mut fresh: Vec<((u64, u32), [u64; 2], [f32; 3], f32)> = Vec::new();
     let mut alive = Vec::with_capacity(marks.len());
-    let at = crate::game::player_ped(g).ok().and_then(crate::game::world_position).unwrap_or([0.0; 3]);
+    let at = crate::game::player_ped(g)
+        .ok()
+        .and_then(crate::game::world_position)
+        .unwrap_or([0.0; 3]);
     for (ptr, generation, pos) in people {
         let key = (ptr, generation);
         let ped = handle_of(g.base, ptr);
         if ped[0] == 0 || yes(IS_PED_DEAD_OR_DYING, &[ped[0], ped[1], 1]) {
             continue;
         }
-        let fighting = yes(IS_PED_IN_COMBAT, &[ped[0], ped[1], me[0], me[1]]) || native(GET_RELATIONSHIP_BETWEEN_PEDS, &[ped[0], ped[1], me[0], me[1]]).is_some_and(|r| r[0] as u32 == HATE);
+        let fighting = yes(IS_PED_IN_COMBAT, &[ped[0], ped[1], me[0], me[1]])
+            || native(
+                GET_RELATIONSHIP_BETWEEN_PEDS,
+                &[ped[0], ped[1], me[0], me[1]],
+            )
+            .is_some_and(|r| r[0] as u32 == HATE);
         if let Some(m) = marks.iter_mut().find(|m| m.key == key) {
             if fighting {
                 m.seen = now;
@@ -144,7 +160,12 @@ fn sync(g: &Game) {
             break;
         }
         match make(ped, pos) {
-            Some((blip, pinned)) => marks.push(Mark { key, blip, pinned, seen: now }),
+            Some((blip, pinned)) => marks.push(Mark {
+                key,
+                blip,
+                pinned,
+                seen: now,
+            }),
             None => crate::note!("blips: the game made no blip for ped {:#x}", ped[0]),
         }
     }
@@ -152,7 +173,11 @@ fn sync(g: &Game) {
     static SHOWN: Mutex<(usize, usize)> = Mutex::new((0, 0));
     let counts = (marks.len(), marks.iter().filter(|m| m.pinned).count());
     if std::mem::replace(&mut *SHOWN.lock().unwrap(), counts) != counts {
-        crate::note!("blips: {} enemy blips ({} pinned to their ped, the rest follow it)", counts.0, counts.1);
+        crate::note!(
+            "blips: {} enemy blips ({} pinned to their ped, the rest follow it)",
+            counts.0,
+            counts.1
+        );
     }
 }
 
@@ -170,6 +195,12 @@ fn clear() {
 
 pub fn tick(g: &Game) {
     static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+    if crate::menu::clean_recording() {
+        if ANY.load(Ordering::Relaxed) {
+            crate::scriptthread::call(clear);
+        }
+        return;
+    }
     let on = crate::toggles::is_on(crate::toggles::ENEMY_BLIPS);
     if !on {
         if ANY.load(Ordering::Relaxed) {
@@ -198,7 +229,10 @@ pub fn shutdown() {
 mod tests {
     #[test]
     fn style_and_icon_hashes() {
-        assert_eq!(super::style() as u32, crate::garage::joaat("blip_style_heat_vehicle"));
+        assert_eq!(
+            super::style() as u32,
+            crate::garage::joaat("blip_style_heat_vehicle")
+        );
         assert_eq!(crate::garage::joaat("blip_style_enemy"), 0x318c_617c);
     }
 }

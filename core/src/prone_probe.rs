@@ -34,20 +34,26 @@ const CAN_BE_PRONE: u64 = 0x0077_D050;
 const CAN_BE_PRONE_ENTRY: [u8; 9] = [0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x89, 0xD3];
 /// (ped as the motion holds it, the motion's flags) -> the first part of that test.
 const PRONE_BASICS: u64 = 0x0077_CDC0;
-const PRONE_BASICS_ENTRY: [u8; 12] = [0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x05, 0x24, 0x21, 0x44, 0x0A];
+const PRONE_BASICS_ENTRY: [u8; 12] = [
+    0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x05, 0x24, 0x21, 0x44, 0x0A,
+];
 /// (ped, 26h, 0) -> nothing the ped holds forbids lying down. The walk behind the item check that "weapons while
 /// prone" answers with yes; asked here directly, so the log has the game's own answer even while that is on.
 const ITEM_WALK: u64 = 0x0077_CCA0;
-const ITEM_WALK_ENTRY: [u8; 16] = [0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x70, 0x89, 0xD6];
+const ITEM_WALK_ENTRY: [u8; 16] = [
+    0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x70, 0x89, 0xD6,
+];
 const ITEM_WALK_KIND: u32 = 0x26;
 /// The game's lookup of a ped's motion from the ped's entity id. Never called: the same steps are done here with
 /// checked memory reads, and only while the code there is exactly this. Its siblings for a ped's other parts differ
 /// in the slot number alone.
 const MOTION_LOOKUP: u64 = 0x04D9_F7C0;
 const MOTION_LOOKUP_CODE: [u8; 0x48] = [
-    0x89, 0xC8, 0x25, 0x00, 0x00, 0x3E, 0x00, 0x3D, 0x00, 0x00, 0x06, 0x00, 0x75, 0x3A, 0x81, 0xE1, 0xFF, 0xFF, 0x01, 0x00, 0x0F, 0xAF, 0x0D, 0xF1,
-    0xF6, 0xE1, 0x05, 0x48, 0x8B, 0x05, 0xF6, 0xF6, 0xE1, 0x05, 0x83, 0xC1, 0x2C, 0x0F, 0xB7, 0x04, 0x48, 0x48, 0x3D, 0xFF, 0xFF, 0x00, 0x00, 0x74,
-    0x17, 0x48, 0x8B, 0x0D, 0xF0, 0xF6, 0xE1, 0x05, 0x48, 0x0F, 0xAF, 0x81, 0xC8, 0x02, 0x00, 0x00, 0x48, 0x03, 0x81, 0xC0, 0x02, 0x00, 0x00, 0xC3,
+    0x89, 0xC8, 0x25, 0x00, 0x00, 0x3E, 0x00, 0x3D, 0x00, 0x00, 0x06, 0x00, 0x75, 0x3A, 0x81, 0xE1,
+    0xFF, 0xFF, 0x01, 0x00, 0x0F, 0xAF, 0x0D, 0xF1, 0xF6, 0xE1, 0x05, 0x48, 0x8B, 0x05, 0xF6, 0xF6,
+    0xE1, 0x05, 0x83, 0xC1, 0x2C, 0x0F, 0xB7, 0x04, 0x48, 0x48, 0x3D, 0xFF, 0xFF, 0x00, 0x00, 0x74,
+    0x17, 0x48, 0x8B, 0x0D, 0xF0, 0xF6, 0xE1, 0x05, 0x48, 0x0F, 0xAF, 0x81, 0xC8, 0x02, 0x00, 0x00,
+    0x48, 0x03, 0x81, 0xC0, 0x02, 0x00, 0x00, 0xC3,
 ];
 const INDEX_STRIDE: u64 = 0x0ABB_EECC;
 const INDEX_TABLE: u64 = 0x0ABB_EED8;
@@ -92,11 +98,16 @@ static ARM_TRIED: AtomicBool = AtomicBool::new(false);
 /// takes it when the crouch button is pressed, when the player moves fast and, in third person, when the aim
 /// button is pressed. Held prone, that one request is not passed on.
 const CROUCH_BUTTON: u64 = 0x0283_E6A0;
-const CROUCH_BUTTON_CODE: [u8; 23] = [0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0x48, 0x89, 0xD1, 0x31, 0xD2, 0x45, 0x31, 0xC0, 0xE8, 0x9B, 0x3E, 0xA2, 0xFE, 0x8B, 0x05];
+const CROUCH_BUTTON_CODE: [u8; 23] = [
+    0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0x48, 0x89, 0xD1, 0x31, 0xD2, 0x45, 0x31, 0xC0,
+    0xE8, 0x9B, 0x3E, 0xA2, 0xFE, 0x8B, 0x05,
+];
 const CROUCH_BUTTON_RETURN: u64 = CROUCH_BUTTON + 0x15;
 /// The crouch form: `mov r9d, r8d; mov r8d, edx; mov edx, 1; jmp set-stance`.
 const CROUCH_FORM: u64 = 0x0126_2550;
-const CROUCH_FORM_CODE: [u8; 16] = [0x45, 0x89, 0xC1, 0x41, 0x89, 0xD0, 0xBA, 0x01, 0x00, 0x00, 0x00, 0xE9, 0xA0, 0xE9, 0x79, 0xFF];
+const CROUCH_FORM_CODE: [u8; 16] = [
+    0x45, 0x89, 0xC1, 0x41, 0x89, 0xD0, 0xBA, 0x01, 0x00, 0x00, 0x00, 0xE9, 0xA0, 0xE9, 0x79, 0xFF,
+];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Call {
@@ -120,9 +131,17 @@ fn record(from: u64, stance: u32, at_once: bool, source: u32, motion: u64) {
     if motion == MOTION.load(Ordering::Relaxed)
         && let Ok(mut v) = CALLS.try_lock()
     {
-        match v.iter().position(|c| c.from == from && c.stance == stance && c.at_once == at_once && c.source == source) {
+        match v.iter().position(|c| {
+            c.from == from && c.stance == stance && c.at_once == at_once && c.source == source
+        }) {
             Some(i) => v[i].times = v[i].times.saturating_add(1),
-            None if v.len() < MOST_CALLS => v.push(Call { from, stance, at_once, source, times: 1 }),
+            None if v.len() < MOST_CALLS => v.push(Call {
+                from,
+                stance,
+                at_once,
+                source,
+                times: 1,
+            }),
             None => {}
         }
     }
@@ -140,7 +159,9 @@ fn chord_out(site: u64, pressing: bool, from: u64, stance: u32) -> bool {
 }
 
 fn now_ms() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
 }
 
 /// The prone buttons are down and the crouch button is one of them: for this long from now, the crouch that
@@ -161,11 +182,19 @@ pub fn arm() {
     if base == 0 || ARM_TRIED.swap(true, Ordering::Relaxed) {
         return;
     }
-    let known = code_is(base + CROUCH_BUTTON, &CROUCH_BUTTON_CODE) && code_is(base + CROUCH_FORM, &CROUCH_FORM_CODE);
+    let known = code_is(base + CROUCH_BUTTON, &CROUCH_BUTTON_CODE)
+        && code_is(base + CROUCH_FORM, &CROUCH_FORM_CODE);
     if known && hook_in(base) {
         CHORD_SITE.store(base + CROUCH_BUTTON_RETURN, Ordering::Relaxed);
     }
-    probe_note!("prone: probe: the crouch button's own request {} kept out while the prone buttons are pressed", if CHORD_SITE.load(Ordering::Relaxed) != 0 { "is" } else { "cannot be" });
+    probe_note!(
+        "prone: probe: the crouch button's own request {} kept out while the prone buttons are pressed",
+        if CHORD_SITE.load(Ordering::Relaxed) != 0 {
+            "is"
+        } else {
+            "cannot be"
+        }
+    );
 }
 
 /// The hook on the game's set-stance function, put in if it is not there yet.
@@ -177,7 +206,9 @@ fn hook_in(base: u64) -> bool {
         let site = base + SET_STANCE;
         if !crate::vmhook::patch(site, u64::from_le_bytes(SET_STANCE_ENTRY), trampoline, 3) {
             UNUSABLE.store(true, Ordering::Relaxed);
-            probe_note!("prone: probe: the game's set-stance function is not the code this was written for; nothing is recorded");
+            probe_note!(
+                "prone: probe: the game's set-stance function is not the code this was written for; nothing is recorded"
+            );
             return false;
         }
         HOOKED_AT.store(site, Ordering::SeqCst);
@@ -192,10 +223,29 @@ fn hook_in(base: u64) -> bool {
 extern "system" fn on_set_stance(saved: *const [u64; 8]) -> u8 {
     IN_HOOK.fetch_add(1, Ordering::SeqCst);
     let [_, _, source, at_once, stance, motion, _, from] = unsafe { *saved };
-    record(from, stance as u32, at_once & 0xff != 0, source as u32, motion);
-    let held = kept_out(HOLD.load(Ordering::Relaxed), MOTION.load(Ordering::Relaxed), from, stance as u32, motion);
+    record(
+        from,
+        stance as u32,
+        at_once & 0xff != 0,
+        source as u32,
+        motion,
+    );
+    let held = kept_out(
+        HOLD.load(Ordering::Relaxed),
+        MOTION.load(Ordering::Relaxed),
+        from,
+        stance as u32,
+        motion,
+    );
     let site = CHORD_SITE.load(Ordering::Relaxed);
-    let chord = !held && site != 0 && chord_out(site, now_ms() < CHORD_UNTIL.load(Ordering::Relaxed), from, stance as u32);
+    let chord = !held
+        && site != 0
+        && chord_out(
+            site,
+            now_ms() < CHORD_UNTIL.load(Ordering::Relaxed),
+            from,
+            stance as u32,
+        );
     if held {
         KEPT_OUT.fetch_add(1, Ordering::Relaxed);
     } else if chord {
@@ -210,15 +260,21 @@ extern "system" fn on_set_stance(saved: *const [u64; 8]) -> u8 {
 /// runs the eight bytes the jump replaced and goes on in the game's function, or, when told to leave the function
 /// out, returns to its caller as the function itself would (it gives nothing back and keeps every register).
 fn trampoline(back: u64) -> Vec<u8> {
-    let mut c = vec![0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53];
+    let mut c = vec![
+        0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53,
+    ];
     c.extend([0x48, 0x89, 0xe1]);
     c.extend([0x48, 0x83, 0xec, 0x20]);
     c.extend([0x48, 0xb8]);
-    c.extend((on_set_stance as extern "system" fn(*const [u64; 8]) -> u8 as usize as u64).to_le_bytes());
+    c.extend(
+        (on_set_stance as extern "system" fn(*const [u64; 8]) -> u8 as usize as u64).to_le_bytes(),
+    );
     c.extend([0xff, 0xd0]);
     c.extend([0x48, 0x83, 0xc4, 0x20]);
     c.extend([0x84, 0xc0]);
-    c.extend([0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x59, 0x58]);
+    c.extend([
+        0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x59, 0x58,
+    ]);
     c.extend([0x75, 0x16]);
     c.extend(SET_STANCE_ENTRY);
     c.extend([0xff, 0x25, 0, 0, 0, 0]);
@@ -236,12 +292,15 @@ fn part(base: u64, id: u32, slot: u32) -> Option<u64> {
     if id & 0x3E_0000 != 0x6_0000 || !code_is(base + MOTION_LOOKUP, &MOTION_LOOKUP_CODE) {
         return None;
     }
-    let at = (id & 0x1_FFFF).wrapping_mul(read::<u32>(base + INDEX_STRIDE)?).wrapping_add(slot);
+    let at = (id & 0x1_FFFF)
+        .wrapping_mul(read::<u32>(base + INDEX_STRIDE)?)
+        .wrapping_add(slot);
     let index = read::<u16>(read::<u64>(base + INDEX_TABLE)?.wrapping_add(u64::from(at) * 2))?;
     if index == 0xFFFF {
         return None;
     }
-    let [storage, size] = read::<[u64; 2]>(read::<u64>(base + POOLS)?.wrapping_add(u64::from(slot) * 0x10))?;
+    let [storage, size] =
+        read::<[u64; 2]>(read::<u64>(base + POOLS)?.wrapping_add(u64::from(slot) * 0x10))?;
     let p = u64::from(index).wrapping_mul(size).wrapping_add(storage);
     crate::mem::ptr_ok(p).then_some(p)
 }
@@ -263,13 +322,23 @@ pub fn motion_of_ped(ped: u64) -> Result<(u64, u32), String> {
     }
     // The motion last seen in a prone request, where it still points at a ped whose id leads back to it.
     let last = MOTION.load(Ordering::Relaxed);
-    let known = (last != 0).then(|| read::<u64>(last + 8)).flatten().map(|p| p & !0xF).filter(|&p| crate::mem::ptr_ok(p)).and_then(|p| read::<u32>(p + PED_ENTITY_ID)).filter(|&i| motion_of(base, i) == Some(last));
+    let known = (last != 0)
+        .then(|| read::<u64>(last + 8))
+        .flatten()
+        .map(|p| p & !0xF)
+        .filter(|&p| crate::mem::ptr_ok(p))
+        .and_then(|p| read::<u32>(p + PED_ENTITY_ID))
+        .filter(|&i| motion_of(base, i) == Some(last));
     match known {
         Some(i) => {
-            probe_note!("prone: probe: no motion for entity id {id:#x} of ped {ped:#x}; the motion of the last prone request is used (entity id {i:#x})");
+            probe_note!(
+                "prone: probe: no motion for entity id {id:#x} of ped {ped:#x}; the motion of the last prone request is used (entity id {i:#x})"
+            );
             Ok((last, i))
         }
-        None => Err(format!("no motion was found for entity id {id:#x} (go prone once and try again)")),
+        None => Err(format!(
+            "no motion was found for entity id {id:#x} (go prone once and try again)"
+        )),
     }
 }
 
@@ -302,9 +371,23 @@ pub fn start(handle: [u64; 2]) {
     CALLS.lock().map(|mut v| v.clear()).ok();
     let found = handle.iter().find_map(|&cell| motion_of(base, cell as u32));
     MOTION.store(found.unwrap_or(0), Ordering::Relaxed);
-    CLAIM.store(if found.is_some() { 0 } else { unsafe { GetCurrentThreadId() } }, Ordering::Relaxed);
+    CLAIM.store(
+        if found.is_some() {
+            0
+        } else {
+            unsafe { GetCurrentThreadId() }
+        },
+        Ordering::Relaxed,
+    );
     WATCH.store(true, Ordering::Relaxed);
-    probe_note!("prone: probe: watching the player's motion ({})", if found.is_some() { "found by lookup" } else { "taken from the request that follows" });
+    probe_note!(
+        "prone: probe: watching the player's motion ({})",
+        if found.is_some() {
+            "found by lookup"
+        } else {
+            "taken from the request that follows"
+        }
+    );
 }
 
 pub fn stop() {
@@ -317,8 +400,16 @@ pub fn stop() {
 /// motion that is held) and the game's code at both ends of that request to be what this was written for.
 pub fn hold(on: bool) -> bool {
     let base = crate::scriptthread::game_base();
-    let on = on && watching() && MOTION.load(Ordering::Relaxed) != 0 && HOOKED_AT.load(Ordering::SeqCst) != 0 && code_is(base + CROUCH_BUTTON, &CROUCH_BUTTON_CODE) && code_is(base + CROUCH_FORM, &CROUCH_FORM_CODE);
-    HOLD.store(if on { base + CROUCH_BUTTON_RETURN } else { 0 }, Ordering::Relaxed);
+    let on = on
+        && watching()
+        && MOTION.load(Ordering::Relaxed) != 0
+        && HOOKED_AT.load(Ordering::SeqCst) != 0
+        && code_is(base + CROUCH_BUTTON, &CROUCH_BUTTON_CODE)
+        && code_is(base + CROUCH_FORM, &CROUCH_FORM_CODE);
+    HOLD.store(
+        if on { base + CROUCH_BUTTON_RETURN } else { 0 },
+        Ordering::Relaxed,
+    );
     on
 }
 
@@ -337,21 +428,45 @@ pub fn watching() -> bool {
 
 #[cfg(feature = "experiments")]
 fn stance_name(s: u32) -> &'static str {
-    crate::prone::STANCES.get(s as usize).copied().unwrap_or("?")
+    crate::prone::STANCES
+        .get(s as usize)
+        .copied()
+        .unwrap_or("?")
 }
 
 /// The stance requests seen since the last call (what, how many times), in the order they were first seen.
 #[cfg(feature = "experiments")]
 pub fn calls() -> Vec<(String, u32)> {
     let base = crate::scriptthread::game_base();
-    let seen = CALLS.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default();
-    seen.iter().map(|c| (format!("{} asked for from game+{:#x} (at once {}, source {})", stance_name(c.stance), c.from.wrapping_sub(base), u8::from(c.at_once), c.source), c.times)).collect()
+    let seen = CALLS
+        .lock()
+        .map(|mut v| std::mem::take(&mut *v))
+        .unwrap_or_default();
+    seen.iter()
+        .map(|c| {
+            (
+                format!(
+                    "{} asked for from game+{:#x} (at once {}, source {})",
+                    stance_name(c.stance),
+                    c.from.wrapping_sub(base),
+                    u8::from(c.at_once),
+                    c.source
+                ),
+                c.times,
+            )
+        })
+        .collect()
 }
 
 /// The stance the player's motion is heading for, read from memory. Works whether or not anything is watched.
 pub fn wanted(handle: [u64; 2]) -> Option<u32> {
     let base = crate::scriptthread::game_base();
-    read::<u32>(handle.iter().find_map(|&cell| motion_of(base, cell as u32))? + 0x18)
+    read::<u32>(
+        handle
+            .iter()
+            .find_map(|&cell| motion_of(base, cell as u32))?
+            + 0x18,
+    )
 }
 
 /// Wanted stance and movement-state hash from the motion the last stance request named.
@@ -404,7 +519,10 @@ fn task_list(list: &[u8; 0x90]) -> Vec<u32> {
 /// types themselves. A type holds the stances it has movement for: a pointer at +0x70 and how many at +0xF7
 /// (none listed means standing only). Read from memory; nothing here is called.
 const TYPE_LOOKUP: u64 = 0x0042_4830;
-const TYPE_LOOKUP_CODE: [u8; 24] = [0x56, 0x57, 0x44, 0x8B, 0x15, 0x2F, 0x5A, 0xBE, 0x07, 0x45, 0x85, 0xD2, 0x0F, 0x84, 0xA6, 0x00, 0x00, 0x00, 0x89, 0xD0, 0x4C, 0x8B, 0x05, 0x25];
+const TYPE_LOOKUP_CODE: [u8; 24] = [
+    0x56, 0x57, 0x44, 0x8B, 0x15, 0x2F, 0x5A, 0xBE, 0x07, 0x45, 0x85, 0xD2, 0x0F, 0x84, 0xA6, 0x00,
+    0x00, 0x00, 0x89, 0xD0, 0x4C, 0x8B, 0x05, 0x25,
+];
 const TYPE_LIST: u64 = 0x0800_A260;
 const TYPE_GROUPS: u64 = 0x0800_A268;
 const TYPE_TABLE: u64 = 0x0800_A270;
@@ -431,7 +549,10 @@ fn type_group(group: &[u8]) -> Vec<(u32, u16)> {
         .filter(|&i| group[i] & 0x80 == 0)
         .map(|i| {
             let e = 0x10 + i * 8;
-            (u32::from_le_bytes(group[e..e + 4].try_into().unwrap()), u16::from_le_bytes(group[e + 4..e + 6].try_into().unwrap()))
+            (
+                u32::from_le_bytes(group[e..e + 4].try_into().unwrap()),
+                u16::from_le_bytes(group[e + 4..e + 6].try_into().unwrap()),
+            )
         })
         .collect()
 }
@@ -452,17 +573,33 @@ pub fn motion_types() -> Result<Vec<MotionType>, String> {
     let base = crate::scriptthread::game_base();
     let m = own_motion(base).ok_or("the player's motion is not known")?;
     if !code_is(base + TYPE_LOOKUP, &TYPE_LOOKUP_CODE) {
-        return Err(format!("the lookup is not the code this was written for: {:02x?}", read::<[u8; 24]>(base + TYPE_LOOKUP)));
+        return Err(format!(
+            "the lookup is not the code this was written for: {:02x?}",
+            read::<[u8; 24]>(base + TYPE_LOOKUP)
+        ));
     }
-    let (groups, table, list) = (read::<u32>(base + TYPE_GROUPS), read::<u64>(base + TYPE_TABLE), read::<u64>(base + TYPE_LIST));
+    let (groups, table, list) = (
+        read::<u32>(base + TYPE_GROUPS),
+        read::<u64>(base + TYPE_TABLE),
+        read::<u64>(base + TYPE_LIST),
+    );
     let kind = read::<u64>(m + LOCO + LOCO_KIND);
-    let map = kind.filter(|&p| crate::mem::ptr_ok(p)).and_then(|kind| read::<u64>(kind + 0x50));
-    let said = format!("groups {groups:x?}, table {table:x?}, list {list:x?}, kind {kind:x?}, map {map:x?}");
-    let groups = groups.filter(|&n| n != 0 && n <= MOST_TYPE_GROUPS).ok_or_else(|| format!("the number of groups is not usable ({said})"))?;
-    let table = table.filter(|&p| crate::mem::ptr_ok(p)).ok_or_else(|| format!("the table is not at a usable place ({said})"))?;
+    let map = kind
+        .filter(|&p| crate::mem::ptr_ok(p))
+        .and_then(|kind| read::<u64>(kind + 0x50));
+    let said = format!(
+        "groups {groups:x?}, table {table:x?}, list {list:x?}, kind {kind:x?}, map {map:x?}"
+    );
+    let groups = groups
+        .filter(|&n| n != 0 && n <= MOST_TYPE_GROUPS)
+        .ok_or_else(|| format!("the number of groups is not usable ({said})"))?;
+    let table = table
+        .filter(|&p| crate::mem::ptr_ok(p))
+        .ok_or_else(|| format!("the table is not at a usable place ({said})"))?;
     let list = list.filter(|&p| crate::mem::ptr_ok(p));
     let map = map.filter(|&p| crate::mem::ptr_ok(p));
-    let bytes = crate::mem::read_bytes(table, groups as usize * TYPE_GROUP_SIZE).ok_or_else(|| format!("the table could not be read ({said})"))?;
+    let bytes = crate::mem::read_bytes(table, groups as usize * TYPE_GROUP_SIZE)
+        .ok_or_else(|| format!("the table could not be read ({said})"))?;
     let mut out = Vec::new();
     for (hash, index) in bytes.chunks_exact(TYPE_GROUP_SIZE).flat_map(type_group) {
         let at = map
@@ -476,7 +613,9 @@ pub fn motion_types() -> Result<Vec<MotionType>, String> {
             .and_then(|t| {
                 let n = u64::from(read::<u8>(t + 0xF7)?.min(8));
                 let p = read::<u64>(t + 0x70).filter(|&p| n == 0 || crate::mem::ptr_ok(p))?;
-                (0..n).map(|i| read::<u32>(p + i * 4)).collect::<Option<Vec<u32>>>()
+                (0..n)
+                    .map(|i| read::<u32>(p + i * 4))
+                    .collect::<Option<Vec<u32>>>()
             })
             .unwrap_or_default();
         out.push(MotionType { hash, at, stances });
@@ -492,7 +631,14 @@ pub fn motion_types() -> Result<Vec<MotionType>, String> {
 /// its flags (+0x174), and the word the two calls that ask for a motion type set to nought (+0x1FD0+0x4290).
 pub fn motion_words() -> Option<[u32; 6]> {
     let m = own_motion(crate::scriptthread::game_base())?;
-    Some([read::<u32>(m + 0x14)?, read::<u32>(m + 0x18)?, u32::from(read::<u8>(m + 0x41)?), read::<u32>(m + 0x54)?, read::<u32>(m + 0x174)?, read::<u32>(m + LOCO + 0x4290)?])
+    Some([
+        read::<u32>(m + 0x14)?,
+        read::<u32>(m + 0x18)?,
+        u32::from(read::<u8>(m + 0x41)?),
+        read::<u32>(m + 0x54)?,
+        read::<u32>(m + 0x174)?,
+        read::<u32>(m + LOCO + 0x4290)?,
+    ])
 }
 
 /// Where in these bytes a motion type is named: by the hash of its name (every fourth byte) or by its place in
@@ -520,7 +666,12 @@ pub fn motion_type_marks(types: &[MotionType]) -> Option<Vec<(u32, u32, bool)>> 
     let m = own_motion(crate::scriptthread::game_base())?;
     let mut bytes = Vec::with_capacity(MOTION_SPAN);
     while bytes.len() < MOTION_SPAN {
-        let Some(page) = crate::mem::read_bytes(m + bytes.len() as u64, 0x1000.min(MOTION_SPAN - bytes.len())) else { break };
+        let Some(page) = crate::mem::read_bytes(
+            m + bytes.len() as u64,
+            0x1000.min(MOTION_SPAN - bytes.len()),
+        ) else {
+            break;
+        };
         bytes.extend(page);
     }
     Some(type_marks(&bytes, types))
@@ -543,16 +694,40 @@ pub fn action_mode() -> Option<String> {
 }
 
 fn action_mode_line(flags: u16, ends: &[u32; 16], last: u32, clock: u32) -> String {
-    let left = |end: u32| if end == u32::MAX { "ever".to_string() } else { (i64::from(end) - i64::from(clock)).to_string() };
-    let held = ends.iter().enumerate().filter(|&(_, &end)| end != 0).map(|(i, &end)| format!("{i}:{}", left(end))).collect::<Vec<_>>();
-    format!("{flags:x}/{}/{}", if held.is_empty() { "-".into() } else { held.join(",") }, if last == 0 { "-".into() } else { left(last) })
+    let left = |end: u32| {
+        if end == u32::MAX {
+            "ever".to_string()
+        } else {
+            (i64::from(end) - i64::from(clock)).to_string()
+        }
+    };
+    let held = ends
+        .iter()
+        .enumerate()
+        .filter(|&(_, &end)| end != 0)
+        .map(|(i, &end)| format!("{i}:{}", left(end)))
+        .collect::<Vec<_>>();
+    format!(
+        "{flags:x}/{}/{}",
+        if held.is_empty() {
+            "-".into()
+        } else {
+            held.join(",")
+        },
+        if last == 0 { "-".into() } else { left(last) }
+    )
 }
 
 /// The movement state the player's motion is in, by the game's hash for it. The offset is the one the
 /// dive test reads. Works whether or not anything is watched. Nothing is called.
 pub fn motion_state(handle: [u64; 2]) -> Option<u32> {
     let base = crate::scriptthread::game_base();
-    read::<u32>(handle.iter().find_map(|&cell| motion_of(base, cell as u32))? + 0x16F0)
+    read::<u32>(
+        handle
+            .iter()
+            .find_map(|&cell| motion_of(base, cell as u32))?
+            + 0x16F0,
+    )
 }
 
 /// What the motion and the ped's other parts hold right now, of the things the game's prone test looks at.
@@ -604,9 +779,16 @@ fn task_in(list: &[u8; 0x90], task: u32) -> u8 {
     }
     let count = (u32_at(0x68) as i32).clamp(0, 26) as usize;
     let mut found = 0;
-    for v in (0..count).map(|i| u32_at(i * 4)).filter(|v| v >> 16 == task) {
+    for v in (0..count)
+        .map(|i| u32_at(i * 4))
+        .filter(|v| v >> 16 == task)
+    {
         let (group, state) = ((v >> 12 & 0xF) as usize, (v >> 8 & 0xF) as u8);
-        found = if list[0x78 + group] == state { 2 } else { found.max(1) };
+        found = if list[0x78 + group] == state {
+            2
+        } else {
+            found.max(1)
+        };
     }
     found
 }
@@ -618,9 +800,17 @@ pub fn reads() -> Option<Reads> {
     let (m, ped, id) = watched(base)?;
     let [stance, wanted] = read::<[u32; 2]>(m + 0x14)?;
     let barred = (|| {
-        let words = read::<[u32; 3]>(read::<u64>(part(base, id, CONFIG_SLOT)? + 0x1080).filter(|&p| crate::mem::ptr_ok(p))? + 0x18)?;
+        let words = read::<[u32; 3]>(
+            read::<u64>(part(base, id, CONFIG_SLOT)? + 0x1080)
+                .filter(|&p| crate::mem::ptr_ok(p))?
+                + 0x18,
+        )?;
         let masks = read::<[u32; 3]>(base + BARRED_MASKS)?;
-        Some([words[0] & masks[0], words[1] & masks[1], words[2] & masks[2]])
+        Some([
+            words[0] & masks[0],
+            words[1] & masks[1],
+            words[2] & masks[2],
+        ])
     })();
     Some(Reads {
         stance,
@@ -628,10 +818,14 @@ pub fn reads() -> Option<Reads> {
         mode: read::<u32>(m + 0x54)?,
         flags: read::<u32>(m + 0x174)?,
         ped_byte: read::<u8>(ped + 0xED)?,
-        world: read::<u64>(base + WORLD).and_then(|w| read::<u64>(w.wrapping_add(0x20))).and_then(|w| read::<u32>(w.wrapping_add(0x500))),
+        world: read::<u64>(base + WORLD)
+            .and_then(|w| read::<u64>(w.wrapping_add(0x20)))
+            .and_then(|w| read::<u32>(w.wrapping_add(0x500))),
         state_byte: part(base, id, STATE_SLOT).and_then(|x| read::<u8>(x + 0xE40)),
         barred,
-        task: part(base, id, TASKS_SLOT).and_then(|t| read::<[u8; 0x90]>(t + 0x120)).map_or(0, |l| task_in(&l, BARRING_TASK)),
+        task: part(base, id, TASKS_SLOT)
+            .and_then(|t| read::<[u8; 0x90]>(t + 0x120))
+            .map_or(0, |l| task_in(&l, BARRING_TASK)),
     })
 }
 
@@ -649,7 +843,14 @@ pub struct Asked {
 impl std::fmt::Display for Asked {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let say = |b: bool| if b { "yes" } else { "NO" };
-        write!(f, "may be prone: {} (leaving the item check out: {}); first part of the test: {}; the game's own item check: {}", say(self.may), say(self.may_without_item_check), say(self.basics), say(self.items))
+        write!(
+            f,
+            "may be prone: {} (leaving the item check out: {}); first part of the test: {}; the game's own item check: {}",
+            say(self.may),
+            say(self.may_without_item_check),
+            say(self.basics),
+            say(self.items)
+        )
     }
 }
 
@@ -659,14 +860,27 @@ impl std::fmt::Display for Asked {
 pub fn asked() -> Option<Asked> {
     let base = crate::scriptthread::game_base();
     let (m, ped, _) = watched(base)?;
-    if !code_is(base + CAN_BE_PRONE, &CAN_BE_PRONE_ENTRY) || !code_is(base + PRONE_BASICS, &PRONE_BASICS_ENTRY) || !code_is(base + ITEM_WALK, &ITEM_WALK_ENTRY) {
+    if !code_is(base + CAN_BE_PRONE, &CAN_BE_PRONE_ENTRY)
+        || !code_is(base + PRONE_BASICS, &PRONE_BASICS_ENTRY)
+        || !code_is(base + ITEM_WALK, &ITEM_WALK_ENTRY)
+    {
         return None;
     }
     let (holder, flags) = (read::<u64>(m + 8)?, read::<u32>(m + 0x174)?);
-    let may: unsafe extern "system" fn(u64, u32) -> u8 = unsafe { std::mem::transmute(base + CAN_BE_PRONE) };
-    let basics: unsafe extern "system" fn(u64, u32) -> u8 = unsafe { std::mem::transmute(base + PRONE_BASICS) };
-    let items: unsafe extern "system" fn(u64, u32, u32) -> u8 = unsafe { std::mem::transmute(base + ITEM_WALK) };
-    unsafe { Some(Asked { may: may(m, 0) != 0, may_without_item_check: may(m, 1) != 0, basics: basics(holder, flags) != 0, items: items(ped, ITEM_WALK_KIND, 0) != 0 }) }
+    let may: unsafe extern "system" fn(u64, u32) -> u8 =
+        unsafe { std::mem::transmute(base + CAN_BE_PRONE) };
+    let basics: unsafe extern "system" fn(u64, u32) -> u8 =
+        unsafe { std::mem::transmute(base + PRONE_BASICS) };
+    let items: unsafe extern "system" fn(u64, u32, u32) -> u8 =
+        unsafe { std::mem::transmute(base + ITEM_WALK) };
+    unsafe {
+        Some(Asked {
+            may: may(m, 0) != 0,
+            may_without_item_check: may(m, 1) != 0,
+            basics: basics(holder, flags) != 0,
+            items: items(ped, ITEM_WALK_KIND, 0) != 0,
+        })
+    }
 }
 
 /// Takes the hook out and waits until no thread is inside it, before this DLL goes.
@@ -677,7 +891,8 @@ pub fn shutdown() {
     if site == 0 {
         return;
     }
-    let back = read::<u8>(site) == Some(0xe9) && unsafe { crate::vmhook::store_code(site, u64::from_le_bytes(SET_STANCE_ENTRY)) };
+    let back = read::<u8>(site) == Some(0xe9)
+        && unsafe { crate::vmhook::store_code(site, u64::from_le_bytes(SET_STANCE_ENTRY)) };
     #[cfg(not(feature = "experiments"))]
     let _ = back;
     std::thread::sleep(std::time::Duration::from_millis(200));
@@ -695,36 +910,93 @@ mod tests {
     #[test]
     fn trampoline_saves_passes_restores_and_returns() {
         let t = trampoline(0x7ff0_1234_5678);
-        assert_eq!(t[..11], [0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53], "push rax, rcx, rdx, r8, r9, r10, r11: 56 bytes, so the stack is aligned for the call");
-        assert_eq!(t[11..18], [0x48, 0x89, 0xe1, 0x48, 0x83, 0xec, 0x20], "rcx = the saved block, then room for the callee");
+        assert_eq!(
+            t[..11],
+            [
+                0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53
+            ],
+            "push rax, rcx, rdx, r8, r9, r10, r11: 56 bytes, so the stack is aligned for the call"
+        );
+        assert_eq!(
+            t[11..18],
+            [0x48, 0x89, 0xe1, 0x48, 0x83, 0xec, 0x20],
+            "rcx = the saved block, then room for the callee"
+        );
         assert_eq!(t[18..20], [0x48, 0xb8]);
-        assert_eq!(t[28..36], [0xff, 0xd0, 0x48, 0x83, 0xc4, 0x20, 0x84, 0xc0], "call, give the room back, test al: pops leave the flags alone");
-        assert_eq!(t[36..47], [0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x59, 0x58], "popped in the reverse order");
+        assert_eq!(
+            t[28..36],
+            [0xff, 0xd0, 0x48, 0x83, 0xc4, 0x20, 0x84, 0xc0],
+            "call, give the room back, test al: pops leave the flags alone"
+        );
+        assert_eq!(
+            t[36..47],
+            [
+                0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x59, 0x58
+            ],
+            "popped in the reverse order"
+        );
         assert_eq!(t[47], 0x75, "jnz: leave the function out");
-        assert_eq!(49 + usize::from(t[48]), t.len() - 1, "to the ret at the very end");
-        assert_eq!(t[49..57], SET_STANCE_ENTRY, "otherwise the replaced bytes run next");
+        assert_eq!(
+            49 + usize::from(t[48]),
+            t.len() - 1,
+            "to the ret at the very end"
+        );
+        assert_eq!(
+            t[49..57],
+            SET_STANCE_ENTRY,
+            "otherwise the replaced bytes run next"
+        );
         assert_eq!(t[57..63], [0xff, 0x25, 0, 0, 0, 0]);
-        assert_eq!(u64::from_le_bytes(t[63..71].try_into().unwrap()), 0x7ff0_1234_5678);
-        assert_eq!((t[71], t.len(), SET_STANCE % 8), (0xc3, 72, 0), "one aligned eight-byte store puts the jump in");
+        assert_eq!(
+            u64::from_le_bytes(t[63..71].try_into().unwrap()),
+            0x7ff0_1234_5678
+        );
+        assert_eq!(
+            (t[71], t.len(), SET_STANCE % 8),
+            (0xc3, 72, 0),
+            "one aligned eight-byte store puts the jump in"
+        );
     }
 
     #[test]
     fn only_the_crouch_button_is_kept_out_and_only_for_the_held_motion() {
-        let call = u64::from(u32::from_le_bytes(CROUCH_BUTTON_CODE[17..21].try_into().unwrap()));
+        let call = u64::from(u32::from_le_bytes(
+            CROUCH_BUTTON_CODE[17..21].try_into().unwrap(),
+        ));
         assert_eq!(CROUCH_BUTTON_CODE[16], 0xE8);
-        assert_eq!((CROUCH_BUTTON + 21 + call) & 0xffff_ffff, CROUCH_FORM, "the button's call goes to the crouch form");
-        assert_eq!(CROUCH_BUTTON_RETURN, CROUCH_BUTTON + 21, "and comes back right behind it");
-        let jump = u64::from(u32::from_le_bytes(CROUCH_FORM_CODE[12..16].try_into().unwrap()));
-        assert_eq!((CROUCH_FORM + 16 + jump) & 0xffff_ffff, SET_STANCE, "the crouch form ends in set-stance");
+        assert_eq!(
+            (CROUCH_BUTTON + 21 + call) & 0xffff_ffff,
+            CROUCH_FORM,
+            "the button's call goes to the crouch form"
+        );
+        assert_eq!(
+            CROUCH_BUTTON_RETURN,
+            CROUCH_BUTTON + 21,
+            "and comes back right behind it"
+        );
+        let jump = u64::from(u32::from_le_bytes(
+            CROUCH_FORM_CODE[12..16].try_into().unwrap(),
+        ));
+        assert_eq!(
+            (CROUCH_FORM + 16 + jump) & 0xffff_ffff,
+            SET_STANCE,
+            "the crouch form ends in set-stance"
+        );
         assert_eq!(CROUCH_FORM_CODE[6..11], [0xBA, 1, 0, 0, 0], "with stance 1");
         let (site, m) = (0x7ff0_0000_0000 + CROUCH_BUTTON_RETURN, 0x4000);
         assert!(kept_out(site, m, site, 1, m));
         assert!(!kept_out(0, m, site, 1, m), "nothing is held");
         assert!(!kept_out(0, m, 0, 1, m));
         assert!(!kept_out(site, 0, site, 1, 0), "no motion is watched");
-        assert!(!kept_out(site, m, site, 0, m), "standing up is never kept out");
+        assert!(
+            !kept_out(site, m, site, 0, m),
+            "standing up is never kept out"
+        );
         assert!(!kept_out(site, m, site, 2, m));
-        assert!(!kept_out(site, m, site + 1, 1, m), "a crouch from anywhere else goes through: a script, a cutscene, cover");
+        assert!(
+            !kept_out(site, m, site + 1, 1, m),
+            "a crouch from anywhere else goes through: a script, a cutscene, cover"
+        );
         assert!(!kept_out(site, m, site, 1, m + 0x100), "another ped's");
     }
 
@@ -734,10 +1006,22 @@ mod tests {
     fn the_crouch_buttons_own_crouch_is_kept_out_only_while_the_prone_buttons_are_pressed() {
         let site = 0x7ff0_0000_0000 + CROUCH_BUTTON_RETURN;
         assert!(chord_out(site, true, site, 1));
-        assert!(!chord_out(site, false, site, 1), "the crouch button on its own crouches as ever");
-        assert!(!chord_out(0, true, site, 1), "the game's code is not the code this was written for");
-        assert!(!chord_out(site, true, site + 1, 1), "a crouch from anywhere else goes through");
-        assert!(!chord_out(site, true, site, 0) && !chord_out(site, true, site, 2), "only a crouch");
+        assert!(
+            !chord_out(site, false, site, 1),
+            "the crouch button on its own crouches as ever"
+        );
+        assert!(
+            !chord_out(0, true, site, 1),
+            "the game's code is not the code this was written for"
+        );
+        assert!(
+            !chord_out(site, true, site + 1, 1),
+            "a crouch from anywhere else goes through"
+        );
+        assert!(
+            !chord_out(site, true, site, 0) && !chord_out(site, true, site, 2),
+            "only a crouch"
+        );
     }
 
     #[test]
@@ -746,7 +1030,9 @@ mod tests {
         MOTION.store(0x1000, Ordering::Relaxed);
         CALLS.lock().unwrap().clear();
         // r11, r10, r9 (source), r8 (at once), rdx (stance), rcx (motion), rax, return address
-        let call = |from: u64, stance: u64, at_once: u64, source: u64, motion: u64| on_set_stance(&[0, 0, source, at_once, stance, motion, 0, from]);
+        let call = |from: u64, stance: u64, at_once: u64, source: u64, motion: u64| {
+            on_set_stance(&[0, 0, source, at_once, stance, motion, 0, from])
+        };
         for _ in 0..3 {
             call(0x10, 0xdead_0000_0001, 0, 0, 0x1000);
         }
@@ -757,29 +1043,89 @@ mod tests {
             call(0x100 + k, 0, 0, 0, 0x1000);
         }
         let v = CALLS.lock().unwrap().clone();
-        assert_eq!(v[0], Call { from: 0x10, stance: 1, at_once: false, source: 0, times: 4 }, "only the low half is the stance; another ped's request is not counted");
-        assert_eq!(v[1], Call { from: 0x20, stance: 2, at_once: true, source: 7, times: 1 }, "only the low byte says at once");
+        assert_eq!(
+            v[0],
+            Call {
+                from: 0x10,
+                stance: 1,
+                at_once: false,
+                source: 0,
+                times: 4
+            },
+            "only the low half is the stance; another ped's request is not counted"
+        );
+        assert_eq!(
+            v[1],
+            Call {
+                from: 0x20,
+                stance: 2,
+                at_once: true,
+                source: 7,
+                times: 1
+            },
+            "only the low byte says at once"
+        );
         assert_eq!(v.len(), MOST_CALLS);
         stop();
         call(0x30, 1, 0, 0, 0x1000);
-        assert_eq!(CALLS.lock().unwrap().len(), MOST_CALLS, "nothing while not watching");
+        assert_eq!(
+            CALLS.lock().unwrap().len(),
+            MOST_CALLS,
+            "nothing while not watching"
+        );
         MOTION.store(0, Ordering::Relaxed);
         CALLS.lock().unwrap().clear();
         assert_eq!(IN_HOOK.load(Ordering::SeqCst), 0);
-        assert!(part(0, 0x12345, MOTION_SLOT).is_none(), "an id that is not a ped's");
-        assert!(motion_of_ped(0).is_err(), "a ped that cannot be read has no motion, and says so");
-        assert!(!is_motion_of(0x1000, 0x6_0001), "nothing is taken for a motion where the game's lookup code cannot be read");
+        assert!(
+            part(0, 0x12345, MOTION_SLOT).is_none(),
+            "an id that is not a ped's"
+        );
+        assert!(
+            motion_of_ped(0).is_err(),
+            "a ped that cannot be read has no motion, and says so"
+        );
+        assert!(
+            !is_motion_of(0x1000, 0x6_0001),
+            "nothing is taken for a motion where the game's lookup code cannot be read"
+        );
     }
 
     #[test]
     fn the_lookup_code_names_the_tables_this_reads() {
-        let rel = |o: usize| u64::from(u32::from_le_bytes(MOTION_LOOKUP_CODE[o..o + 4].try_into().unwrap()));
-        assert_eq!(MOTION_LOOKUP + 0x1B + rel(0x17), INDEX_STRIDE, "imul ecx, [stride]");
-        assert_eq!(MOTION_LOOKUP + 0x22 + rel(0x1E), INDEX_TABLE, "mov rax, [table]");
+        let rel = |o: usize| {
+            u64::from(u32::from_le_bytes(
+                MOTION_LOOKUP_CODE[o..o + 4].try_into().unwrap(),
+            ))
+        };
+        assert_eq!(
+            MOTION_LOOKUP + 0x1B + rel(0x17),
+            INDEX_STRIDE,
+            "imul ecx, [stride]"
+        );
+        assert_eq!(
+            MOTION_LOOKUP + 0x22 + rel(0x1E),
+            INDEX_TABLE,
+            "mov rax, [table]"
+        );
         assert_eq!(MOTION_LOOKUP + 0x38 + rel(0x34), POOLS, "mov rcx, [pools]");
-        assert_eq!(u32::from(MOTION_LOOKUP_CODE[0x24]), MOTION_SLOT, "add ecx, slot");
-        let at = |o: usize| u64::from(u32::from_le_bytes(MOTION_LOOKUP_CODE[o..o + 4].try_into().unwrap()));
-        assert_eq!((at(0x43), at(0x3C)), (u64::from(MOTION_SLOT) * 0x10, u64::from(MOTION_SLOT) * 0x10 + 8), "storage and element size sit at slot * 10h");
+        assert_eq!(
+            u32::from(MOTION_LOOKUP_CODE[0x24]),
+            MOTION_SLOT,
+            "add ecx, slot"
+        );
+        let at = |o: usize| {
+            u64::from(u32::from_le_bytes(
+                MOTION_LOOKUP_CODE[o..o + 4].try_into().unwrap(),
+            ))
+        };
+        assert_eq!(
+            (at(0x43), at(0x3C)),
+            (
+                u64::from(MOTION_SLOT) * 0x10,
+                u64::from(MOTION_SLOT) * 0x10 + 8
+            ),
+            "storage and element size sit at slot * 10h"
+        );
     }
 
     #[test]
@@ -806,15 +1152,34 @@ mod tests {
         g[0x10 + 3 * 8 + 4..0x10 + 3 * 8 + 6].copy_from_slice(&7u16.to_le_bytes());
         g[5] = 0xFE;
         g[0x10 + 5 * 8..0x10 + 5 * 8 + 4].copy_from_slice(&0x1111_1111u32.to_le_bytes());
-        assert_eq!(type_group(&g), [(0x4F48_5502, 7)], "a removed entry is not a type");
+        assert_eq!(
+            type_group(&g),
+            [(0x4F48_5502, 7)],
+            "a removed entry is not a type"
+        );
         assert_eq!(crate::garage::joaat("normal"), 0x4F48_5502);
 
-        let types = [MotionType { hash: 0x4F48_5502, at: Some(0x1_2345_6780), stances: vec![0, 1, 2] }, MotionType { hash: 0x5777_9727, at: None, stances: vec![] }];
+        let types = [
+            MotionType {
+                hash: 0x4F48_5502,
+                at: Some(0x1_2345_6780),
+                stances: vec![0, 1, 2],
+            },
+            MotionType {
+                hash: 0x5777_9727,
+                at: None,
+                stances: vec![],
+            },
+        ];
         let mut bytes = [0u8; 0x40];
         bytes[0x0C..0x10].copy_from_slice(&0x5777_9727u32.to_le_bytes());
         bytes[0x20..0x28].copy_from_slice(&0x1_2345_6780u64.to_le_bytes());
         bytes[0x31..0x35].copy_from_slice(&0x4F48_5502u32.to_le_bytes());
-        assert_eq!(type_marks(&bytes, &types), [(0x0C, 0x5777_9727, false), (0x20, 0x4F48_5502, true)], "whole words only, and nothing for zeroes");
+        assert_eq!(
+            type_marks(&bytes, &types),
+            [(0x0C, 0x5777_9727, false), (0x20, 0x4F48_5502, true)],
+            "whole words only, and nothing for zeroes"
+        );
     }
 
     #[test]
@@ -824,7 +1189,10 @@ mod tests {
         ends[2] = 25_000;
         ends[9] = u32::MAX;
         ends[4] = 4_000;
-        assert_eq!(action_mode_line(0x204, &ends, 25_000, 5_000), "204/2:20000,4:-1000,9:ever/20000");
+        assert_eq!(
+            action_mode_line(0x204, &ends, 25_000, 5_000),
+            "204/2:20000,4:-1000,9:ever/20000"
+        );
     }
 
     #[test]
@@ -832,16 +1200,28 @@ mod tests {
         let mut l = [0u8; 0x90];
         assert_eq!(task_in(&l, BARRING_TASK), 0);
         l[0x70..0x78].copy_from_slice(&(1u64 << (BARRING_TASK & 63)).to_le_bytes());
-        assert_eq!(task_in(&l, BARRING_TASK), 0, "flagged but the list is empty");
+        assert_eq!(
+            task_in(&l, BARRING_TASK),
+            0,
+            "flagged but the list is empty"
+        );
         l[0x68] = 2;
         l[4..8].copy_from_slice(&(BARRING_TASK << 16 | 3 << 12 | 5 << 8).to_le_bytes());
-        assert_eq!(task_in(&l, BARRING_TASK), 1, "listed, its group is in another state");
+        assert_eq!(
+            task_in(&l, BARRING_TASK),
+            1,
+            "listed, its group is in another state"
+        );
         l[0x78 + 3] = 5;
         assert_eq!(task_in(&l, BARRING_TASK), 2);
         l[0x70..0x78].fill(0);
         assert_eq!(task_in(&l, BARRING_TASK), 0);
         l[0x68..0x6C].copy_from_slice(&(-1i32).to_le_bytes());
         l[0x70..0x78].fill(0xff);
-        assert_eq!(task_in(&l, BARRING_TASK), 0, "a nonsense count reads nothing");
+        assert_eq!(
+            task_in(&l, BARRING_TASK),
+            0,
+            "a nonsense count reads nothing"
+        );
     }
 }

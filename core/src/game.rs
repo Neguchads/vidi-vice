@@ -3,7 +3,7 @@ use crate::locate::Game;
 use crate::log;
 use crate::mem::{ptr_ok, read, read_bytes};
 
-const ENTITY_TYPE_PED: u8 = 3;
+pub(crate) const ENTITY_TYPE_PED: u8 = 3;
 const HANDLE_IDX: u32 = 0x0001_ffff;
 const PED_DUMP: usize = 0x100;
 const ENTITY_POS: u64 = 0x70;
@@ -18,7 +18,11 @@ pub fn position(entity: u64) -> Option<[f32; 3]> {
 pub fn world_position(entity: u64) -> Option<[f32; 3]> {
     let [x, y, z] = position(entity)?;
     let [cx, cy]: [i16; 2] = read(entity + ENTITY_CELL)?;
-    Some([x + f32::from(cx) * CELL_UNIT, y + f32::from(cy) * CELL_UNIT, z])
+    Some([
+        x + f32::from(cx) * CELL_UNIT,
+        y + f32::from(cy) * CELL_UNIT,
+        z,
+    ])
 }
 
 pub fn player_ped(g: &Game) -> Result<u64, String> {
@@ -33,7 +37,10 @@ pub fn player_ped(g: &Game) -> Result<u64, String> {
         return Err(format!("player {player:#x}: no ped handle ({handle:#x})"));
     }
     let mut why = Vec::new();
-    for (name, rva) in [("entity_pools[3]", o.entity_pools + 3 * 8), ("ped_pool", o.ped_pool)] {
+    for (name, rva) in [
+        ("entity_pools[3]", o.entity_pools + 3 * 8),
+        ("ped_pool", o.ped_pool),
+    ] {
         let Some(pool) = read::<u64>(g.base + rva).filter(|&p| ptr_ok(p)) else {
             why.push(format!("{name}: no pool"));
             continue;
@@ -43,7 +50,9 @@ pub fn player_ped(g: &Game) -> Result<u64, String> {
         let flags: u64 = read(pool + 0x28).unwrap_or(0);
         let occ: u32 = read(pool + 0x30).unwrap_or(0);
         if !ptr_ok(storage) || !ptr_ok(flags) || occ == 0 || !(1..=0x4_0000).contains(&elem) {
-            why.push(format!("{name} {pool:#x}: bad header (storage {storage:#x} elem {elem:#x} occ {occ:#x})"));
+            why.push(format!(
+                "{name} {pool:#x}: bad header (storage {storage:#x} elem {elem:#x} occ {occ:#x})"
+            ));
             continue;
         }
         let flag: u32 = read(flags + u64::from(idx) * 4).unwrap_or(0);
@@ -51,19 +60,27 @@ pub fn player_ped(g: &Game) -> Result<u64, String> {
         let ty = read::<u8>(ped + 0x30).unwrap_or(0xff);
         if flag & occ == occ && ty == ENTITY_TYPE_PED {
             static NOTED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            if flag & 0x07fe_0000 != handle & 0xfffe_0000 && NOTED.swap(handle, std::sync::atomic::Ordering::Relaxed) != handle {
-                log!("F5: note: generation mismatch, flag {flag:#x} handle {handle:#x} (used anyway)");
+            if flag & 0x07fe_0000 != handle & 0xfffe_0000
+                && NOTED.swap(handle, std::sync::atomic::Ordering::Relaxed) != handle
+            {
+                log!(
+                    "F5: note: generation mismatch, flag {flag:#x} handle {handle:#x} (used anyway)"
+                );
             }
             return Ok(ped);
         }
-        why.push(format!("{name}: slot {idx} flag {flag:#x} type {ty} handle {handle:#x}"));
+        why.push(format!(
+            "{name}: slot {idx} flag {flag:#x} type {ty} handle {handle:#x}"
+        ));
     }
     Err(why.join("; "))
 }
 
 pub fn dump_pools(g: &Game) {
     for n in 0..16u64 {
-        let Some(pool) = read::<u64>(g.base + g.build.offsets.entity_pools + n * 8).filter(|&p| ptr_ok(p)) else {
+        let Some(pool) =
+            read::<u64>(g.base + g.build.offsets.entity_pools + n * 8).filter(|&p| ptr_ok(p))
+        else {
             continue;
         };
         let storage: u64 = read(pool).unwrap_or(0);
@@ -72,7 +89,9 @@ pub fn dump_pools(g: &Game) {
         let b = read::<u32>(pool + 0x10).unwrap_or(0);
         let flags: u64 = read(pool + 0x28).unwrap_or(0);
         let occ = read::<u32>(pool + 0x30).unwrap_or(0);
-        log!("F6: pool[{n}] {pool:#x} storage {storage:#x} elem {elem:#x} +0xc {a} +0x10 {b} occ {occ:#x}");
+        log!(
+            "F6: pool[{n}] {pool:#x} storage {storage:#x} elem {elem:#x} +0xc {a} +0x10 {b} occ {occ:#x}"
+        );
         if !ptr_ok(storage) || !ptr_ok(flags) || occ == 0 || !(1..=0x4_0000).contains(&elem) {
             continue;
         }
@@ -86,7 +105,12 @@ pub fn dump_pools(g: &Game) {
             let ty = read::<u8>(ent + 0x30).unwrap_or(0xff);
             let vt = read::<u64>(ent).unwrap_or(0).wrapping_sub(g.base);
             let p = world_position(ent).unwrap_or([f32::NAN; 3]);
-            log!("    slot {i}: {ent:#x} type {ty} vtable +{vt:#x} at ({:.2}, {:.2}, {:.2})", p[0], p[1], p[2]);
+            log!(
+                "    slot {i}: {ent:#x} type {ty} vtable +{vt:#x} at ({:.2}, {:.2}, {:.2})",
+                p[0],
+                p[1],
+                p[2]
+            );
             shown += 1;
             if shown == 3 {
                 break;
@@ -108,7 +132,12 @@ pub fn snapshot(g: &Game, prev: Option<&[u8]>) -> Option<Vec<u8>> {
         return None;
     };
     let p = world_position(ped).unwrap_or([f32::NAN; 3]);
-    log!("F5: player ped {ped:#x} at ({:.2}, {:.2}, {:.2})", p[0], p[1], p[2]);
+    log!(
+        "F5: player ped {ped:#x} at ({:.2}, {:.2}, {:.2})",
+        p[0],
+        p[1],
+        p[2]
+    );
     if let Some(prev) = prev {
         for off in (0..PED_DUMP).step_by(4) {
             let a = f32::from_le_bytes(prev[off..off + 4].try_into().unwrap());
@@ -136,7 +165,9 @@ pub fn dump_descs(g: &Game) {
     let live = read::<u32>(pool + 0x10).unwrap_or(0);
     let flags: u64 = read(pool + 0x28).unwrap_or(0);
     let occ = read::<u32>(pool + 0x30).unwrap_or(0);
-    log!("F6: desc pool {pool:#x} storage {storage:#x} elem {elem:#x} cap {cap} live {live} occ {occ:#x}");
+    log!(
+        "F6: desc pool {pool:#x} storage {storage:#x} elem {elem:#x} cap {cap} live {live} occ {occ:#x}"
+    );
     if !ptr_ok(storage) || !ptr_ok(flags) || occ == 0 || !(1..=0x1000).contains(&elem) {
         return;
     }
@@ -146,15 +177,24 @@ pub fn dump_descs(g: &Game) {
             continue;
         }
         let at = storage + i * u64::from(elem);
-        let Some(b) = read_bytes(at, elem as usize) else { continue };
+        let Some(b) = read_bytes(at, elem as usize) else {
+            continue;
+        };
         log!("  desc slot {i} at {at:#x}:");
         for row in b.chunks(16).enumerate() {
             let (r, c) = row;
-            let words: Vec<String> = c.chunks(4).map(|w| {
-                let v = u32::from_le_bytes(w.try_into().unwrap_or([0; 4]));
-                let f = f32::from_bits(v);
-                if f.is_finite() && f != 0.0 && f.abs() > 1e-4 && f.abs() < 1e5 { format!("{v:08x}({f:.3})") } else { format!("{v:08x}") }
-            }).collect();
+            let words: Vec<String> = c
+                .chunks(4)
+                .map(|w| {
+                    let v = u32::from_le_bytes(w.try_into().unwrap_or([0; 4]));
+                    let f = f32::from_bits(v);
+                    if f.is_finite() && f != 0.0 && f.abs() > 1e-4 && f.abs() < 1e5 {
+                        format!("{v:08x}({f:.3})")
+                    } else {
+                        format!("{v:08x}")
+                    }
+                })
+                .collect();
             log!("    +{:03x}: {}", r * 16, words.join(" "));
         }
         shown += 1;

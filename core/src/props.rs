@@ -13,7 +13,11 @@ struct State {
     spawned: Vec<u64>,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { props: Vec::new(), at: 0, spawned: Vec::new() });
+static STATE: Mutex<State> = Mutex::new(State {
+    props: Vec::new(),
+    at: 0,
+    spawned: Vec::new(),
+});
 
 pub fn data_file(name: &str) -> Option<PathBuf> {
     let beside = crate::log::beside(name)?;
@@ -26,7 +30,9 @@ pub fn data_file(name: &str) -> Option<PathBuf> {
 }
 
 pub fn data_text(name: &str) -> Option<String> {
-    data_file(name).and_then(|p| std::fs::read_to_string(p).ok()).or_else(|| embedded(name).and_then(|v| String::from_utf8(v).ok()))
+    data_file(name)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .or_else(|| embedded(name).and_then(|v| String::from_utf8(v).ok()))
 }
 
 #[cfg(feature = "embed")]
@@ -34,7 +40,20 @@ fn embedded(name: &str) -> Option<Vec<u8>> {
     macro_rules! files {
         ($($f:literal),*) => { match name { $($f => Some(include_bytes!(concat!(env!("WORLDSMITH_DATA"), "/", $f)).to_vec()),)* _ => None } };
     }
-    files!("names.txt", "names2.txt", "vehicles.txt", "props.txt", "vehicle-names.txt", "property-names.tsv", "liveries.tsv", "unique-variants.tsv", "vehicle-presets.tsv", "ped-models.tsv", "weapon-models.txt", "animations.tsv")
+    files!(
+        "names.txt",
+        "names2.txt",
+        "vehicles.txt",
+        "props.txt",
+        "vehicle-names.txt",
+        "property-names.tsv",
+        "liveries.tsv",
+        "unique-variants.tsv",
+        "vehicle-presets.tsv",
+        "ped-models.tsv",
+        "weapon-models.txt",
+        "animations.tsv"
+    )
 }
 
 #[cfg(not(feature = "embed"))]
@@ -61,7 +80,9 @@ fn parse(text: &str) -> Vec<(String, u64)> {
 }
 
 pub fn load() {
-    let Some(text) = data_text("props.txt") else { return log!("props: no props.txt; F11 copies the nearest prop") };
+    let Some(text) = data_text("props.txt") else {
+        return log!("props: no props.txt; F11 copies the nearest prop");
+    };
     let props = parse(&text);
     log!("props: {} props", props.len());
     let mut s = STATE.lock().unwrap();
@@ -80,22 +101,37 @@ pub fn step(by: isize) {
 }
 
 pub fn spawn(g: &Game) {
-    let Some((name, hash)) = ({ let s = STATE.lock().unwrap(); s.props.get(s.at).cloned() }) else {
+    let Some((name, hash)) = ({
+        let s = STATE.lock().unwrap();
+        s.props.get(s.at).cloned()
+    }) else {
         if let Some(o) = crate::spawn::spawn_ahead(g, 3.0) {
             STATE.lock().unwrap().spawned.push(o);
         }
         return;
     };
-    let Some(model) = crate::spawn::model_by_hash(g, hash) else { return log!("props: {name}: model {hash:#x} not in this build") };
-    let (Ok(ped), Some(mi)) = (player_ped(g), crate::spawn::model_info(g, model)) else { return };
-    let (Some(me), Some(rot)) = (world_position(ped), read::<[[f32; 4]; 3]>(ped + 0x40)) else { return };
+    let Some(model) = crate::spawn::model_by_hash(g, hash) else {
+        return log!("props: {name}: model {hash:#x} not in this build");
+    };
+    let (Ok(ped), Some(mi)) = (player_ped(g), crate::spawn::model_info(g, model)) else {
+        return;
+    };
+    let (Some(me), Some(rot)) = (world_position(ped), read::<[[f32; 4]; 3]>(ped + 0x40)) else {
+        return;
+    };
     let r = read::<f32>(mi + 0x2c).unwrap_or(1.0).clamp(0.3, 10.0);
     let bottom = read::<f32>(mi + 0x38).unwrap_or(0.0);
     let ahead = 1.0 + r;
-    let at = [me[0] + rot[1][0] * ahead, me[1] + rot[1][1] * ahead, me[2] - 1.0 - bottom];
+    let at = [
+        me[0] + rot[1][0] * ahead,
+        me[1] + rot[1][1] * ahead,
+        me[2] - 1.0 - bottom,
+    ];
     match crate::spawn::spawn_model(g, model, at, [-rot[1][0], -rot[1][1]]) {
         Some(o) => {
-            log!("props: spawned {name} ({o:#x}) {ahead:.1} m ahead; textures may take a few seconds");
+            log!(
+                "props: spawned {name} ({o:#x}) {ahead:.1} m ahead; textures may take a few seconds"
+            );
             STATE.lock().unwrap().spawned.push(o);
         }
         None => log!("props: {name}: spawn failed"),

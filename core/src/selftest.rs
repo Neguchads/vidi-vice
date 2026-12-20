@@ -51,7 +51,10 @@ pub(crate) fn run_if_requested() -> bool {
     let _ = bg_log::try_push(
         crate::bg_log::Level::SelfTest,
         "selftest",
-        format!("SELFTEST: build {build_name} (expect 1.0.2.1): {}", if build_ok { "PASS" } else { "FAIL" }),
+        format!(
+            "SELFTEST: build {build_name} (expect 1.0.2.1): {}",
+            if build_ok { "PASS" } else { "FAIL" }
+        ),
     );
 
     // Wait for a steady player ped.
@@ -76,7 +79,10 @@ pub(crate) fn run_if_requested() -> bool {
     let _ = bg_log::try_push(
         crate::bg_log::Level::SelfTest,
         "selftest",
-        format!("SELFTEST: player ped steady: {}", if ped_ok { "PASS" } else { "FAIL" }),
+        format!(
+            "SELFTEST: player ped steady: {}",
+            if ped_ok { "PASS" } else { "FAIL" }
+        ),
     );
 
     // Read-only prologue checks on every registered RVA.
@@ -105,7 +111,10 @@ pub(crate) fn run_if_requested() -> bool {
     let _ = bg_log::try_push(
         crate::bg_log::Level::SelfTest,
         "selftest",
-        format!("SELFTEST: MetaPed store reads: {}", if metaped_ok { "PASS" } else { "FAIL" }),
+        format!(
+            "SELFTEST: MetaPed store reads: {}",
+            if metaped_ok { "PASS" } else { "FAIL" }
+        ),
     );
 
     let overall = build_ok && ped_ok && rva_fail == 0 && metaped_ok;
@@ -117,7 +126,10 @@ pub(crate) fn run_if_requested() -> bool {
             if overall { "PASS" } else { "FAIL" }
         ),
     );
-    log!("selftest: overall {}", if overall { "PASS" } else { "FAIL" });
+    log!(
+        "selftest: overall {}",
+        if overall { "PASS" } else { "FAIL" }
+    );
     overall
 }
 

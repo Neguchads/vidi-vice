@@ -66,8 +66,8 @@ pub(crate) const HOOKS: &[HookEntry] = &[
         rva: 0x04D9_FA40,
         patch_len: 16,
         expect_bytes: Some(&[
-            0x48, 0x83, 0xec, 0x28, 0xe8, 0x17, 0x00, 0x00, 0x00, 0x48, 0x85,
-            0xc0, 0x74, 0x09, 0x48, 0x8b,
+            0x48, 0x83, 0xec, 0x28, 0xe8, 0x17, 0x00, 0x00, 0x00, 0x48, 0x85, 0xc0, 0x74, 0x09,
+            0x48, 0x8b,
         ]),
         owner: "character_editor.rs",
         conflict_with: &[],
@@ -77,8 +77,8 @@ pub(crate) const HOOKS: &[HookEntry] = &[
         rva: 0x04F9_5310,
         patch_len: 16,
         expect_bytes: Some(&[
-            0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55,
-            0x53, 0x48, 0x83, 0xec, 0x58,
+            0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83,
+            0xec, 0x58,
         ]),
         owner: "character_editor.rs",
         conflict_with: &[],
@@ -88,8 +88,8 @@ pub(crate) const HOOKS: &[HookEntry] = &[
         rva: 0x04DA_4DB0,
         patch_len: 16,
         expect_bytes: Some(&[
-            0x56, 0x57, 0x48, 0x83, 0xec, 0x28, 0x8b, 0x81, 0xd4, 0x01, 0x00,
-            0x00, 0x85, 0xc0, 0x7e, 0x4a,
+            0x56, 0x57, 0x48, 0x83, 0xec, 0x28, 0x8b, 0x81, 0xd4, 0x01, 0x00, 0x00, 0x85, 0xc0,
+            0x7e, 0x4a,
         ]),
         owner: "character_editor.rs",
         conflict_with: &[],
@@ -99,8 +99,8 @@ pub(crate) const HOOKS: &[HookEntry] = &[
         rva: 0x0007_46E0,
         patch_len: 16,
         expect_bytes: Some(&[
-            0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55,
-            0x53, 0x48, 0x83, 0xec, 0x38,
+            0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83,
+            0xec, 0x38,
         ]),
         owner: "character_editor.rs",
         conflict_with: &[],
@@ -395,8 +395,7 @@ struct FaultWindow {
     faults: Vec<std::time::Instant>,
 }
 
-static FAULT_TRACKER: Mutex<Vec<(&'static str, FaultWindow)>> =
-    Mutex::new(Vec::new());
+static FAULT_TRACKER: Mutex<Vec<(&'static str, FaultWindow)>> = Mutex::new(Vec::new());
 
 const FAULT_WINDOW_SEC: u64 = 30;
 const FAULT_LIMIT: usize = 3;
@@ -483,10 +482,7 @@ mod tests {
                     // Section references (SUB + k) are section ids, not action ids.
                     continue;
                 }
-                assert!(
-                    seen.insert(i),
-                    "duplicate action id {i} in menu sections"
-                );
+                assert!(seen.insert(i), "duplicate action id {i} in menu sections");
             }
         }
     }
@@ -550,7 +546,9 @@ mod tests {
         collect_text_files(root_path.join("translations"), &mut files);
         collect_text_files(root_path.join("docs"), &mut files);
         for f in &files {
-            let Ok(text) = std::fs::read_to_string(f) else { continue };
+            let Ok(text) = std::fs::read_to_string(f) else {
+                continue;
+            };
             let lower = text.to_ascii_lowercase();
             for title in &forbidden_titles {
                 assert!(
@@ -561,12 +559,18 @@ mod tests {
             }
         }
         // Rule 2: no static game dump tables committed in the repo.
-        let dump_names = ["vehicles.txt", "peds.txt", "wardrobe_catalog.inc", "zrox_tables.hpp"];
+        let dump_names = [
+            "vehicles.txt",
+            "peds.txt",
+            "wardrobe_catalog.inc",
+            "zrox_tables.hpp",
+        ];
         for f in &files {
             let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
             for dump in &dump_names {
                 assert_ne!(
-                    name, *dump,
+                    name,
+                    *dump,
                     "Rule 2 violation: static game dump `{dump}` committed at {}",
                     f.display()
                 );
@@ -576,7 +580,9 @@ mod tests {
 }
 
 fn collect_text_files(dir: std::path::PathBuf, out: &mut Vec<std::path::PathBuf>) {
-    let Ok(read_dir) = std::fs::read_dir(&dir) else { return };
+    let Ok(read_dir) = std::fs::read_dir(&dir) else {
+        return;
+    };
     for entry in read_dir.flatten() {
         let path = entry.path();
         if path.is_dir() {

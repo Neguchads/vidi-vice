@@ -1,33 +1,29 @@
 # Roadmap — Vidi Vice
 
-Master integration plan unifying **WorldSmith + Zyder Prone Edition**, **Chiev VI / Modmee Character Editor**, and **Kerosene (MIT)** into one complete, conflict-free Rust 2024 mod menu. See [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md) for full architecture, background logging, conflict guard, and acceptance criteria.
+## Current checkpoint — 2026-12-20
 
-## Done
+- **Branch sync:** `tests` is synced with `origin/tests`; `main` and `development` are both `d445d6b`. The only permanent remote branches are `main`, `development`, and `tests`. PR [#7](https://github.com/Neguchads/vidi-vice/pull/7) is open from `tests` to `development` at the current `tests` head.
+- **Review:** independent static review of PR #7 at `06d7f5e` found no actionable issues. It explicitly does not substitute for live runtime evidence; no CI run/status exists for this head.
+- **Runtime status:** the user confirms that the current installed version is working in game. The assistant did not reproduce gameplay in this session because the surfaced window was Diablo III; treat this as user-confirmed status without a recorded scenario or capture.
+- **Release gate:** the user authorized merging PR #7. The package script requires 11 external data-list files; only 3 were located in the searched roots, leaving 8 missing. CI has no run/status for the PR head. Record both as release follow-ups; do not claim an uploaded release package.
+- **Proof status:** the source/build and unit coverage are documented in the specs. The menu and gameplay features are not yet certified in the live target build. Map reveal/restore is the first high-risk runtime criterion: an earlier grid implementation failed in the user's test, and the guarded replacement still needs the full on/off/transition scenario.
+- **Parallel work:** three detached, dirty worktree snapshots were found at `bf8818d` and `42d2d3e`, behind the current review branch. Some edits may duplicate already integrated work. Preserve them; the local verification record inventories paths and diff counts. Do not reset, clean, or merge them wholesale.
 
-- **WorldSmith + Zyder Prone Edition baseline**: Native Rust 2024 loader (`worldsmith.dll`) and menu core (`worldsmith_core.dll`), prone & firing while prone, standalone VISE plugin (`prone-firing.asi`), DualSense & Larp pad support, 4-language menu (`en`, `ru`, `tr`, `zh-CN`).
-- **Feature Gap Maps**:
-  - [docs/CHIEV_VI_GAP_MAP.md](docs/CHIEV_VI_GAP_MAP.md) — `Lechefdev/chiev-vi` vs. Vidi Vice
-  - [docs/KEROSENE_GAP_MAP.md](docs/KEROSENE_GAP_MAP.md) — `ACDevkit/Kerosene` vs. Chiev VI vs. Vidi Vice
-- **Character Editor v1 (`core/src/character_editor.rs`)**: 36 body sliders (55 SixNG controls), 2 macro sliders, 4-matrix height scaling (`0.942`–`1.25`), 30-bone face sculpting via `vmhook`, compare toggle, bounded randomize, 5 persistent presets, and 4-language translations.
-- **Aggressive Autodrive & Police Evasion (`core/src/car.rs`)**: Solo, Ghost driver (invisible AI driver so you can shoot solo), and Partner driver modes; `To waypoint`, `Evade police`, and `Wander` modes; `Normal` / `Fast (skip lights)` / `Aggressive (cut traffic)` styles; `72`–`324 km/h` speed; anti-stuck reverse watchdog. Autodrive fix: the drive task is only re-issued when the resolved target changes (no 1.5 s reset in Evade police), `To waypoint` stops cleanly on arrival instead of reversing in a loop, and the anti-stuck recovery only runs in Fast/Aggressive styles after 6 s stopped.
-- **Neguchads Landing Page & Governance**: Custom SVG hero & light/dark feature cards (`docs/assets/readme/`), `README.md`, `README.pt-BR.md`, `NOTICE.md` (§7(b)), `HANDOFF.md`, `NOTAS.md`, `docs/DECISIONS.md`, and [docs/INTEGRATION_BLUEPRINT.md](docs/INTEGRATION_BLUEPRINT.md).
-- **Easy install and removal**: [docs/INSTALL.md](docs/INSTALL.md), `tools/install.cmd` and `tools/uninstall.cmd`; supports release (single DLL) and source-build layouts, custom launcher paths, and paths with spaces / exclamation marks.
-- **Background logs and panic reports**: bounded writer, separate `vidi-vice-crash.log`, 2 MiB rotation, user-profile redaction, and tests for queue saturation, crash routing, and rotation.
-- **Phase 0 - Reliability & Telemetry (complete)**: `conflict_guard.rs` (build `1.0.2.1` RVA registry, static overlap/hotkey/ID/Rule 2/Rule 3 tests, runtime foreign-hook preflight & quarantine), 3-in-30s fault circuit breaker in `crate::guard`, opt-in `selftest.run` (`selftest.rs`) with read-only prologue/entity checks. `cargo test --release --locked`, `--features skills`, `--features experiments`: all green.
-- **Menu stability & spawn lists (2026-12-12)**: menu actions run on their own thread with a polled status; `scriptspawn` tasks abort when the task type is gone (12 s total, 4 unanswered polls) and honour a cancellation epoch; `Ctrl+Shift+F8` or holding B resets a stuck menu and gives the controller back; `tools/make_spawn_data.py` builds `vehicles.txt` (340 models) and `ped-models.tsv` (863 peds) into the data folder from the public Kerosene/chiev name lists, keyed by MurmurHash3 and verified against chiev's table; `menu::load` accepts names with spaces and a zero/absent size and asks the game for the size at run time.
+## Priority order
 
-## In Progress
+1. **Expand and adjust bodyguards.** Audit the current spawn/count/model selection, squad switching, follow/escort and vehicle behavior, combat orders, dismissal and cleanup. Define observable Given/When/Then cases first, including regressions for the script-thread fix, then implement and verify the requested changes in game.
+2. **Reconcile detached worktrees safely.** For each snapshot, compare its commit ancestry and dirty/untracked file diff against current `origin/tests`; classify already integrated, unique, conflicting, and local-only content. Preserve the original snapshots until unique behavior is integrated and verified.
+3. **Resume upstream parity by source version.** Continue the Kerosene 0.13.5 release delta, then Chiev VI 0.7.6. Record release/tag, feature IDs, license/credit, implementation difference, and proof separately.
+4. **Close static coverage gaps.** Add checks for submenu references/reachability and global serialized setting-key uniqueness; continue conflict checks for registered hooks.
+5. **Publish the next release when packaging is ready.** Obtain all 11 external data lists, review provenance/licenses, verify a CI run or document why it cannot run, package and validate the installer/checksums, then update the GitHub homepage/About metadata and publish.
 
-- **PR #2 review and merge**: includes the autopilot feature plus install guide/scripts; run local tests and CI, then address review findings.
-- **Live in-game QA on build `1.0.2.1`** for Character Editor v1, Aggressive Autodrive, 340 vehicle spawns, 1,424 scenario animations, menu/weapon/tuning responsiveness and both emergency resets; the automated tests do not verify runtime hooks or visuals.
-- **Live log verification:** The final core is installed in `B:\Jogos\GTA6 Vodka\mods\`. Confirm post-install evidence in `data\worldsmith\vidi-vice.log` and `vidi-vice-crash.log`, including each observable action result. Native exceptions and GPU device removal remain host/runtime diagnostics.
+## Completion gates
 
-## Planned (7-Phase Integration Roadmap)
+A feature moves to `Runtime verified` only when its own Given/When/Then scenario passes in the target build and evidence identifies the exact commit/DLL hash. A mapped upstream row, passing Rust test, or successful build alone is insufficient. Do not report an aggregate percentage unless the counted acceptance criteria and denominator are explicit.
 
-- **Phase 1 — Character Editor v2**: *Stand Straight When Taller* (`0x048ADB00`, `0x048AB3F0`, `0x048AB43B`), *Clothes Fit + Arm Length* (`gm_*`), animated-DOF echo skip, localized status toasts.
-- **Phase 1 — Character Editor v2**: *Stand Straight When Taller* (`0x048ADB00`, `0x048AB3F0`), *Clothes Fit + Arm Length* (`gm_*`), animated-DOF echo skip, localized status toasts.
-- **Phase 2 — UX, Input & Capture Safety**: WASD pass-through with menu open, runner-aware hotkeys (`larp`/`Vodka`/`darner`/`MiniXS`), *Hide From Capture* (`WDA_EXCLUDEFROMCAPTURE`), *Clean Recording Mode*, *Ghost Observer (1-click)*, plus **Palmline** Rust tabs (`Q/E`, `LB/RB`), Favorites, Profiles, 1-key presets (`Drive`/`Chaos`/`Calm`), and live FPS/RAM footer.
-- **Phase 3 — World, Police & Teleport Parity**: *Reveal Map*, *6 Stars + Lock Wanted*, *Clear police attention* (`larp-trainer`), *Lock Cash/Bank* + *Maintain minimum balance*, *Stealth*, *Hunger & Fatigue* + *Live gym sets*, *No Key Needed*, *Infinite Fuel*, *Undo Last Teleport*, *Safe Ground Landing*, *Named Bookmarks*, optional CC BY 4.0 landmarks.
-- **Phase 4 — Vehicles, Weapons & NPCs**: Live RGB paint + nitrous, smart tracker removal (1.5 s / 5 s re-check), *Flying car* & *Into nearest train* (WorldSmith upstream), vehicle stunts, speedometer (`mph`/`km/h`/`m/s` + peak), carry-class Loadout Builder (no drops), *Teleport gun* & `aim.rs`, NPC Inspector + 3D marker, Saved NPCs, Squad tactics.
-- **Phase 5 — Runtime Appearance, Animations & Animals**: Runtime-enumerated Wardrobe & Tattoos (Rule 2 compliant), *Character Looks*, *Stay Undressed*, 1,424 scenario animations, *Animal Controls* (including bird flight).
-- **Phase 6 — Ecosystem & Polish**: `pl.toml` (Palmline), `pt-BR.toml`, `es.toml`, `fr.toml` menu translations, custom `.ini` themes, sandboxed `.asi` Addon API, SHA-256 updater script.
+## Authoritative references
+
+- [Specification index](specs/INDEX.md) — requirements and proof status by domain.
+- [Documentation index](docs/INDEX.md) — focused design, crosswalk, audit, and install records.
+- [Project system](docs/PROJECT_SYSTEM.md) — worktree, implementation, verification and release rules.
+- [Historical roadmap snapshots](docs/history/ROADMAP_HISTORY.md) — chronology only; current status is defined above.

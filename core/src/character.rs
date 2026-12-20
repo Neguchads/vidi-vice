@@ -18,7 +18,12 @@ const GET_RELATIONSHIP_STAT_INT: u64 = 0x3BD8_29C2_732F_126A;
 const BREAKDOWN: u64 = 0xD91F_18C8_268D_CF73;
 const FLOW_FLAG: u64 = 0xD0D3_FDB7_0A5F_EE95;
 const STATE_KEYS: [u32; 4] = [0x2948_DE57, 0x8D39_A637, 0x7B63_028A, 0xF1AC_EF1C];
-pub const STATES: [&str; 4] = ["Running on Empty", "Not So Hot", "Crazy in Love", "Hot Together"];
+pub const STATES: [&str; 4] = [
+    "Running on Empty",
+    "Not So Hot",
+    "Crazy in Love",
+    "Hot Together",
+];
 pub static BOND: AtomicUsize = AtomicUsize::new(0);
 
 fn f(x: f32) -> u64 {
@@ -68,7 +73,9 @@ fn release_bond() {
         native(SET_RELATIONSHIP_LOWER_BOUND, &[stat(0x403B_B5C0)]);
     }
     let v = native(GET_RELATIONSHIP_VALUE, &[]).map_or(0.0, |r| f32::from_bits(r[0] as u32));
-    let s = (1..4).filter(|&s| v >= stat(STATE_KEYS[s]) as u32 as i32 as f32).count();
+    let s = (1..4)
+        .filter(|&s| v >= stat(STATE_KEYS[s]) as u32 as i32 as f32)
+        .count();
     native(SET_RELATIONSHIP_STATE, &[s as u64]);
 }
 
@@ -91,7 +98,11 @@ pub fn pick_bond(k: usize) -> String {
             return format!("relationship: the game decides ({})", bond_label());
         }
         force_bond(k - 1);
-        format!("relationship held at {} (reads {})", STATES[k - 1], bond_label())
+        format!(
+            "relationship held at {} (reads {})",
+            STATES[k - 1],
+            bond_label()
+        )
     })
     .unwrap_or_else(|| "script thread not ready".into())
 }
@@ -134,7 +145,10 @@ pub(crate) fn temper_label(c: usize) -> &'static str {
     match condition(ch) {
         3 => "Irredeemable",
         1 | 2 => "Psycho (cracked)",
-        _ => LEVELS.iter().position(|&l| l == level(ch)).map_or("none", |k| TEMPERS[k]),
+        _ => LEVELS
+            .iter()
+            .position(|&l| l == level(ch))
+            .map_or("none", |k| TEMPERS[k]),
     }
 }
 
@@ -184,14 +198,20 @@ pub fn pick_temper_for(c: usize, k: usize) -> String {
         ORIG.lock().unwrap()[c].get_or_insert_with(|| (value(ch), condition(ch)));
         TEMPER[c].store(k, Ordering::Relaxed);
         let lv = force_temper(c, k - 1);
-        format!("{who}: {} held (level {lv}, value {:.0})", TEMPERS[k - 1], value(ch))
+        format!(
+            "{who}: {} held (level {lv}, value {:.0})",
+            TEMPERS[k - 1],
+            value(ch)
+        )
     })
     .unwrap_or_else(|| "script thread not ready".into())
 }
 
 pub fn temper_scan() -> String {
     crate::scriptthread::call(|| {
-        let Some(c) = lead() else { return "not playing Jason or Lucia".to_string() };
+        let Some(c) = lead() else {
+            return "not playing Jason or Lucia".to_string();
+        };
         let ch = u64::from(LEADS[c]);
         let (v0, c0) = (value(ch), condition(ch));
         let mut edges = Vec::new();
@@ -207,12 +227,19 @@ pub fn temper_scan() -> String {
         native(SET_TEMPER_CONDITION, &[ch, c0 as u64]);
         let mut t = TARGET.lock().unwrap();
         for (j, &(top, lv)) in edges.iter().enumerate() {
-            let Some(k) = LEVELS.iter().position(|&l| l == lv) else { continue };
+            let Some(k) = LEVELS.iter().position(|&l| l == lv) else {
+                continue;
+            };
             if k < 3 {
-                t[k] = edges.get(j + 1).map_or(top - 50.0, |&(next, _)| (top + next) / 2.0);
+                t[k] = edges
+                    .get(j + 1)
+                    .map_or(top - 50.0, |&(next, _)| (top + next) / 2.0);
             }
         }
-        format!("value {v0}: bands (from, level) {edges:?}; targets now {:?}", *t)
+        format!(
+            "value {v0}: bands (from, level) {edges:?}; targets now {:?}",
+            *t
+        )
     })
     .unwrap_or_else(|| "script thread not ready".into())
 }
@@ -220,7 +247,10 @@ pub fn temper_scan() -> String {
 pub(crate) fn tick() {
     static NEXT: Mutex<Option<Instant>> = Mutex::new(None);
     let bond = BOND.load(Ordering::Relaxed);
-    let picks = [TEMPER[0].load(Ordering::Relaxed), TEMPER[1].load(Ordering::Relaxed)];
+    let picks = [
+        TEMPER[0].load(Ordering::Relaxed),
+        TEMPER[1].load(Ordering::Relaxed),
+    ];
     if bond == 0 && picks == [0, 0] {
         return;
     }
@@ -250,7 +280,6 @@ pub(crate) const RELEASE_OUTFIT: u64 = 0x73D9_CF64_D856_1193;
 const SET_ARMOUR_PROFILE: u64 = 0x3A50_3835_85BB_93AA;
 const ARMOUR_ZONE_MAX: u64 = 0x9B2B_5774_6024_69A3;
 const SET_ARMOUR_ZONE_HEALTH: u64 = 0xC335_7AF4_A6E5_DEC9;
-const GET_PED_TOTAL_ARMOUR: u64 = 0x6FC6_758E_4241_EB7C;
 const VEST_MALE: u32 = 0x63EE_BFA8;
 const VEST_FEMALE: u32 = 0xAA9D_ECEF;
 
@@ -258,11 +287,31 @@ fn zone_max(p: [u64; 2], z: u64) -> f32 {
     native(ARMOUR_ZONE_MAX, &[p[0], p[1], z]).map_or(-1.0, |r| f32::from_bits(r[0] as u32))
 }
 
+fn armour_status(current: f32, maximum: f32) -> String {
+    if maximum.is_finite() && maximum > 0.0 && current.is_finite() {
+        format!("armour {current:.0}/{maximum:.0}")
+    } else {
+        "no armour (the vest did not go on)".into()
+    }
+}
+
 fn refill(p: [u64; 2]) {
-    native(SET_ARMOUR_PROFILE, &[p[0], p[1], u64::from(crate::garage::joaat("standard_player_armour"))]);
-    for z in [1, 0, 2, 3, 4, 5] {
+    native(
+        SET_ARMOUR_PROFILE,
+        &[
+            p[0],
+            p[1],
+            u64::from(crate::garage::joaat("standard_player_armour")),
+        ],
+    );
+    for z in 0..6 {
         let m = zone_max(p, z);
-        native(SET_ARMOUR_ZONE_HEALTH, &[p[0], p[1], u64::from(m.to_bits()), z]);
+        if m.is_finite() && m > 0.0 {
+            native(
+                SET_ARMOUR_ZONE_HEALTH,
+                &[p[0], p[1], u64::from(m.to_bits()), z],
+            );
+        }
     }
 }
 
@@ -276,34 +325,91 @@ pub fn armour(g: &Game) -> String {
         return "no player".into();
     };
     let vest = if male { VEST_MALE } else { VEST_FEMALE };
-    let worn = crate::scriptthread::call(move || zone_max(p, 1) > 0.0).unwrap_or(false);
-    if !worn {
-        let made = crate::scriptspawn::run_task(g, || crate::scriptspawn::owns(OUTFIT_TASK), OUTFIT_TASK, REQUEST_OUTFIT_FOR_PED_FROM_KIT, move |token| {
-            vec![p[0], p[1], u64::from(vest), u64::from(crate::garage::joaat("base")), 0, u64::from(token)]
-        });
-        if let Some((o, thread)) = made.filter(|(o, _)| o[0] as u32 != 0) {
-            crate::scriptthread::call_in(thread, || crate::scriptspawn::owns(OUTFIT_TASK), std::time::Duration::from_secs(5), move || {
-                native(APPLY_INVENTORY_ITEM_TO_PED, &[p[0], p[1], o[0], o[1], 1]);
-                native(RELEASE_OUTFIT, &[o[0], o[1]]);
-            });
-        }
-        for _ in 0..20 {
+    let profile_ped = p;
+    if crate::scriptthread::call(move || {
+        native(
+            SET_ARMOUR_PROFILE,
+            &[
+                profile_ped[0],
+                profile_ped[1],
+                u64::from(crate::garage::joaat("standard_player_armour")),
+            ],
+        )
+        .is_some()
+    })
+    .unwrap_or(false)
+    {
+        for _ in 0..3 {
             if crate::scriptthread::call(move || zone_max(p, 1) > 0.0).unwrap_or(false) {
                 break;
             }
             crate::nap(std::time::Duration::from_millis(250));
         }
     }
-    let total = crate::scriptthread::call(move || {
+    let worn = crate::scriptthread::call(move || zone_max(p, 1) > 0.0).unwrap_or(false);
+    if !worn {
+        let made = crate::scriptspawn::run_task(
+            g,
+            || crate::scriptspawn::owns(OUTFIT_TASK),
+            OUTFIT_TASK,
+            REQUEST_OUTFIT_FOR_PED_FROM_KIT,
+            move |token| {
+                vec![
+                    p[0],
+                    p[1],
+                    u64::from(vest),
+                    u64::from(crate::garage::joaat("base")),
+                    0,
+                    u64::from(token),
+                ]
+            },
+        );
+        if let Some((o, thread)) = made.filter(|(o, _)| o[0] as u32 != 0) {
+            crate::scriptthread::call_in(
+                thread,
+                || crate::scriptspawn::owns(OUTFIT_TASK),
+                std::time::Duration::from_secs(5),
+                move || {
+                    native(APPLY_INVENTORY_ITEM_TO_PED, &[p[0], p[1], o[0], o[1], 1]);
+                    native(RELEASE_OUTFIT, &[o[0], o[1]]);
+                },
+            );
+        }
+        for _ in 0..60 {
+            if crate::scriptthread::call(move || zone_max(p, 1) > 0.0).unwrap_or(false) {
+                break;
+            }
+            crate::nap(std::time::Duration::from_millis(250));
+        }
+    }
+    let Some((current, maximum)) = crate::scriptthread::call(move || {
         refill(p);
-        native(GET_PED_TOTAL_ARMOUR, &p).map_or(0.0, |r| f32::from_bits(r[0] as u32))
+        let current = native(crate::player::VI_GET_PED_VITAL, &[p[0], p[1], 1])
+            .map_or(0.0, |r| f32::from_bits(r[0] as u32));
+        let maximum = zone_max(p, 1);
+        Some((current, maximum))
     })
-    .unwrap_or(0.0);
-    if total > 0.0 { format!("armour {total:.0}") } else { "no armour (the vest did not go on)".into() }
+    .flatten() else {
+        return "could not read armour vital".into();
+    };
+    armour_status(current, maximum)
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn armour_status_reads_the_vital_instead_of_the_unrelated_damage_modifier_native() {
+        assert_eq!(super::armour_status(125.0, 150.0), "armour 125/150");
+        assert_eq!(
+            super::armour_status(0.0, 0.0),
+            "no armour (the vest did not go on)"
+        );
+        assert_eq!(
+            super::armour_status(f32::NAN, 150.0),
+            "no armour (the vest did not go on)"
+        );
+    }
+
     #[test]
     fn lead_hashes() {
         assert_eq!(crate::garage::joaat("jason"), super::LEADS[0]);
