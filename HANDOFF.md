@@ -4,19 +4,18 @@
 
 - **Repository:** branch `tests` is clean and synced with `origin/tests`; `main` and `development` are both `d445d6b`. The remote has exactly three permanent refs: `main`, `development`, `tests`.
 - **PR #7:** open, `tests` → `development`, at the current `tests` head. The PR description includes project-system changes and verification. There are no CI runs/statuses for the current head. Independent static review of code head `06d7f5e` found no actionable issue; subsequent commits update continuity docs only. The review did not cover gameplay.
-- **Current blocker:** no verified in-game pass for menu traversal, map reveal/restore, or other gameplay effects. The previous grid reveal attempt failed; the newer guarded map-fog path is unverified.
-- **Runtime attempt:** starting the Vodka launcher produced a window/process association that displayed Diablo III. No in-game input was sent. Treat runtime verification as blocked until the actual GTA VI target window is identified unambiguously.
+- **Runtime status:** the user confirms the current installed version is working in game. The assistant could not reproduce it in this session because the surfaced window displayed Diablo III; no gameplay input was sent and no scenario evidence was captured.
+- **Merge authorization:** the user authorized merging PR #7 into `development`. Local tests/build/fmt/clippy and the independent static review passed at the code head; no GitHub Actions run/status exists. The PR merge is the next action.
 - **Release blocker:** `tools/package.py` requires 11 game-derived list files outside Git. Search found only `vehicles.txt`, `vehicle-names.txt`, and `ped-models.tsv` in the checked roots; eight remain missing. Do not include game-derived data in the repository or release without separate license review.
 - **Parallel worktrees:** three dirty detached snapshots at `bf8818d`/`42d2d3e` are behind `tests` and may contain duplicate and unique edits. Inventory is in the local task verification record. Preserve all three; compare per-file against `origin/tests` before integration.
 - **New organization:** `specs/INDEX.md` and `docs/PROJECT_SYSTEM.md` are canonical entry points. Use the matching `.agents/skills/` workflow. Historical chronology is retained under `docs/history/` and is not current status.
 
 ## First actions on resume
 
-1. Identify the correct GTA VI/Vodka game window and confirm the installed DLL hashes against the running build. Do not use the Diablo III window surfaced by the launcher.
-2. In a disposable free-roam state, exercise menu traversal and map reveal → disable/restore → story transition, recording fresh logs and captures against code head `06d7f5e` and the installed DLL SHA-256.
-3. Recheck PR #7 CI. If its workflow remains unconfigured for this SHA, keep the PR blocked under the project merge policy; otherwise record the actual run result.
-4. Locate and review the required 11 external data lists; confirm their provenance/license before packaging. After gates pass, merge PR #7 and synchronize only `main`, `development`, and `tests` following `docs/BRANCH_AND_PR.md`, then prepare the next prerelease.
-5. Reconcile detached worktrees one at a time. Do not overwrite or clean them.
+1. Merge PR #7 into `development` using squash; preserve the `tests` branch. Verify the merged SHA and local `development` tree.
+2. Start the next feature slice: expand and adjust bodyguards. Audit spawn/model/count, squad switching, follow/escort, vehicle use, combat orders, dismissal and entity cleanup; write scenarios in `specs/SPEC-003-character-people.md` before implementation.
+3. Locate and review the eight missing external package lists and check whether Actions will run on the merged branch. Keep release packaging pending until these are resolved.
+4. Reconcile detached worktrees one at a time. Do not overwrite or clean them.
 
 ## Evidence
 
