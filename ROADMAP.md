@@ -2,10 +2,10 @@
 
 ## Current checkpoint — 2026-12-20
 
-- **Branch sync:** `tests` is synced with `origin/tests`; `main` and `development` are both `d445d6b`. The only permanent remote branches are `main`, `development`, and `tests`. PR [#7](https://github.com/Neguchads/vidi-vice/pull/7) is open from `tests` to `development` at the current `tests` head.
-- **Review:** independent static review of PR #7 at `06d7f5e` found no actionable issues. It explicitly does not substitute for live runtime evidence; no CI run/status exists for this head.
+- **Branch sync:** PR [#7](https://github.com/Neguchads/vidi-vice/pull/7) was squash-merged into `development` as `7fbe8d4`. The three permanent refs remain `main`, `development`, and `tests`; `main` stays on the prior release until packaging is ready.
+- **Review:** independent static review of PR #7 at code head `06d7f5e` found no actionable issues. Local tests/build/fmt/clippy passed; GitHub Actions produced no run/status on the PR or merge head.
 - **Runtime status:** the user confirms that the current installed version is working in game. The assistant did not reproduce gameplay in this session because the surfaced window was Diablo III; treat this as user-confirmed status without a recorded scenario or capture.
-- **Release gate:** the user authorized merging PR #7. The package script requires 11 external data-list files; only 3 were located in the searched roots, leaving 8 missing. CI has no run/status for the PR head. Record both as release follow-ups; do not claim an uploaded release package.
+- **Release gate:** the user confirms the installed version is currently working in game. The package script requires 11 external data-list files; only 3 were located in the searched roots, leaving 8 missing. CI has no run/status. Keep the new release pending until packaging is possible.
 - **Proof status:** the source/build and unit coverage are documented in the specs. The menu and gameplay features are not yet certified in the live target build. Map reveal/restore is the first high-risk runtime criterion: an earlier grid implementation failed in the user's test, and the guarded replacement still needs the full on/off/transition scenario.
 - **Parallel work:** three detached, dirty worktree snapshots were found at `bf8818d` and `42d2d3e`, behind the current review branch. Some edits may duplicate already integrated work. Preserve them; the local verification record inventories paths and diff counts. Do not reset, clean, or merge them wholesale.
 
