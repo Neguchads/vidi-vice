@@ -3,7 +3,7 @@
 ## Unreleased — catalogue packaging guardrails
 
 - Derive embedded catalogue inputs from the core source (including `animations.tsv`), add strict `complete` and explicit `installed-runtime` local-only profiles, emit data hashes plus source commit/dirty status, and refuse to overwrite prior package outputs.
-- Add packaging profile regression tests to CI and document external data and distribution limits.
+- Add packaging profile regression tests to CI, move the workflow's checkout/artifact actions to Node 24, and document external data and distribution limits.
 
 ## Unreleased — PR #7 audit, full feature index, and safe installer
 
