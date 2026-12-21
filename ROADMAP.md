@@ -1,11 +1,12 @@
 # Roadmap — Vidi Vice
 
-## Current checkpoint — 2026-12-20
+## Current checkpoint — 2026-12-21
 
 - **Branch sync:** PR [#7](https://github.com/Neguchads/vidi-vice/pull/7) was squash-merged into `development` as `7fbe8d4`. The three permanent refs remain `main`, `development`, and `tests`; `main` stays on the prior release until packaging is ready.
 - **Review:** independent static review of PR #7 at code head `06d7f5e` found no actionable issues. Local tests/build/fmt/clippy passed; GitHub Actions produced no run/status on the PR or merge head.
 - **Runtime status:** the user confirms that the current installed version is working in game. The assistant did not reproduce gameplay in this session because the surfaced window was Diablo III; treat this as user-confirmed status without a recorded scenario or capture.
 - **Release gate:** packaging now derives 12 external catalogues from the core source. Four are present in the installed Vodka data folder and eight are absent. The `installed-runtime` profile builds a local-only incomplete package; build and ZIP inspection passed. Public release remains blocked on complete catalogues and source/license review. See the local package-system verification record; do not publish this local-only profile.
+- **Packaging-system change:** commit `174d1c4` adds strict profile validation, package manifest/source identity, regression tests, and documentation. Tests/build/format pass; current Clippy exits successfully with existing warnings, while `-D warnings` reports the old lint backlog. PR/review is the next integration gate; no package data was added to Git.
 - **Proof status:** the source/build and unit coverage are documented in the specs. The menu and gameplay features are not yet certified in the live target build. Map reveal/restore is the first high-risk runtime criterion: an earlier grid implementation failed in the user's test, and the guarded replacement still needs the full on/off/transition scenario.
 - **Parallel work:** three detached, dirty worktree snapshots were found at `bf8818d` and `42d2d3e`, behind the current review branch. Some edits may duplicate already integrated work. Preserve them; the local verification record inventories paths and diff counts. Do not reset, clean, or merge them wholesale.
 
