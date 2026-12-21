@@ -4,6 +4,29 @@ Quick guide for installing, testing, and cleanly removing **Vidi Vice** on **Vod
 
 ---
 
+## Build packages from external catalogues
+
+Catalogue data are external inputs and are never committed. The packager derives the exact embedded file set from `core/src/props.rs` so compile-time includes and packaging stay aligned.
+
+- `complete` (default) refuses to build if any of the 12 embedded catalogue files are missing, empty, unreadable, or not UTF-8.
+- `installed-runtime` accepts the four catalogues present in the current Vodka installation (`vehicles.txt`, `vehicle-names.txt`, `ped-models.tsv`, `animations.tsv`) and fills absent optional compile-time slots with empty files. The output is explicitly **LOCAL ONLY** and incomplete. Its manifest records the source commit and whether the worktree contained uncommitted changes.
+
+Validate without compiling:
+
+```powershell
+python tools/package.py --data '<Vodka data folder>' --profile installed-runtime --validate-only
+```
+
+Build a local test package (output defaults to ignored `target/packages`):
+
+```powershell
+python tools/package.py --data '<Vodka data folder>' --profile installed-runtime
+```
+
+A complete file set alone does not prove provenance or permission to redistribute its contents. Review and document the source and licence of every catalogue before preparing a public release.
+
+---
+
 ## 1. Easy Install (2 Options)
 
 ### Option A — Automatic Script
