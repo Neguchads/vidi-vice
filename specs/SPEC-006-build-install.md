@@ -3,7 +3,7 @@
 ## Metadata
 
 - **Status:** Source/build verified; actual target install is a separate runtime scenario
-- **Updated:** 2026-12-19
+- **Updated:** 2026-12-20
 - **Owner:** `Cargo.toml`, `loader/`, `core/`, `tools/install.*`, `tools/uninstall.cmd`, `tools/package.py`
 - **Target:** Windows x64, build `1.0.2.1`, supported launchers
 - **Supersedes:** none
@@ -52,6 +52,15 @@ Build a reproducible development pair and a self-contained release package, then
 - **Then:** it attempts to restore prior bytes and reports any rollback failure plus the retained backup directory; it must not claim success.
 - **Proof:** controlled failure injection in an isolated fixture; verify restored hashes or explicit rollback-error output.
 - **Status:** rollback path is implemented; failure-injection proof remains unverified.
+
+### AC-021 — Package profiles match the embedded catalogues
+
+- **Given:** the runtime input folder has `vehicles.txt`, `vehicle-names.txt`, `ped-models.tsv`, and `animations.tsv`, while other catalogues may be unavailable.
+- **When:** packaging runs in `installed-runtime` mode.
+- **Then:** a one-DLL local package builds from those four inputs, any absent optional compile-time tables are empty, and `DATA-MANIFEST.txt` lists every embedded input by hash and every absent catalogue by name. The artifact must say it is local-only until data provenance and distribution rights are reviewed.
+- **And:** `complete` mode rejects any missing or empty file from the exact embedded catalogue set, including `animations.tsv`, before invoking Cargo.
+- **Proof:** `python -m unittest tools.test_package`; `python tools/package.py --data <external-data> --profile installed-runtime`; inspect the ZIP manifest and DLL hash.
+- **Status:** implementation and local artifact inspection pass; in-game install and public-release provenance/license gates remain open.
 
 ## Failure and recovery behavior
 

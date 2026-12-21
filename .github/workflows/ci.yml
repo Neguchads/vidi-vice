@@ -13,6 +13,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Validate specs and project skills
         run: pwsh -NoProfile -File tools/validate-project-system.ps1
+      - name: Test catalogue package profiles
+        run: python -m unittest tools.test_package
       # Tests that need the game exe or the data lists skip themselves: neither is ever in this repo.
       # A broken translation file fails here with its name.
       - run: cargo test --release --locked

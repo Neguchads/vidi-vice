@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — catalogue packaging guardrails
+
+- Derive embedded catalogue inputs from the core source (including `animations.tsv`), add strict `complete` and explicit `installed-runtime` local-only profiles, emit data hashes plus source commit/dirty status, and refuse to overwrite prior package outputs.
+- Add packaging profile regression tests to CI and document external data and distribution limits.
+
 ## Unreleased — PR #7 audit, full feature index, and safe installer
 
 - Establish a project operating guide, documentation index, six domain specs with stable acceptance IDs, and four Vidi Vice-specific Codex skills; add a lightweight validator to CI.
